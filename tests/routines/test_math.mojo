@@ -523,6 +523,99 @@ def test_convolve() raises:
         _ = nm.convolve(a, v, mode="bogus")
 
 
+def test_correlate() raises:
+    var np = Python.import_module("numpy")
+    var a = nm.random.randn(7)
+    var v = nm.random.randn(4)
+    var anp = a.to_numpy()
+    var vnp = v.to_numpy()
+
+    check_is_close(
+        nm.correlate(a, v),
+        np.correlate(anp, vnp),
+        "`correlate` valid is broken",
+    )
+    check_is_close(
+        nm.correlate(a, v, mode="full"),
+        np.correlate(anp, vnp, mode="full"),
+        "`correlate` full is broken",
+    )
+    check_is_close(
+        nm.correlate(a, v, mode="same"),
+        np.correlate(anp, vnp, mode="same"),
+        "`correlate` same is broken",
+    )
+    check_is_close(
+        nm.correlate(v, a, mode="full"),
+        np.correlate(vnp, anp, mode="full"),
+        "`correlate` with the longer array second is broken",
+    )
+
+    with assert_raises():
+        _ = nm.correlate(a, v, mode="bogus")
+
+
+def test_sinc() raises:
+    var np = Python.import_module("numpy")
+    var a = nm.fromstring[nm.f64]("[0.0, 0.5, 1.0, -1.5, 2.5]")
+
+    check_is_close(nm.sinc(a), np.sinc(a.to_numpy()), "`sinc` is broken")
+
+
+def test_i0() raises:
+    var np = Python.import_module("numpy")
+    var a = nm.fromstring[nm.f64]("[0.0, 1.0, 5.0, 10.0]")
+
+    check_is_close(nm.i0(a), np.i0(a.to_numpy()), "`i0` is broken")
+
+
+def test_unwrap() raises:
+    var np = Python.import_module("numpy")
+    var p = nm.fromstring[nm.f64]("[0.0, 3.1, -3.1, 0.0, 3.1, -3.1]")
+
+    check_is_close(nm.unwrap(p), np.unwrap(p.to_numpy()), "`unwrap` is broken")
+
+    with assert_raises():
+        _ = nm.unwrap(nm.random.randn(2, 3))
+
+
+def test_windows() raises:
+    var np = Python.import_module("numpy")
+
+    for M in range(0, 8):
+        check_is_close(
+            nm.hanning(M),
+            np.hanning(M),
+            String("`hanning` is broken for M={}").format(M),
+        )
+        check_is_close(
+            nm.hamming(M),
+            np.hamming(M),
+            String("`hamming` is broken for M={}").format(M),
+        )
+        check_is_close(
+            nm.bartlett(M),
+            np.bartlett(M),
+            String("`bartlett` is broken for M={}").format(M),
+        )
+        check_is_close(
+            nm.blackman(M),
+            np.blackman(M),
+            String("`blackman` is broken for M={}").format(M),
+        )
+        check_is_close(
+            nm.kaiser(M, Float64(14.0)),
+            np.kaiser(M, 14.0),
+            String("`kaiser` is broken for M={}").format(M),
+        )
+
+    check_is_close(
+        nm.kaiser(9, Float64(0.0)),
+        np.kaiser(9, 0.0),
+        "`kaiser` with beta=0 is broken",
+    )
+
+
 def test_interp() raises:
     var np = Python.import_module("numpy")
     var xp = nm.fromstring("[1.0, 2.0, 3.0, 4.0]")

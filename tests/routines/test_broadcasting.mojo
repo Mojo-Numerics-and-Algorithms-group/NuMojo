@@ -188,5 +188,84 @@ def test_matrix_transpose() raises:
         _ = nm.matrix_transpose(nm.arange[nm.i32](0, 3))
 
 
+def test_broadcast_elementwise_outer_axis() raises:
+    """Tests the stride-0 outer-axis fast path (row vector over rows)."""
+    var np = Python.import_module("numpy")
+    var a = nm.arange[nm.f64](0, 12).reshape(Shape(3, 4))
+    var row = nm.arange[nm.f64](0, 4)
+    var anp = a.to_numpy()
+    var rownp = row.to_numpy()
+
+    check(a + row, anp + rownp, "`a + row` (outer broadcast) fails.")
+    check(a - row, anp - rownp, "`a - row` (outer broadcast) fails.")
+    check(
+        row - a,
+        rownp - anp,
+        "`row - a` (outer broadcast, order swapped) fails.",
+    )
+    check(a * row, anp * rownp, "`a * row` (outer broadcast) fails.")
+
+
+def test_broadcast_elementwise_inner_axis() raises:
+    """Tests the stride-0 inner-axis fast path (column vector over columns,
+    i.e. the splat case)."""
+    var np = Python.import_module("numpy")
+    var a = nm.arange[nm.f64](0, 12).reshape(Shape(3, 4))
+    var col = nm.arange[nm.f64](0, 3).reshape(Shape(3, 1))
+    var anp = a.to_numpy()
+    var colnp = col.to_numpy()
+
+    check(a + col, anp + colnp, "`a + col` (inner broadcast) fails.")
+    check(a - col, anp - colnp, "`a - col` (inner broadcast) fails.")
+    check(
+        col - a,
+        colnp - anp,
+        "`col - a` (inner broadcast, order swapped) fails.",
+    )
+    check(a * col, anp * colnp, "`a * col` (inner broadcast) fails.")
+
+
+def test_broadcast_elementwise_full_scalar() raises:
+    """Tests both operands' innermost axis broadcast (degenerate 1x1)."""
+    var np = Python.import_module("numpy")
+    var a = nm.arange[nm.f64](0, 12).reshape(Shape(3, 4))
+    var one = nm.full[nm.f64](Shape(1, 1), 7.0)
+    check(a + one, a.to_numpy() + one.to_numpy(), "`a + one` fails.")
+    check(a * one, a.to_numpy() * one.to_numpy(), "`a * one` fails.")
+
+
+def test_broadcast_elementwise_3d_multi_axis() raises:
+    """Tests a 3-D array with two leading broadcast axes."""
+    var np = Python.import_module("numpy")
+    var b = nm.arange[nm.f64](0, 24).reshape(Shape(2, 3, 4))
+    var plane = nm.arange[nm.f64](0, 4).reshape(Shape(1, 1, 4))
+    check(b * plane, b.to_numpy() * plane.to_numpy(), "`b * plane` fails.")
+
+
+def test_broadcast_unary_on_broadcast_view() raises:
+    """Tests a unary op applied directly to a (non-contiguous) broadcast
+    view, exercising the single-operand stride-walk path."""
+    var np = Python.import_module("numpy")
+    var row = nm.arange[nm.f64](0, 4)
+    var view = nm.broadcast_to(row, Shape(3, 4))
+    check(
+        nm.square(view),
+        np.square(view.to_numpy()),
+        "`square` on a broadcast view fails.",
+    )
+
+
+def test_broadcast_elementwise_strided_fallback() raises:
+    """Tests that a genuinely strided (non-broadcast) view -- e.g. a
+    transpose -- still produces correct results via the `.contiguous()`
+    fallback, not the new stride-walk fast path."""
+    var np = Python.import_module("numpy")
+    var base = nm.arange[nm.f64](0, 6).reshape(Shape(3, 2))
+    var t = nm.matrix_transpose(base)
+    var result = t * 2.0 + 1.0
+    var expected = t.to_numpy() * 2.0 + 1.0
+    check(result, expected, "elementwise op on a transposed view fails.")
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

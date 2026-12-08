@@ -17,19 +17,27 @@ Exports
 -------
 - `is_inttype`: Check if DType is integer.
 - `is_floattype`: Check if DType is floating-point.
+- `is_booltype`: Check if DType is boolean.
 - `is_complextype`: Check if DType is complex.
 """
 
 
 def is_inttype[dtype: DType]() -> Bool:
-    """
-    Check if the given dtype is an integer type at compile time.
+    """Check at compile time whether `dtype` is one of the integer types.
 
     Parameters:
-        dtype: DType.
+        dtype: The dtype to check.
 
     Returns:
-        Bool: True if the given dtype is an integer type, False otherwise.
+        `True` for `int8`/`int16`/`int32`/`int64`, `False` otherwise.
+
+    Examples:
+    ```mojo
+    from numojo.core.dtype.utility import is_inttype
+    def main():
+        print(is_inttype[DType.int32]())  # True
+        print(is_inttype[DType.float32]())  # False
+    ```
     """
 
     comptime if (
@@ -43,14 +51,24 @@ def is_inttype[dtype: DType]() -> Bool:
 
 
 def is_inttype(dtype: DType) -> Bool:
-    """
-    Check if the given dtype is an integer type at run time.
+    """Check at runtime whether `dtype` is one of the integer types.
+
+    Same check as the compile-time overload, for callers holding a
+    `DType` value rather than a compile-time parameter.
 
     Args:
-        dtype: DType.
+        dtype: The dtype to check.
 
     Returns:
-        Bool: True if the given dtype is an integer type, False otherwise.
+        `True` for `int8`/`int16`/`int32`/`int64`, `False` otherwise.
+
+    Examples:
+    ```mojo
+    from numojo.core.dtype.utility import is_inttype
+    def main():
+        var dtype = DType.int32
+        print(is_inttype(dtype))  # True
+    ```
     """
     if (
         dtype == DType.int8
@@ -63,14 +81,21 @@ def is_inttype(dtype: DType) -> Bool:
 
 
 def is_floattype[dtype: DType]() -> Bool:
-    """
-    Check if the given dtype is a floating point type at compile time.
+    """Check at compile time whether `dtype` is one of the float types.
 
     Parameters:
-        dtype: DType.
+        dtype: The dtype to check.
 
     Returns:
-        Bool: True if the given dtype is a floating point type, False otherwise.
+        `True` for `float16`/`float32`/`float64`, `False` otherwise.
+
+    Examples:
+    ```mojo
+    from numojo.core.dtype.utility import is_floattype
+    def main():
+        print(is_floattype[DType.float64]())  # True
+        print(is_floattype[DType.int64]())  # False
+    ```
     """
 
     comptime if (
@@ -83,14 +108,24 @@ def is_floattype[dtype: DType]() -> Bool:
 
 
 def is_floattype(dtype: DType) -> Bool:
-    """
-    Check if the given dtype is a floating point type at run time.
+    """Check at runtime whether `dtype` is one of the float types.
+
+    Same check as the compile-time overload, for callers holding a
+    `DType` value rather than a compile-time parameter.
 
     Args:
-        dtype: DType.
+        dtype: The dtype to check.
 
     Returns:
-        Bool: True if the given dtype is a floating point type, False otherwise.
+        `True` for `float16`/`float32`/`float64`, `False` otherwise.
+
+    Examples:
+    ```mojo
+    from numojo.core.dtype.utility import is_floattype
+    def main():
+        var dtype = DType.float64
+        print(is_floattype(dtype))  # True
+    ```
     """
     if (
         dtype == DType.float16
@@ -102,14 +137,21 @@ def is_floattype(dtype: DType) -> Bool:
 
 
 def is_booltype[dtype: DType]() -> Bool:
-    """
-    Check if the given dtype is a boolean type at compile time.
+    """Check at compile time whether `dtype` is `DType.bool`.
 
     Parameters:
-        dtype: DType.
+        dtype: The dtype to check.
 
     Returns:
-        Bool: True if the given dtype is a boolean type, False otherwise.
+        `True` for `DType.bool`, `False` otherwise.
+
+    Examples:
+    ```mojo
+    from numojo.core.dtype.utility import is_booltype
+    def main():
+        print(is_booltype[DType.bool]())  # True
+        print(is_booltype[DType.int8]())  # False
+    ```
     """
 
     comptime if dtype == DType.bool:
@@ -118,14 +160,24 @@ def is_booltype[dtype: DType]() -> Bool:
 
 
 def is_booltype(dtype: DType) -> Bool:
-    """
-    Check if the given dtype is a boolean type at run time.
+    """Check at runtime whether `dtype` is `DType.bool`.
+
+    Same check as the compile-time overload, for callers holding a
+    `DType` value rather than a compile-time parameter.
 
     Args:
-        dtype: DType.
+        dtype: The dtype to check.
 
     Returns:
-        Bool: True if the given dtype is a boolean type, False otherwise.
+        `True` for `DType.bool`, `False` otherwise.
+
+    Examples:
+    ```mojo
+    from numojo.core.dtype.utility import is_booltype
+    def main():
+        var dtype = DType.bool
+        print(is_booltype(dtype))  # True
+    ```
     """
     if dtype == DType.bool:
         return True

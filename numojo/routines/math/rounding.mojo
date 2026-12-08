@@ -56,7 +56,7 @@ def tabs[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd: SIMD[dtype, simd_w]) capturing -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w]) -> SIMD[dtype, simd_w]:
         return simd.__abs__()
 
     return HostExecutor.apply_unary[dtype, _kernel](array)
@@ -83,7 +83,7 @@ def tfloor[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd: SIMD[dtype, simd_w]) capturing -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w]) -> SIMD[dtype, simd_w]:
         return simd.__floor__()
 
     return HostExecutor.apply_unary[dtype, _kernel](array)
@@ -105,7 +105,7 @@ def tceil[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd: SIMD[dtype, simd_w]) capturing -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w]) -> SIMD[dtype, simd_w]:
         return simd.__ceil__()
 
     return HostExecutor.apply_unary[dtype, _kernel](array)
@@ -127,7 +127,7 @@ def ttrunc[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd: SIMD[dtype, simd_w]) capturing -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w]) -> SIMD[dtype, simd_w]:
         return simd.__trunc__()
 
     return HostExecutor.apply_unary[dtype, _kernel](array)
@@ -149,7 +149,7 @@ def tround[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd: SIMD[dtype, simd_w]) capturing -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w]) -> SIMD[dtype, simd_w]:
         return simd.__round__()
 
     return HostExecutor.apply_unary[dtype, _kernel](array)
@@ -171,7 +171,7 @@ def roundeven[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd: SIMD[dtype, simd_w]) capturing -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w]) -> SIMD[dtype, simd_w]:
         return simd.__round__()
 
     return HostExecutor.apply_unary[dtype, _kernel](array)
@@ -247,7 +247,7 @@ def nextafter[
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return builtin_nextafter(simd1, simd2)

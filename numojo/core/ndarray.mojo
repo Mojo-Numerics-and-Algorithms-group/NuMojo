@@ -3816,7 +3816,7 @@ struct NDArray[dtype: DType = DType.float64](
     def _inplace_scalar_op[
         func: def[type: DType, simd_w: Int](
             SIMD[type, simd_w], SIMD[type, simd_w]
-        ) capturing -> SIMD[type, simd_w],
+        ) thin -> SIMD[type, simd_w],
     ](mut self, other: SIMD[Self.dtype, 1]):
         """Apply a binary SIMD operation in-place: self[i] = func(self[i], s).
 
@@ -3857,7 +3857,7 @@ struct NDArray[dtype: DType = DType.float64](
     def _inplace_array_op[
         func: def[type: DType, simd_w: Int](
             SIMD[type, simd_w], SIMD[type, simd_w]
-        ) capturing -> SIMD[type, simd_w],
+        ) thin -> SIMD[type, simd_w],
     ](mut self, other: Self) raises:
         """Apply a binary SIMD operation in-place: self[i] = func(self[i], o[i]).
 
@@ -3922,7 +3922,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def add_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a + b
@@ -3934,7 +3934,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def add_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a + b
@@ -3964,7 +3964,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def sub_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a - b
@@ -3976,7 +3976,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def sub_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a - b
@@ -4009,7 +4009,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def mul_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a * b
@@ -4021,7 +4021,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def mul_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a * b
@@ -4138,7 +4138,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def div_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a / b
@@ -4150,7 +4150,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def div_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a / b
@@ -4180,7 +4180,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def floor_div_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a.__floordiv__(b)
@@ -4192,7 +4192,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def floor_div_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a.__floordiv__(b)
@@ -4222,7 +4222,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def mod_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a % b
@@ -4234,7 +4234,7 @@ struct NDArray[dtype: DType = DType.float64](
 
         def mod_kernel[
             type: DType, simd_w: Int
-        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[
+        ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[
             type, simd_w
         ]:
             return a % b

@@ -24,7 +24,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 from std.atomic import Atomic, Ordering, fence
 from std.collections.optional import Optional
-from std.memory import UnsafePointer, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from std.memory.alloc import unsafe_alloc
 from std.os import abort
 from std.sys.info import has_accelerator
@@ -502,14 +502,17 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
         out self,
         buffer: DeviceBuffer[Self.dtype],
         size: Int,
+        var context: DeviceContext[],
     ) raises:
         """Wrap an existing `DeviceBuffer`.
 
         Args:
             buffer: An already-allocated device buffer.
             size: Number of elements accessible in `buffer`.
+            context: The device context that owns `buffer`. `DeviceBuffer`
+                no longer exposes a way to recover its owning context, so
+                the caller must supply it.
         """
-        var context = buffer.context()
         self.handle = DeviceHandle[Self.device](context^)
         self.buffer = buffer
         self.size = size
@@ -613,7 +616,9 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
     def share(self) raises -> DeviceStorage[Self.dtype, Self.device]:
         """Create a shallow handle sharing this device buffer."""
         var shared_buffer = self.buffer.copy()
-        return DeviceStorage[Self.dtype, Self.device](shared_buffer, self.size)
+        return DeviceStorage[Self.dtype, Self.device](
+            shared_buffer, self.size, self.handle.device_context()
+        )
 
 
 # ===----------------------------------------------------------------------=== #

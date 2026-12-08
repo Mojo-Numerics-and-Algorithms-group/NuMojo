@@ -640,7 +640,7 @@ struct AcceleratorNDArray[
 
     def device_context(
         self,
-    ) -> DeviceContext where Self.device.type == "gpu":
+    ) -> DeviceContext[] where Self.device.type == "gpu":
         """Return the `DeviceContext` backing this array's GPU storage."""
         return self._buf.device_storage.unsafe_value().handle.device_context()
 
@@ -949,7 +949,7 @@ struct AcceleratorNDArray[
             self._buf.device_storage.unsafe_value().get_buffer().enqueue_copy_to(
                 out.unsafe_mut_ptr()
             )
-            self._buf.device_storage.unsafe_value().get_buffer().context().synchronize()
+            self._buf.device_storage.unsafe_value().handle.device_context().synchronize()
 
         return out^
 
@@ -974,7 +974,7 @@ struct AcceleratorNDArray[
             out._buf.device_storage.unsafe_value().get_buffer().enqueue_copy_from(
                 host.unsafe_ptr()
             )
-            out._buf.device_storage.unsafe_value().get_buffer().context().synchronize()
+            out._buf.device_storage.unsafe_value().handle.device_context().synchronize()
             return out^
 
     def to[

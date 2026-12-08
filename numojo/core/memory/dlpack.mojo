@@ -50,7 +50,6 @@ Examples
 # ===----------------------------------------------------------------------=== #
 # Stdlib
 # ===----------------------------------------------------------------------=== #
-from std.memory import UnsafePointer
 from std.memory.alloc import unsafe_alloc
 from std.python import Python, PythonObject
 from std.sys.info import size_of
@@ -350,7 +349,7 @@ struct DLTensor(ImplicitlyCopyable, Movable):
 
 comptime DLManagedTensorDeleter = def(
     Pointer[DLManagedTensor, MutUntrackedOrigin]
-) capturing -> None
+) thin -> None
 
 
 # TODO: This is the old API, current API requires using DLManagedTensorVersioned which has a version field for future compatibility.
@@ -457,7 +456,7 @@ def _dlpack_deleter_impl[
     dtype: DType
 ](
     managed_tensor_ptr: Pointer[DLManagedTensor, MutUntrackedOrigin]
-) capturing -> None:
+) -> None:
     """Type-specific deleter callback for DLManagedTensor."""
     if Int(managed_tensor_ptr) == 0:
         return

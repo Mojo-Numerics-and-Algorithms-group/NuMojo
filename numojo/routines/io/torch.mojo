@@ -948,7 +948,7 @@ def load_torch[dtype: DType](path: String) raises -> NDArray[dtype]:
 
     var f = open(path, "r")
     var data = f.read_bytes()
-    f.close()
+    f^.close()
 
     var pickle_data = _zip_extract(data, "data.pkl")
     var parsed = _parse_rebuild_tensor_pickle(pickle_data)
@@ -1120,4 +1120,4 @@ def save_torch[dtype: DType](path: String, A: NDArray[dtype]) raises:
     var zip_bytes = _zip_write_stored(names, payloads)
     var f = open(path, "w")
     f.write_bytes(Span(zip_bytes))
-    f.close()
+    f^.close()

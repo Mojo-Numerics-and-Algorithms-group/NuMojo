@@ -15,7 +15,8 @@ on contiguous AcceleratorNDArray buffers.
 
 Exports
 -------
-- Unary operation kernel functions for GPU acceleration.
+- `neg_kernel`: GPU kernel body for element-wise negation.
+- `launch_neg`: Launches `neg_kernel` over a buffer.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -45,7 +46,24 @@ def neg_kernel[
     a: Pointer[Scalar[dtype], MutAnyOrigin],
     size: Int64,
 ):
-    """GPU kernel: `result[i] = -a[i]` for contiguous buffers."""
+    """GPU kernel body for `result[i] = -a[i]`, one thread per element.
+
+    Each thread computes its own flat index from the built-in thread/block
+    coordinates and writes a single output element, so `result` and `a`
+    must be contiguous device buffers of at least `size` elements. Not
+    meant to be called directly; `launch_neg` dispatches it.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        result: Output buffer, same length as `a`.
+        a: Input buffer to negate.
+        size: Number of elements to process.
+
+    Examples:
+        Invoked by `launch_neg`, not called directly.
+    """
     var i = Int64(thread_idx.x) + Int64(block_idx.x) * Int64(block_dim.x)
     if i < size:
         result[unsafe_offset=Int(i)] = -a[unsafe_offset=Int(i)]
@@ -60,7 +78,26 @@ def launch_neg[
     size: Int,
     sync: Bool = True,
 ) raises:
-    """Launch the GPU negation kernel over `size` contiguous elements."""
+    """Negate `a` into `result` on the GPU, `size` elements at a time.
+
+    Picks a grid/block configuration for `size`, enqueues `neg_kernel`,
+    and optionally blocks until it finishes.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        context: The device context to enqueue the kernel on.
+        result: Output buffer, same length as `a`.
+        a: Input buffer to negate.
+        size: Number of elements to process.
+        sync: Whether to call `context.synchronize()` before returning.
+            Defaults to `True`; pass `False` to overlap this launch with
+            other work and synchronize later yourself.
+
+    Examples:
+        `launch_neg[dtype](context, result_ptr, a_ptr, size)`.
+    """
     var grid_dim: Int
     var block_dim: Int
     grid_dim, block_dim = launch_config(size)

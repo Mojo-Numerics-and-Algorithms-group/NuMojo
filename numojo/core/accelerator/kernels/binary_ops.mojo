@@ -15,7 +15,11 @@ on contiguous AcceleratorNDArray buffers.
 
 Exports
 -------
-- Binary operation kernel functions for GPU acceleration.
+- `ADD`, `SUB`, `MUL`, `DIV`: Op codes selecting which operation
+  `binary_op_kernel`/`launch_binary_op` perform.
+- `binary_op_kernel`: GPU kernel body for an element-wise binary op.
+- `launch_config`: Grid/block sizing for a one-thread-per-element launch.
+- `launch_binary_op`: Launches `binary_op_kernel` over a pair of buffers.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -57,7 +61,27 @@ def binary_op_kernel[
     b: Pointer[Scalar[dtype], MutAnyOrigin],
     size: Int64,
 ):
-    """GPU kernel: `result[i] = op(a[i], b[i])` for contiguous buffers."""
+    """GPU kernel body for `result[i] = op(a[i], b[i])`, one thread per element.
+
+    `op_code` picks the operation at compile time via `_binary_op`; each
+    thread computes its own flat index and writes a single output
+    element, so `result`, `a`, and `b` must be contiguous device buffers
+    of at least `size` elements. Not meant to be called directly;
+    `launch_binary_op` dispatches it.
+
+    Parameters:
+        dtype: The element type.
+        op_code: Which operation to apply (`ADD`, `SUB`, `MUL`, or `DIV`).
+
+    Args:
+        result: Output buffer, same length as `a` and `b`.
+        a: First input buffer.
+        b: Second input buffer.
+        size: Number of elements to process.
+
+    Examples:
+        Invoked by `launch_binary_op`, not called directly.
+    """
     var i = Int64(thread_idx.x) + Int64(block_idx.x) * Int64(block_dim.x)
     if i < size:
         result[unsafe_offset=Int(i)] = _binary_op[dtype, op_code](
@@ -68,8 +92,14 @@ def binary_op_kernel[
 def launch_config(size: Int) -> Tuple[Int, Int]:
     """Compute (grid_dim, block_dim) for a one-thread-per-element launch.
 
+    Args:
+        size: Number of elements the kernel needs to cover.
+
     Returns:
         A tuple of (number of blocks, threads per block).
+
+    Examples:
+        `var grid_dim, block_dim = launch_config(size)`.
     """
     comptime threads_per_block = 256
     var num_blocks = (size + threads_per_block - 1) // threads_per_block
@@ -86,7 +116,29 @@ def launch_binary_op[
     size: Int,
     sync: Bool = True,
 ) raises:
-    """Launch the GPU binary-op kernel over `size` contiguous elements."""
+    """Apply a binary op to `a` and `b` into `result` on the GPU.
+
+    Picks a grid/block configuration for `size`, enqueues
+    `binary_op_kernel`, and optionally blocks until it finishes.
+
+    Parameters:
+        dtype: The element type.
+        op_code: Which operation to apply (`ADD`, `SUB`, `MUL`, or `DIV`).
+
+    Args:
+        context: The device context to enqueue the kernel on.
+        result: Output buffer, same length as `a` and `b`.
+        a: First input buffer.
+        b: Second input buffer.
+        size: Number of elements to process.
+        sync: Whether to call `context.synchronize()` before returning.
+            Defaults to `True`; pass `False` to overlap this launch with
+            other work and synchronize later yourself.
+
+    Examples:
+        `launch_binary_op[dtype, ADD](context, result_ptr, a_ptr, b_ptr,
+        size)`.
+    """
     var grid_dim: Int
     var block_dim: Int
     grid_dim, block_dim = launch_config(size)

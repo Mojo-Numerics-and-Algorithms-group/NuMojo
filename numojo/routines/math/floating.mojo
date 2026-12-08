@@ -5,7 +5,6 @@
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
 # ===----------------------------------------------------------------------=== #
-
 """
 Floating (numojo.routines.math.floating).
 =========================================
@@ -46,21 +45,29 @@ from numojo.routines import HostExecutor
 def copysign[
     dtype: DType
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Copy the sign of one array onto another.
+    """Copy the sign of one array onto another.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array1: A NDArray.
-        array2: A NDArray.
-
-    Raises:
-        Error if shape of `array1` and `array2` do not match.
+        array1: The array providing the magnitude.
+        array2: The array providing the sign.
 
     Returns:
-        A NDArray with the magnitude of `array2` and the sign of `array1`.
+        An NDArray with the magnitude of `array1` and the sign of `array2`.
+
+    Raises:
+        Error if the shapes of `array1` and `array2` do not match.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring("[3.0, -3.0]")
+        var b = nm.fromstring("[-1.0, 1.0]")
+        print(nm.copysign(a, b))  # [-3.0, 3.0]
+    ```
     """
 
     def _kernel[

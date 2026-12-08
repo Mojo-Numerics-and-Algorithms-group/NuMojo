@@ -14,7 +14,9 @@ GPU kernel functions and launch helpers for full-array reduction operations.
 
 Exports
 -------
-- Reduction operation kernel functions for GPU acceleration.
+- `sum_reduce_kernel`: GPU kernel body for a block-level parallel sum.
+- `launch_sum_reduce`: Launches `sum_reduce_kernel` and finishes the
+  reduction on the host.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -50,10 +52,29 @@ def sum_reduce_kernel[
     a: Pointer[Scalar[dtype], MutAnyOrigin],
     size: Int64,
 ):
-    """GPU kernel: each block reduces its chunk of `a` to one partial sum.
+    """GPU kernel body: each block reduces its chunk of `a` to one partial sum.
 
-    The host is responsible for summing the `partial_sums` buffer
-    (one element per block) into the final scalar result.
+    Standard shared-memory tree reduction: every thread loads one element
+    into shared memory (zero-padding past `size`), then the block halves
+    its active-thread count each step, folding the upper half into the
+    lower half, until thread 0 holds the block's total. The host is
+    responsible for summing the `partial_sums` buffer (one element per
+    block) into the final scalar result. Not meant to be called directly;
+    `launch_sum_reduce` dispatches it.
+
+    Parameters:
+        dtype: The element type.
+        block_size: Threads per block; must match the launch configuration
+            and be a power of two for the tree reduction to cover the
+            whole block.
+
+    Args:
+        partial_sums: Output buffer, one element per block.
+        a: Input buffer to reduce.
+        size: Number of elements to process.
+
+    Examples:
+        Invoked by `launch_sum_reduce`, not called directly.
     """
     var smem = stack_allocation[
         block_size, Scalar[dtype], address_space=AddressSpace.SHARED
@@ -91,6 +112,9 @@ def launch_sum_reduce[
 ) raises -> Scalar[dtype]:
     """Launch the GPU sum-reduction kernel and combine partial sums.
 
+    Parameters:
+        dtype: The element type.
+
     Args:
         context: The `DeviceContext` backing `a`'s device memory.
         a: Device pointer to the first element to reduce.
@@ -98,6 +122,9 @@ def launch_sum_reduce[
 
     Returns:
         The sum of all `size` elements, as a host scalar.
+
+    Examples:
+        `var total = launch_sum_reduce[dtype](context, a_ptr, size)`.
     """
     comptime threads_per_block = 256
     var num_blocks: Int

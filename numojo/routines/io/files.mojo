@@ -4,7 +4,7 @@
 # See LICENSE and the LLVM License for more information.
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
-#  ===----------------------------------------------------------------------=== #
+# ===----------------------------------------------------------------------=== #
 """
 Files (numojo.routines.io.files).
 =================================
@@ -14,6 +14,8 @@ Functions for reading and writing arrays to and from files.
 
 Exports
 -------
+- `load`: Load an array from a `.npy`/`.npz`/pickle file.
+- `save`: Save an array to a `.npy` file.
 - `loadtxt`: Load array from text file.
 - `savetxt`: Save array to text file.
 """
@@ -44,8 +46,13 @@ def load[
     *,
     max_header_size: Int = 10000,
 ) raises -> NDArray[dtype]:
-    """
-    Load arrays or pickled objects from .npy, .npz or pickled files.
+    """Load arrays or pickled objects from .npy, .npz or pickled files.
+
+    A thin wrapper around `numpy.load`, going through the Python
+    interpreter rather than a native implementation.
+
+    Parameters:
+        dtype: The element type of the returned array.
 
     Args:
         file: The file to read. File-like objects must support the seek() and read() methods.
@@ -56,6 +63,15 @@ def load[
 
     Returns:
         Data stored in the file.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.arange[nm.f64](0, 6).reshape(nm.Shape(2, 3))
+        nm.save("example.npy", a)
+        var loaded = nm.load[nm.f64]("example.npy")
+    ```
     """
     var np = Python.import_module("numpy")
     var data = np.load(
@@ -223,13 +239,26 @@ def load[
 def save[
     dtype: DType = f64
 ](fname: String, array: NDArray[dtype], allow_pickle: Bool = True,) raises:
-    """
-    Save an array to a binary file in NumPy .npy format.
+    """Save an array to a binary file in NumPy .npy format.
+
+    A thin wrapper around `numpy.save`, going through the Python
+    interpreter rather than a native implementation.
+
+    Parameters:
+        dtype: The element type of `array`.
 
     Args:
         fname: File or filename to which the data is saved.
         array: Array data to be saved.
         allow_pickle: Allow saving object arrays using Python pickles.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.arange[nm.f64](0, 6).reshape(nm.Shape(2, 3))
+        nm.save("example.npy", a)
+    ```
     """
     var np = Python.import_module("numpy")
     var np_arr = array.to_numpy()
@@ -249,8 +278,13 @@ def loadtxt[
     skiprows: Int = 0,
     ndmin: Int = 0,
 ) raises -> NDArray[dtype]:
-    """
-    Load data from a text file.
+    """Load data from a text file.
+
+    A thin wrapper around `numpy.loadtxt`, going through the Python
+    interpreter rather than a native implementation.
+
+    Parameters:
+        dtype: The element type of the returned array.
 
     Args:
         fname: File, filename, list, or generator to read.
@@ -261,6 +295,15 @@ def loadtxt[
 
     Returns:
         Data read from the text file.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.arange[nm.f64](0, 6).reshape(nm.Shape(2, 3))
+        nm.savetxt("example.txt", a)
+        var loaded = nm.loadtxt[nm.f64]("example.txt")
+    ```
     """
     var np = Python.import_module("numpy")
     var data = np.loadtxt(
@@ -286,8 +329,13 @@ def savetxt[
     footer: String = "",
     comments: String = "#",
 ) raises:
-    """
-    Save an array to a text file.
+    """Save an array to a text file.
+
+    A thin wrapper around `numpy.savetxt`, going through the Python
+    interpreter rather than a native implementation.
+
+    Parameters:
+        dtype: The element type of `array`.
 
     Args:
         fname: If the filename ends in .gz, the file is automatically saved in compressed gzip format.
@@ -298,6 +346,14 @@ def savetxt[
         header: String that will be written at the beginning of the file.
         footer: String that will be written at the end of the file.
         comments: String that will be prepended to the header and footer strings.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.arange[nm.f64](0, 6).reshape(nm.Shape(2, 3))
+        nm.savetxt("example.txt", a)
+    ```
     """
     var np = Python.import_module("numpy")
     var np_arr = array.to_numpy()

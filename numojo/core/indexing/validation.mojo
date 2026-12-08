@@ -8,8 +8,10 @@
 """
 Validation (numojo.core.indexing.validation).
 =============================================
-Utilities for validating indices, shapes, and axes for various indexing and
-reduction operations.
+Utilities for validating indices, shapes, and axes.
+
+Used throughout indexing and reduction operations to normalize negative
+indices/axes and raise a consistent `NumojoError` on anything out of range.
 
 Exports
 -------
@@ -26,30 +28,51 @@ from numojo.core.layout import NDArrayShape
 struct Validator:
     @staticmethod
     def normalize(index: Int, dim: Int) -> Int:
-        """
-        Normalize a possibly negative index.
+        """Normalize a possibly negative index against a dimension's size.
+
+        A negative `index` is interpreted the NumPy way, counting back
+        from the end of the dimension (`-1` is the last element).
 
         Args:
             index: The index to normalize.
             dim: The size of the dimension.
 
         Returns:
-            The normalized index.
+            `index` unchanged if non-negative, otherwise `index + dim`.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.validation import Validator
+        def main():
+            print(Validator.normalize(-1, 5))  # 4
+            print(Validator.normalize(2, 5))  # 2
+        ```
         """
         return index if index >= 0 else index + dim
 
     @staticmethod
     def check_bounds(index: Int, dim: Int, axis: Int = 0) raises:
-        """
-        Check if an index is within bounds for a dimension.
+        """Check that an index falls within `[-dim, dim)`.
+
+        Takes an already-normalized-or-not index, so negative indices
+        (counted from the end) are accepted up to `-dim`.
 
         Args:
             index: The index to check.
             dim: The size of the dimension.
-            axis: The axis index (for error reporting).
+            axis: The axis index, used only to name it in the error
+                message. Defaults to `0`.
 
         Raises:
-            NumojoError: If the index is out of bounds.
+            NumojoError: If `index` is outside `[-dim, dim)`.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.validation import Validator
+        def main() raises:
+            Validator.check_bounds(2, 5)  # ok
+            Validator.check_bounds(5, 5)  # raises NumojoError
+        ```
         """
         if index >= dim or index < -dim:
             raise Error(
@@ -67,15 +90,24 @@ struct Validator:
 
     @staticmethod
     def validate_reshape(current_size: Int, new_shape: NDArrayShape) raises:
-        """
-        Validate if a reshape operation is valid.
+        """Check that `new_shape` holds exactly `current_size` elements.
 
         Args:
             current_size: Current total number of elements.
             new_shape: The target shape.
 
         Raises:
-            NumojoError: If the reshape is invalid.
+            NumojoError: If `new_shape.size()` does not equal
+                `current_size`.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.validation import Validator
+        from numojo.core.layout import NDArrayShape
+        def main() raises:
+            Validator.validate_reshape(6, NDArrayShape(2, 3))  # ok
+            Validator.validate_reshape(6, NDArrayShape(4, 4))  # raises
+        ```
         """
         if current_size != new_shape.size():
             raise Error(
@@ -93,18 +125,29 @@ struct Validator:
     def validate_and_normalize_axes(
         rank: Int, axes: List[Int]
     ) raises -> List[Int]:
-        """
-        Validate and normalize axes for reduction operations.
+        """Validate and normalize a list of reduction axes.
+
+        An empty `axes` list means "reduce over every axis," so it
+        expands to `[0, 1, ..., rank - 1]`. Otherwise each axis is
+        normalized (negative axes count from the end) and checked for
+        being in range and not repeated.
 
         Args:
             rank: The rank of the array.
-            axes: The input axes.
+            axes: The input axes; empty means all axes.
 
         Returns:
-            Normalized axes.
+            The normalized, non-negative axes.
 
         Raises:
-            NumojoError: If any axis is invalid or duplicated.
+            NumojoError: If any axis is out of range or repeated.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.validation import Validator
+        def main() raises:
+            print(Validator.validate_and_normalize_axes(3, [-1, 0]))  # [2, 0]
+        ```
         """
         var normalized = List[Int]()
         if len(axes) == 0:

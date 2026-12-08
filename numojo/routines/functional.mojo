@@ -5,7 +5,6 @@
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
 # ===----------------------------------------------------------------------=== #
-
 """
 Functional (numojo.routines.functional).
 ========================================
@@ -19,6 +18,10 @@ Exports
 - `apply_along_axis_reduce`: Apply a reducing function along an axis.
 - `apply_along_axis_reduce_with_dtype`: Apply a reducing function with explicit return dtype.
 - `apply_along_axis_reduce_to_int`: Apply a reducing function returning integers.
+- `apply_along_axis_preserve`: Apply a shape-preserving function along an axis.
+- `apply_along_axis_inplace`: Apply a shape-preserving function in place.
+- `apply_along_axis_indices`: Apply a function returning an index array along
+  an axis.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -102,21 +105,46 @@ def apply_along_axis_reduce_to_int[
         NDArray[dtype_func]
     ) capturing raises -> Scalar[DType.int],
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[DType.int]:
-    """
-    Applies a function to a NDArray by axis and reduce that dimension.
-    The returned data type is DType.int.
-    When the array is 1-d, the returned array will be a 0-d array.
+    """Apply an `Int`-returning reduction along `axis`, removing it.
+
+    Calls `func1d` once per 1-D line along `axis` (in parallel), each
+    call collapsing that line to a single `DType.int` value. When `a`
+    is 1-D, the result is a 0-d array. Used as the backend for
+    `argmax`/`argmin`'s axis overloads.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
-        func1d: The function to apply to the NDArray.
+        func1d: The reducing function to apply to each 1-D line.
 
     Args:
         a: The NDArray to apply the function to.
         axis: The axis to apply the function to.
 
     Returns:
-        The NDArray with the function applied to the input NDArray by axis.
+        An integer array with `axis` removed.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.core.ndarray import NDArray
+    from numojo.routines.functional import apply_along_axis_reduce_to_int
+
+    def count_positive[
+        dtype_func: DType
+    ](a: NDArray[dtype_func]) raises -> Scalar[DType.int]:
+        var count = 0
+        for i in range(a.size):
+            if a.item(i) > 0:
+                count += 1
+        return Scalar[DType.int](count)
+
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[[1.0, -1.0, 2.0], [-1.0, -2.0, -3.0]]")
+        var result = apply_along_axis_reduce_to_int[
+            nm.f64, func1d=count_positive
+        ](a, axis=1)
+        print(result)  # [2, 0]
+    ```
     """
 
     # The iterator along the axis
@@ -148,25 +176,41 @@ def apply_along_axis_reduce[
         NDArray[dtype_func]
     ) capturing raises -> Scalar[dtype_func],
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
-    """
-    Applies a function to a NDArray by axis and reduce that dimension.
-    When the array is 1-d, the returned array will be a 0-d array.
-    The target data type of the returned NDArray is different from the input
-    NDArray. This is a function ***overload***.
+    """Apply a same-dtype-returning reduction along `axis`, removing it.
 
-    Raises:
-        Error when the array is 1-d.
+    Calls `func1d` once per 1-D line along `axis` (in parallel), each
+    call collapsing that line to a single `Scalar[dtype]` value. When
+    `a` is 1-D, the result is a 0-d array. Used as the backend for
+    `max`/`min`'s axis overloads, among others.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
-        func1d: The function to apply to the NDArray.
+        func1d: The reducing function to apply to each 1-D line.
 
     Args:
         a: The NDArray to apply the function to.
         axis: The axis to apply the function to.
 
     Returns:
-        The NDArray with the function applied to the input NDArray by axis.
+        An array with `axis` removed, same dtype as `a`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.core.ndarray import NDArray
+    from numojo.routines.functional import apply_along_axis_reduce
+
+    def sum_1d[dtype_func: DType](a: NDArray[dtype_func]) raises -> Scalar[dtype_func]:
+        var total = Scalar[dtype_func](0)
+        for i in range(a.size):
+            total += a.item(i)
+        return total
+
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+        var result = apply_along_axis_reduce[nm.f64, func1d=sum_1d](a, axis=1)
+        print(result)  # [6.0, 15.0]
+    ```
     """
     # The iterator along the axis
     # The final output array will have 1 less dimension than the input array
@@ -210,22 +254,47 @@ def apply_along_axis_reduce_with_dtype[
         NDArray[dtype_func]
     ) capturing raises -> Scalar[returned_dtype_func],
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[returned_dtype]:
-    """
-    Applies a function to a NDArray by axis and reduce that dimension.
-    When the array is 1-d, the returned array will be a 0-d array.
-    The function returns a different dtype than the input NDArray.
+    """Apply a different-dtype-returning reduction along `axis`, removing it.
+
+    Like `apply_along_axis_reduce`, but `func1d` returns a different
+    dtype than its input (e.g. a float mean of an integer array). Calls
+    `func1d` once per 1-D line along `axis` (in parallel). When `a` is
+    1-D, the result is a 0-d array. Used as the backend for `mean`'s
+    and `var`'s axis overloads, among others.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
         returned_dtype: The data type of the returned NDArray elements.
-        func1d: The function to apply to the NDArray.
+        func1d: The reducing function to apply to each 1-D line.
 
     Args:
         a: The NDArray to apply the function to.
         axis: The axis to apply the function to.
 
     Returns:
-        The NDArray with the function applied to the input NDArray by axis.
+        An array with `axis` removed, of dtype `returned_dtype`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.core.ndarray import NDArray
+    from numojo.routines.functional import apply_along_axis_reduce_with_dtype
+
+    def mean_1d[
+        dtype_func: DType, returned_dtype_func: DType
+    ](a: NDArray[dtype_func]) raises -> Scalar[returned_dtype_func]:
+        var total = Scalar[returned_dtype_func](0)
+        for i in range(a.size):
+            total += a.item(i).cast[returned_dtype_func]()
+        return total / Scalar[returned_dtype_func](a.size)
+
+    def main() raises:
+        var a = nm.fromstring[nm.i32]("[[1, 2, 3], [4, 5, 6]]")
+        var result = apply_along_axis_reduce_with_dtype[
+            nm.i32, nm.f64, func1d=mean_1d
+        ](a, axis=1)
+        print(result)  # [2.0, 5.0]
+    ```
     """
 
     # The iterator along the axis
@@ -263,20 +332,45 @@ def apply_along_axis_preserve[
         NDArray[dtype_func]
     ) capturing raises -> NDArray[dtype_func],
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
-    """
-    Applies a function to a NDArray by axis without reducing that dimension.
-    The resulting array will have the same shape as the input array.
+    """Apply a shape-preserving transform to each 1-D line along `axis`.
+
+    Calls `func1d` once per 1-D line along `axis` (in parallel), each
+    call returning a new line of the same length; the result has the
+    same shape as `a`. Used as the backend for `sort`'s axis overload.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
-        func1d: The function to apply to the NDArray.
+        func1d: The function to apply to each 1-D line; must return a
+            line the same length as its input.
 
     Args:
         a: The NDArray to apply the function to.
         axis: The axis to apply the function to.
 
     Returns:
-        The NDArray with the function applied to the input NDArray by axis.
+        An array the same shape as `a`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.core.ndarray import NDArray
+    from numojo.routines.functional import apply_along_axis_preserve
+
+    def reverse_1d[
+        dtype_func: DType
+    ](a: NDArray[dtype_func]) raises -> NDArray[dtype_func]:
+        var result = NDArray[dtype_func](a.shape)
+        for i in range(a.size):
+            result.unsafe_set(i, a.unsafe_get(a.size - 1 - i))
+        return result^
+
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+        var result = apply_along_axis_preserve[nm.f64, func1d=reverse_1d](
+            a, axis=1
+        )
+        print(result)  # [[3.0, 2.0, 1.0], [6.0, 5.0, 4.0]]
+    ```
     """
 
     # The iterator along the axis
@@ -339,17 +433,35 @@ def apply_along_axis_inplace[
         mut NDArray[dtype_func]
     ) capturing raises -> None,
 ](mut a: NDArray[dtype], axis: Int) raises -> None:
-    """
-    Applies a function to a NDArray by axis without reducing that dimension.
-    The function is applied in-place to the input array.
+    """Apply an in-place transform to each 1-D line along `axis`.
+
+    Calls `func1d` once per 1-D line along `axis` (in parallel), each
+    call mutating that line in place. Used as the backend for
+    `sort_inplace`'s axis overload.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
-        func1d: The function to apply to the NDArray.
+        func1d: The in-place function to apply to each 1-D line.
 
     Args:
-        a: The NDArray to apply the function to.
+        a: The NDArray to apply the function to, mutated in place.
         axis: The axis to apply the function to.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.core.ndarray import NDArray
+    from numojo.routines.functional import apply_along_axis_inplace
+
+    def double_1d[dtype_func: DType](mut a: NDArray[dtype_func]) raises:
+        for i in range(a.size):
+            a.unsafe_set(i, a.unsafe_get(i) * 2)
+
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+        apply_along_axis_inplace[nm.f64, func1d=double_1d](a, axis=1)
+        print(a)  # [[2.0, 4.0, 6.0], [8.0, 10.0, 12.0]]
+    ```
     """
 
     # The iterator along the axis
@@ -402,22 +514,46 @@ def apply_along_axis_indices[
         NDArray[dtype_func]
     ) capturing raises -> NDArray[DType.int],
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[DType.int]:
-    """
-    Applies a function to a NDArray by axis without reducing that dimension.
-    The resulting array will have the same shape as the input array.
-    The resulting array is an index array.
-    It can be used for, e.g., argsort.
+    """Apply an index-array-returning function to each 1-D line along `axis`.
+
+    Calls `func1d` once per 1-D line along `axis` (in parallel), each
+    call returning a line of indices the same length as its input; the
+    result has the same shape as `a`. Used as the backend for
+    `argsort`'s axis overload.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
-        func1d: The function to apply to the NDArray.
+        func1d: The function to apply to each 1-D line; must return an
+            index line the same length as its input.
 
     Args:
         a: The NDArray to apply the function to.
         axis: The axis to apply the function to.
 
     Returns:
-        The index array with the function applied to the input array by axis.
+        An index array (`DType.int`) the same shape as `a`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.core.ndarray import NDArray
+    from numojo.routines.functional import apply_along_axis_indices
+
+    def argreverse_1d[
+        dtype_func: DType
+    ](a: NDArray[dtype_func]) raises -> NDArray[DType.int]:
+        var result = NDArray[DType.int](a.shape)
+        for i in range(a.size):
+            result.unsafe_set(i, a.size - 1 - i)
+        return result^
+
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+        var result = apply_along_axis_indices[nm.f64, func1d=argreverse_1d](
+            a, axis=1
+        )
+        print(result)  # [[2, 1, 0], [2, 1, 0]]
+    ```
     """
 
     # The iterator along the axis

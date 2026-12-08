@@ -4,7 +4,7 @@
 # See LICENSE and the LLVM License for more information.
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
-#  ===----------------------------------------------------------------------=== #
+# ===----------------------------------------------------------------------=== #
 """
 Constants (numojo.routines.constants).
 ======================================
@@ -15,6 +15,7 @@ evaluation with indefinite precision.
 
 Exports
 -------
+- `Constants`: Namespace struct holding the constants below.
 - `pi`: Mathematical constant π.
 - `e`: Euler's number.
 - `c`: Speed of light.
@@ -40,8 +41,19 @@ struct Constants(AnyType, Copyable, Movable):
     comptime hbar = 1.0545718176461563912626e-34
 
     def __init__(out self):
-        """
-        Initializes the constants.
+        """Create a `Constants` instance.
+
+        There's no state to set up here; the constants themselves are
+        `comptime` members, so this only exists to let `Constants` satisfy
+        `AnyType`.
+
+        Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.routines.constants import Constants
+        def main():
+            var c = Constants()
+        ```
         """
         pass
 

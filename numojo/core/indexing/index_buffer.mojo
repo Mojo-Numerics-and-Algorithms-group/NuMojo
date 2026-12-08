@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 IndexBuffer (numojo.core.indexing.index_buffer).
-=================================================
+================================================
 Shared integer buffer backend for shape/strides/item.
 
 Owns a contiguous heap buffer of Ints and provides small helpers for pointer

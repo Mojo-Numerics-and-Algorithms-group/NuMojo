@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 Offset computation (numojo.core.indexing.offset).
-==================================================
+=================================================
 Indexing offset calculation functions.
 
 Computes the flat index (offset) in memory for a given set of

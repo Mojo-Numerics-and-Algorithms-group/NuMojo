@@ -4,7 +4,7 @@
 # See LICENSE and the LLVM License for more information.
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
-#  ===----------------------------------------------------------------------=== #
+# ===----------------------------------------------------------------------=== #
 """
 Extrema routines (numojo.routines.math.extrema).
 ================================================
@@ -18,6 +18,7 @@ Exports
 - `min`, `max`: Element-wise minimum and maximum.
 - `minimum`, `maximum`: Element-wise operations (aliases).
 - `ptp`: Range (max - min) of an array.
+- `extrema_1d`, `extrema_1d_max`: Flat-buffer backend for `max`/`min`.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -40,16 +41,15 @@ from numojo.routines.functional import apply_along_axis_reduce
 from numojo.routines.manipulation import ravel
 
 
-# ===-----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # NDArray reductions (min/max over axes)
-# ===-----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def extrema_1d[
     dtype: DType, //, is_max: Bool
 ](a: NDArray[dtype]) capturing raises -> Scalar[dtype]:
-    """
-    Find the max or min value in the buffer.
+    """Find the max or min value in `a`'s flat buffer.
 
     The input is treated as a 1-D array regardless of shape. This is the
     backend routine for `max` and `min`.
@@ -63,6 +63,16 @@ def extrema_1d[
 
     Returns:
         The extreme value.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.routines.math.extrema import extrema_1d
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[3.0, 7.0, 1.0]")
+        print(extrema_1d[is_max=True](a))  # 7.0
+        print(extrema_1d[is_max=False](a))  # 1.0
+    ```
     """
 
     if not a.is_c_contiguous():
@@ -126,8 +136,29 @@ def max[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
 def extrema_1d_max[
     dtype: DType
 ](a: NDArray[dtype]) capturing raises -> Scalar[dtype]:
-    """
-    Find the max value in a 1-D array.
+    """Find the max value in `a`'s flat buffer.
+
+    A thin wrapper around `extrema_1d[is_max=True]`, used as the
+    `func1d` backend for `max`'s axis overload (`apply_along_axis_reduce`
+    expects a plain one-argument callable, not a parametrized one).
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        a: An array.
+
+    Returns:
+        The maximum value.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.routines.math.extrema import extrema_1d_max
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[3.0, 7.0, 1.0]")
+        print(extrema_1d_max(a))  # 7.0
+    ```
     """
     return extrema_1d[is_max=True](a)
 
@@ -145,6 +176,9 @@ def max[dtype: DType](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
 
     Returns:
         An array with reduced number of dimensions.
+
+    Raises:
+        NumojoError: If `axis` is out of range for `a.ndim`.
 
     Examples:
         ```mojo
@@ -217,6 +251,9 @@ def min[dtype: DType](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
 
     Returns:
         An array with reduced number of dimensions.
+
+    Raises:
+        NumojoError: If `axis` is out of range for `a.ndim`.
 
     Examples:
         ```mojo
@@ -301,24 +338,30 @@ def ptp[dtype: DType](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
     return max(a, axis) - min(a, axis)
 
 
-# ===-----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Array reductions (min/max over axes)
-# ===-----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 def minimum[
     dtype: DType = DType.float64
 ](s1: SIMD[dtype, 1], s2: SIMD[dtype, 1]) -> SIMD[dtype, 1]:
-    """
-    Minimum value of two SIMD values.
+    """Minimum of two scalar SIMD values.
 
     Parameters:
-         dtype: The element type.
+        dtype: The element type.
 
     Args:
-        s1: A SIMD Value.
-        s2: A SIMD Value.
+        s1: A SIMD value.
+        s2: A SIMD value.
 
     Returns:
-        The minimum of the two SIMD Values as a SIMD Value of `dtype`.
+        The minimum of the two SIMD values as a SIMD value of `dtype`.
+
+    Examples:
+    ```mojo
+    from numojo.routines.math.extrema import minimum
+    def main():
+        print(minimum(SIMD[DType.float64, 1](3.0), SIMD[DType.float64, 1](5.0)))  # 3.0
+    ```
     """
     return builtin_min(s1, s2)
 
@@ -326,18 +369,24 @@ def minimum[
 def maximum[
     dtype: DType = DType.float64
 ](s1: SIMD[dtype, 1], s2: SIMD[dtype, 1]) -> SIMD[dtype, 1]:
-    """
-    Maximum value of two SIMD values.
+    """Maximum of two scalar SIMD values.
 
     Parameters:
-         dtype: The element type.
+        dtype: The element type.
 
     Args:
-        s1: A SIMD Value.
-        s2: A SIMD Value.
+        s1: A SIMD value.
+        s2: A SIMD value.
 
     Returns:
-        The maximum of the two SIMD Values as a SIMD Value of `dtype`.
+        The maximum of the two SIMD values as a SIMD value of `dtype`.
+
+    Examples:
+    ```mojo
+    from numojo.routines.math.extrema import maximum
+    def main():
+        print(maximum(SIMD[DType.float64, 1](3.0), SIMD[DType.float64, 1](5.0)))  # 5.0
+    ```
     """
     return builtin_max(s1, s2)
 

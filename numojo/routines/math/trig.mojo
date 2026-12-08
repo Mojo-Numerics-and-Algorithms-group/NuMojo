@@ -15,8 +15,8 @@ variants (arcsin, arccos, arctan, atan2, sinh, cosh, tanh, etc.) for NDArrays.
 
 Exports
 -------
-- Circular: `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `atan2`.
-- Hyperbolic: `sinh`, `cosh`, `tanh`, `arcsinh`, `arccosh`, `arctanh`.
+- Circular: `sin`, `cos`, `tan`, `asin`/`arcsin`, `acos`/`arccos`,
+  `atan`/`arctan`, `atan2`.
 - Utilities: `hypot`, `hypot_fma`.
 - Angle conversions: `degrees`/`rad2deg`, `radians`/`deg2rad`.
 """
@@ -35,9 +35,9 @@ from numojo.routines.constants import Constants
 from numojo.routines.math.arithmetic import fma
 from numojo.routines.math.misc import sqrt
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Inverse Trig (NDArray)
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def acos[
@@ -45,17 +45,24 @@ def acos[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply inverse cosine.
+    """Element-wise inverse cosine.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray; defined for values in `[-1, 1]`.
 
     Returns:
-        The element-wise acos of `array`.
+        The element-wise `acos` of `array`, in radians.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 0.0]")
+        print(nm.acos(a))  # [0.0, 1.5707963...]
+    ```
     """
 
     def _kernel[
@@ -73,7 +80,25 @@ def arccos[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """Apply inverse cosine element-wise."""
+    """Alias for `acos`; NumPy spells this function `arccos`.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        array: An NDArray; defined for values in `[-1, 1]`.
+
+    Returns:
+        The element-wise `acos` of `array`, in radians.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 0.0]")
+        print(nm.arccos(a))  # [0.0, 1.5707963...]
+    ```
+    """
     return acos(array)
 
 
@@ -82,17 +107,24 @@ def asin[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply inverse sine.
+    """Element-wise inverse sine.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray; defined for values in `[-1, 1]`.
 
     Returns:
-        The element-wise asin of `array`.
+        The element-wise `asin` of `array`, in radians.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.0]")
+        print(nm.asin(a))  # [0.0, 1.5707963...]
+    ```
     """
 
     def _kernel[
@@ -110,7 +142,25 @@ def arcsin[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """Apply inverse sine element-wise."""
+    """Alias for `asin`; NumPy spells this function `arcsin`.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        array: An NDArray; defined for values in `[-1, 1]`.
+
+    Returns:
+        The element-wise `asin` of `array`, in radians.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.0]")
+        print(nm.arcsin(a))  # [0.0, 1.5707963...]
+    ```
+    """
     return asin(array)
 
 
@@ -119,17 +169,24 @@ def atan[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply inverse tangent.
+    """Element-wise inverse tangent.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        The element-wise atan of `array`.
+        The element-wise `atan` of `array`, in radians.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.0]")
+        print(nm.atan(a))  # [0.0, 0.7853981...]
+    ```
     """
 
     def _kernel[
@@ -147,7 +204,25 @@ def arctan[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """Apply inverse tangent element-wise."""
+    """Alias for `atan`; NumPy spells this function `arctan`.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        array: An NDArray.
+
+    Returns:
+        The element-wise `atan` of `array`, in radians.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.0]")
+        print(nm.arctan(a))  # [0.0, 0.7853981...]
+    ```
+    """
     return atan(array)
 
 
@@ -156,24 +231,36 @@ def atan2[
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply inverse tangent with two arrays.
+    """Element-wise two-argument inverse tangent, `atan2(array1, array2)`.
+
+    Like `atan(array1 / array2)`, but using the sign of both arguments
+    to pick the correct quadrant (so it's defined even where
+    `array2 == 0`).
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array1: A NDArray.
-        array2: A NDArray.
+        array1: The y-coordinates.
+        array2: The x-coordinates.
+
+    Returns:
+        The element-wise `atan2` of `array1` and `array2`, in radians.
 
     Constraints:
         Both arrays must have the same shapes.
 
-    Returns:
-        The element-wise atan2 of `array1` and `array2`.
-
     References:
         https://en.wikipedia.org/wiki/Atan2.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var y = nm.fromstring[nm.f64]("[1.0, 1.0]")
+        var x = nm.fromstring[nm.f64]("[1.0, -1.0]")
+        print(nm.atan2(y, x))  # [0.7853981..., 2.3561944...]
+    ```
     """
 
     def _kernel[
@@ -191,17 +278,24 @@ def cos[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply cosine.
+    """Element-wise cosine (`array` in radians).
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray, in radians.
 
     Returns:
-        The element-wise cos of `array`.
+        The element-wise `cos` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 3.14159265358979]")
+        print(nm.cos(a))  # [1.0, -1.0]
+    ```
     """
 
     def _kernel[
@@ -219,17 +313,24 @@ def sin[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply sine.
+    """Element-wise sine (`array` in radians).
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray, in radians.
 
     Returns:
-        The element-wise sin of `array`.
+        The element-wise `sin` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.5707963267949]")
+        print(nm.sin(a))  # [0.0, 1.0]
+    ```
     """
 
     def _kernel[
@@ -247,17 +348,24 @@ def tan[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply tangent.
+    """Element-wise tangent (`array` in radians).
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray, in radians.
 
     Returns:
-        The element-wise tan of `array`.
+        The element-wise `tan` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 0.78539816339745]")
+        print(nm.tan(a))  # [0.0, 1.0]
+    ```
     """
 
     def _kernel[
@@ -270,29 +378,37 @@ def tan[
     return HostExecutor.apply_unary_float[dtype, _kernel](array)
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Trig (NDArray)
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 def hypot[
     dtype: DType
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply hypotenuse calculation to two arrays.
+    """Element-wise `sqrt(array1**2 + array2**2)`, computed without overflow.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array1: A NDArray.
-        array2: A NDArray.
+        array1: One leg of the right triangle.
+        array2: The other leg.
+
+    Returns:
+        The element-wise hypotenuse of `array1` and `array2`.
 
     Constraints:
         Both arrays must have the same shapes.
 
-    Returns:
-        The element-wise hypotenuse of `array1` and `array2`.
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[3.0]")
+        var b = nm.fromstring[nm.f64]("[4.0]")
+        print(nm.hypot(a, b))  # [5.0]
+    ```
     """
 
     def _kernel[
@@ -308,45 +424,63 @@ def hypot[
 def hypot_fma[
     dtype: DType
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Apply hypotenuse calculation using fused multiply-add.
+    """Element-wise `sqrt(array1**2 + array2**2)`, via fused multiply-add.
+
+    Unlike `hypot`, this does not guard against intermediate overflow;
+    it's a more direct (and sometimes faster) computation via `fma`.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array1: A NDArray.
-        array2: A NDArray.
+        array1: One leg of the right triangle.
+        array2: The other leg.
+
+    Returns:
+        The element-wise hypotenuse of `array1` and `array2`.
 
     Constraints:
         Both arrays must have the same shapes.
 
-    Returns:
-        The element-wise hypotenuse of `array1` and `array2`.
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[3.0]")
+        var b = nm.fromstring[nm.f64]("[4.0]")
+        print(nm.hypot_fma(a, b))  # [5.0]
+    ```
     """
     var array2_squared = fma[dtype](array2, array2, SIMD[dtype, 1](0))
     return sqrt[dtype](fma[dtype](array1, array1, array2_squared))
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Angle conversions (NDArray)
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 def radians[
     dtype: DType
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Convert angles from degrees to radians, element-wise.
+    """Convert angles from degrees to radians, element-wise.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray of angles in degrees.
+        array: An NDArray of angles in degrees.
 
     Returns:
         The element-wise conversion of `array` to radians.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[180.0, 90.0]")
+        print(nm.radians(a))  # [3.1415926..., 1.5707963...]
+    ```
     """
 
     comptime factor = Constants.pi / 180
@@ -366,7 +500,25 @@ def deg2rad[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """Convert angles from degrees to radians, element-wise."""
+    """Alias for `radians`; NumPy spells this function `deg2rad`.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        array: An NDArray of angles in degrees.
+
+    Returns:
+        The element-wise conversion of `array` to radians.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[180.0, 90.0]")
+        print(nm.deg2rad(a))  # [3.1415926..., 1.5707963...]
+    ```
+    """
     return radians(array)
 
 
@@ -375,17 +527,24 @@ def degrees[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Convert angles from radians to degrees, element-wise.
+    """Convert angles from radians to degrees, element-wise.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray of angles in radians.
+        array: An NDArray of angles in radians.
 
     Returns:
         The element-wise conversion of `array` to degrees.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[3.14159265358979, 1.5707963267949]")
+        print(nm.degrees(a))  # [180.0, 90.0]
+    ```
     """
 
     comptime factor = 180 / Constants.pi
@@ -405,5 +564,23 @@ def rad2deg[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """Convert angles from radians to degrees, element-wise."""
+    """Alias for `degrees`; NumPy spells this function `rad2deg`.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        array: An NDArray of angles in radians.
+
+    Returns:
+        The element-wise conversion of `array` to degrees.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[3.14159265358979, 1.5707963267949]")
+        print(nm.rad2deg(a))  # [180.0, 90.0]
+    ```
+    """
     return degrees(array)

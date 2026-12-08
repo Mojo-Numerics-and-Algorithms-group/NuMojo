@@ -17,8 +17,10 @@ Exports
 - `mean`: Arithmetic mean.
 - `median`: Median value.
 - `mode`: Most frequent value.
-- `var`: Variance.
-- `std`: Standard deviation.
+- `var`/`variance`: Variance.
+- `std`/`stddev`: Standard deviation.
+- `mean_1d`, `median_1d`, `mode_1d`: Flat-buffer backend for the three
+  functions above.
 """
 
 # ===----------------------------------------------------------------------=== #

@@ -5,7 +5,6 @@
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
 # ===----------------------------------------------------------------------=== #
-
 """
 Backend Traits (numojo.core.traits.backend).
 ============================================
@@ -17,6 +16,14 @@ array operations are implemented.
 Exports
 -------
 - `Backend`: Base trait for computational backends.
+
+Notes:
+    No current type implements `Backend`; `HostExecutor`
+    (`numojo.routines.operations.backend`) covers the same role today
+    with static methods instead of a trait, since dispatch on a SIMD
+    kernel function doesn't need an instance. This trait predates that
+    design and is kept for a possible future multi-backend (e.g. GPU)
+    dispatch.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -26,13 +33,17 @@ from numojo.core.ndarray import NDArray
 
 
 trait Backend(Deinitable):
-    """
-    A trait that defines backends for calculations in the rest of the library.
+    """A trait that defines backends for calculations in the rest of the library.
+
+    See the module-level Notes: nothing currently implements this trait.
     """
 
     def __init__(out self):
-        """
-        Initialize the backend.
+        """Initialize the backend.
+
+        Examples:
+            No type currently implements `Backend`; see the module-level
+            Notes.
         """
         ...
 
@@ -44,25 +55,28 @@ trait Backend(Deinitable):
         array2: NDArray[dtype],
         array3: NDArray[dtype],
     ) raises -> NDArray[dtype]:
-        """
-        Apply a SIMD level fuse multipy add function of three variables and one return to a NDArray.
-
-        Constraints:
-            Both arrays must have the same shape
+        """Apply a SIMD-level fused multiply-add to three NDArrays.
 
         Parameters:
             dtype: The element type.
 
         Args:
-            array1: A NDArray.
-            array2: A NDArray.
-            array3: A NDArray.
+            array1: The first operand.
+            array2: The second operand.
+            array3: The third operand.
 
         Returns:
-            A a new NDArray that is NDArray with the function func applied.
+            A new NDArray equal to `array1 * array2 + array3`.
 
         Raises:
-            If shapes are missmatched or there is a access error.
+            If the shapes are mismatched or an access error occurs.
+
+        Constraints:
+            All three arrays must have the same shape.
+
+        Examples:
+            No type currently implements `Backend`; see the module-level
+            Notes.
         """
         ...
 
@@ -74,22 +88,25 @@ trait Backend(Deinitable):
         array2: NDArray[dtype],
         simd: SIMD[dtype, 1],
     ) raises -> NDArray[dtype]:
-        """
-        Apply a SIMD level fuse multipy add function of three variables and one return to a NDArray.
-
-        Constraints:
-            Both arrays must have the same shape
+        """Apply a SIMD-level fused multiply-add of two NDArrays and a scalar.
 
         Parameters:
             dtype: The element type.
 
         Args:
-            array1: A NDArray.
-            array2: A NDArray.
-            simd: A SIMD[dtype,1] value to be added.
+            array1: The first operand.
+            array2: The second operand.
+            simd: The scalar added after the multiply.
 
         Returns:
-            A new NDArray that is NDArray with the function func applied.
+            A new NDArray equal to `array1 * array2 + simd`.
+
+        Constraints:
+            Both arrays must have the same shape.
+
+        Examples:
+            No type currently implements `Backend`; see the module-level
+            Notes.
         """
         ...
 
@@ -99,18 +116,21 @@ trait Backend(Deinitable):
             type, simd_w
         ],
     ](self, array: NDArray[dtype]) raises -> NDArray[dtype]:
-        """
-        Apply a SIMD function of one variable and one return to a NDArray.
+        """Apply a one-argument SIMD kernel element-wise to an NDArray.
 
         Parameters:
             dtype: The element type.
-            func: The SIMD function to to apply.
+            func: The SIMD kernel to apply.
 
         Args:
-            array: A NDArray.
+            array: An NDArray.
 
         Returns:
-            A new NDArray that is NDArray with the function func applied.
+            A new NDArray with `func` applied to every element.
+
+        Examples:
+            No type currently implements `Backend`; see the module-level
+            Notes.
         """
         ...
 
@@ -126,22 +146,25 @@ trait Backend(Deinitable):
     ) raises -> NDArray[
         dtype
     ]:
-        """
-        Apply a SIMD function of two variable and one return to a NDArray.
-
-        Constraints:
-            Both arrays must have the same shape
+        """Apply a two-argument SIMD kernel element-wise to two NDArrays.
 
         Parameters:
             dtype: The element type.
-            func: The SIMD function to to apply.
+            func: The SIMD kernel to apply.
 
         Args:
-            array1: A NDArray.
-            array2: A NDArray.
+            array1: The first operand.
+            array2: The second operand.
 
         Returns:
-            A new NDArray that is NDArray with the function func applied.
+            A new NDArray with `func` applied element-wise.
+
+        Constraints:
+            Both arrays must have the same shape.
+
+        Examples:
+            No type currently implements `Backend`; see the module-level
+            Notes.
         """
 
         ...
@@ -158,22 +181,22 @@ trait Backend(Deinitable):
     ) raises -> NDArray[
         dtype
     ]:
-        """
-        Apply a SIMD function of two variable and one return to a NDArray.
-
-        Constraints:
-            Both arrays must have the same shape
+        """Apply a two-argument SIMD kernel element-wise, array then scalar.
 
         Parameters:
             dtype: The element type.
-            func: The SIMD function to to apply.
+            func: The SIMD kernel to apply.
 
         Args:
-            array: A NDArray.
-            scalar: A Scalars.
+            array: The array operand, passed as `func`'s first argument.
+            scalar: The scalar operand, passed as `func`'s second argument.
 
         Returns:
-            A new NDArray that is NDArray with the function func applied.
+            A new NDArray with `func` applied element-wise.
+
+        Examples:
+            No type currently implements `Backend`; see the module-level
+            Notes.
         """
 
         ...
@@ -186,22 +209,22 @@ trait Backend(Deinitable):
     ](self, scalar: Scalar[dtype], array: NDArray[dtype]) raises -> NDArray[
         dtype
     ]:
-        """
-        Apply a SIMD function of two variable and one return to a NDArray.
-
-        Constraints:
-            Both arrays must have the same shape
+        """Apply a two-argument SIMD kernel element-wise, scalar then array.
 
         Parameters:
             dtype: The element type.
-            func: The SIMD function to to apply.
+            func: The SIMD kernel to apply.
 
         Args:
-            scalar: A Scalars.
-            array: A NDArray.
+            scalar: The scalar operand, passed as `func`'s first argument.
+            array: The array operand, passed as `func`'s second argument.
 
         Returns:
-            A new NDArray that is NDArray with the function func applied.
+            A new NDArray with `func` applied element-wise.
+
+        Examples:
+            No type currently implements `Backend`; see the module-level
+            Notes.
         """
 
         ...
@@ -218,22 +241,25 @@ trait Backend(Deinitable):
     ) raises -> NDArray[
         DType.bool
     ]:
-        """
-        Apply a SIMD comparision function of two variable.
+        """Apply a two-argument SIMD comparison kernel to two NDArrays.
+
+        Parameters:
+            dtype: The element type.
+            func: The SIMD comparison kernel to apply.
+
+        Args:
+            array1: The first operand.
+            array2: The second operand.
+
+        Returns:
+            A new boolean NDArray with `func` applied element-wise.
 
         Constraints:
             Both arrays must have the same shape.
 
-        Parameters:
-            dtype: The element type.
-            func: The SIMD comparision function to to apply.
-
-        Args:
-            array1: A NDArray.
-            array2: A NDArray.
-
-        Returns:
-            A new Boolean NDArray that is NDArray with the function func applied.
+        Examples:
+            No type currently implements `Backend`; see the module-level
+            Notes.
         """
         ...
 
@@ -249,22 +275,22 @@ trait Backend(Deinitable):
     ) raises -> NDArray[
         DType.bool
     ]:
-        """
-        Apply a SIMD comparision function of two variable.
-
-        Constraints:
-            Both arrays must have the same shape.
+        """Apply a two-argument SIMD comparison kernel, array against scalar.
 
         Parameters:
             dtype: The element type.
-            func: The SIMD comparision function to to apply.
+            func: The SIMD comparison kernel to apply.
 
         Args:
-            array1: A NDArray.
-            scalar: A scalar.
+            array1: The array operand.
+            scalar: The scalar operand.
 
         Returns:
-            A new Boolean NDArray that is NDArray with the function func applied.
+            A new boolean NDArray with `func` applied element-wise.
+
+        Examples:
+            No type currently implements `Backend`; see the module-level
+            Notes.
         """
         ...
 

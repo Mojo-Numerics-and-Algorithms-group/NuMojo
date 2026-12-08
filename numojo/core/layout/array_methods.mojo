@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 Array methods (numojo.core.layout.array_methods).
-==================================================
+=================================================
 The `NewAxis` struct, used to represent the insertion of new axes into array
 shapes, similar to `None` / `np.newaxis` in NumPy.
 

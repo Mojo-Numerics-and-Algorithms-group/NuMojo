@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 Validation (numojo.core.indexing.validation).
-==============================================
+=============================================
 Utilities for validating indices, shapes, and axes for various indexing and
 reduction operations.
 

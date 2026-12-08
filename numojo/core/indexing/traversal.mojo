@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 Traversal (numojo.core.indexing.traversal).
-============================================
+===========================================
 Functions to traverse a multi-dimensional array.
 
 Provides both recursive and iterative traversal methods, used for various

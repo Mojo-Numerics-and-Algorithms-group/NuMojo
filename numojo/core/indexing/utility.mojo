@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 Utility functions (numojo.core.indexing.utility).
-==================================================
+=================================================
 N-dimensional array utility functions: dtype conversions, conversion to other
 collections, and miscellaneous indexing helpers.
 

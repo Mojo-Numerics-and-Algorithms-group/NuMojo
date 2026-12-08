@@ -37,26 +37,27 @@ from numojo.routines.creation import ones
 
 
 def prod[dtype: DType](A: NDArray[dtype]) raises -> Scalar[dtype]:
-    """
-    Returns products of all items in the array.
+    """Return the product of all elements in `A`, flattened.
 
-    Example:
-    ```console
-    > print(A)
-    [[      0.1315377950668335      0.458650141954422       0.21895918250083923     ]
-    [      0.67886471748352051     0.93469291925430298     0.51941639184951782     ]
-    [      0.034572109580039978    0.52970021963119507     0.007698186207562685    ]]
-    2-D array  Shape: [3, 3]  DType: float32
+    The accumulator is `dtype`, so an integer `A` can silently overflow
+    rather than widen, the same as NumPy's unsafe-casting default.
 
-    > print(nm.prod(A))
-    6.1377261317829834e-07
-    ```
+    Parameters:
+        dtype: The element type.
 
     Args:
-        A: NDArray.
+        A: An NDArray.
 
     Returns:
-        Scalar.
+        The product of every element in `A`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 2.0, 3.0, 4.0]")
+        print(nm.prod(a))  # 24.0
+    ```
     """
 
     if not A.is_c_contiguous():
@@ -74,15 +75,29 @@ def prod[dtype: DType](A: NDArray[dtype]) raises -> Scalar[dtype]:
 def prod[
     dtype: DType
 ](A: NDArray[dtype], var axis: Int) raises -> NDArray[dtype]:
-    """
-    Returns products of array elements over a given axis.
+    """Return the product of `A`'s elements along `axis`.
+
+    Parameters:
+        dtype: The element type.
 
     Args:
-        A: NDArray.
-        axis: The axis along which the product is performed.
+        A: An NDArray.
+        axis: The axis to reduce over. Negative values count from the
+            end.
 
     Returns:
-        An NDArray.
+        An array with `axis` removed, holding the product along it.
+
+    Raises:
+        NumojoError: If `axis` is out of range for `A.ndim`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.arange[nm.f64](1, 7).reshape(nm.Shape(2, 3))
+        print(nm.prod(a, axis=0))  # [4.0, 10.0, 18.0]
+    ```
     """
 
     if axis < 0:
@@ -110,7 +125,7 @@ def prod[
     var result: NDArray[dtype] = ones[dtype](NDArrayShape(result_shape))
     for i in range(size_of_axis):
         slices[axis] = Slice(i, i + 1)
-        # TODO: modify slicing getter to avoid copy.
+        # TODO: Modify slicing getter to avoid a copy.
         var arr_slice: NDArray[dtype] = A._getitem_list_slices(slices.copy())
         result *= arr_slice
 
@@ -118,18 +133,28 @@ def prod[
 
 
 def cumprod[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Returns cumprod of all items of an array.
-    The array is flattened before cumprod.
+    """Return the cumulative product of `A`'s elements, flattened.
+
+    `result[i]` is the product of `A`'s first `i + 1` elements in flat
+    (row-major) order.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        A: NDArray.
+        A: An NDArray; flattened before the cumulative product.
 
     Returns:
-        Cumprod of all items of an array.
+        A 1-D array of the same length as `A`, holding its running
+        product.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 2.0, 3.0, 4.0]")
+        print(nm.cumprod(a))  # [1.0, 2.0, 6.0, 24.0]
+    ```
     """
 
     if A.ndim == 1:
@@ -145,20 +170,35 @@ def cumprod[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:
 def cumprod[
     dtype: DType
 ](A: NDArray[dtype], var axis: Int) raises -> NDArray[dtype]:
-    """
-    Returns cumprod of array by axis.
+    """Return the cumulative product of `A`'s elements along `axis`.
+
+    Each 1-D line along `axis` is accumulated independently, so the
+    output has the same shape as `A`.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        A: NDArray.
-        axis: Axis.
+        A: An NDArray.
+        axis: The axis to accumulate along. Negative values count from
+            the end.
 
     Returns:
-        Cumprod of array by axis.
+        An array the same shape as `A`, holding the running product
+        along `axis`.
+
+    Raises:
+        NumojoError: If `axis` is out of range for `A.ndim`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.arange[nm.f64](1, 7).reshape(nm.Shape(2, 3))
+        print(nm.cumprod(a, axis=1))  # [[1.0, 2.0, 6.0], [4.0, 20.0, 120.0]]
+    ```
     """
-    # TODO: reduce copies if possible
+    # TODO: Reduce copies if possible.
     var B: NDArray[dtype] = A.contiguous()
     if axis < 0:
         axis += A.ndim

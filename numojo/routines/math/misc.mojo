@@ -46,17 +46,24 @@ def cbrt[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Element-wise cube root of a NDArray.
+    """Element-wise cube root of an NDArray.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        A NDArray equal to array**(1/3).
+        An NDArray equal to `array**(1/3)`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[8.0, 27.0, -8.0]")
+        print(nm.cbrt(a))  # [2.0, 3.0, -2.0]
+    ```
     """
 
     def _kernel[
@@ -79,20 +86,30 @@ def clip[
 ](
     a: NDArray[dtype], a_min: Scalar[dtype], a_max: Scalar[dtype]
 ) raises -> NDArray[dtype]:
-    """
-    Limit values in an array to the range [a_min, a_max].
-    If a_min is greater than a_max, values are set to a_max.
+    """Limit values in an array to the range `[a_min, a_max]`.
+
+    If `a_min` is greater than `a_max`, every value ends up clamped to
+    `a_max` (each element is first floored to `a_min`, then that result
+    is capped to `a_max`, which is smaller).
 
     Parameters:
         dtype: The element type.
 
     Args:
-        a: A NDArray.
+        a: An NDArray.
         a_min: The minimum value.
         a_max: The maximum value.
 
     Returns:
-        A NDArray with the clipped values.
+        An NDArray with the clipped values.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[-2.0, 0.5, 3.0, 10.0]")
+        print(nm.clip(a, 0.0, 5.0))  # [0.0, 0.5, 3.0, 5.0]
+    ```
     """
 
     var result = a.contiguous()  # Owned, C-contiguous copy
@@ -131,17 +148,24 @@ def _mt_rsqrt[
 
 
 def rsqrt[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Element-wise reciprocal square root of NDArray.
+    """Element-wise reciprocal square root of an NDArray.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        A NDArray equal to 1/NDArray**(1/2).
+        An NDArray equal to `1 / sqrt(array)`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[4.0, 16.0]")
+        print(nm.rsqrt(a))  # [0.5, 0.25]
+    ```
     """
 
     def _kernel[
@@ -153,17 +177,24 @@ def rsqrt[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
 
 def sqrt[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Element-wise square root of a NDArray.
+    """Element-wise square root of an NDArray.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        A NDArray equal to NDArray**(1/2).
+        An NDArray equal to `array**(1/2)`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[4.0, 9.0, 16.0]")
+        print(nm.sqrt(a))  # [2.0, 3.0, 4.0]
+    ```
     """
 
     def _kernel[
@@ -184,21 +215,29 @@ def scalb[
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply scalb element-wise to two arrays.
+    """Element-wise `array1 * 2**array2`.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array1: A NDArray.
-        array2: A NDArray.
+        array1: An NDArray.
+        array2: An NDArray holding the (integral-valued) exponents.
+
+    Returns:
+        An NDArray with values equal to `scalb(array1, array2)`.
 
     Constraints:
         Both arrays must have the same shapes.
 
-    Returns:
-        A NDArray with values equal to scalb(array1, array2).
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 1.0, 1.0]")
+        var n = nm.fromstring[nm.f64]("[1.0, 2.0, 3.0]")
+        print(nm.scalb(a, n))  # [2.0, 4.0, 8.0]
+    ```
     """
 
     def _kernel[

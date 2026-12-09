@@ -28,8 +28,7 @@ from numojo.core.indexing.item import Item
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
 from numojo.routines.creation import zeros
-from numojo.routines.math.extrema import max as array_max
-from numojo.routines.math.extrema import min as array_min
+from numojo.routines.math.extrema import max as array_max, min as array_min
 
 
 def bincount[

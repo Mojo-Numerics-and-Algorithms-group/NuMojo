@@ -17,10 +17,13 @@ Exports
 """
 
 # ===----------------------------------------------------------------------=== #
-# NuMojo
+# Stdlib
 # ===----------------------------------------------------------------------=== #
 from std.math import sqrt
 
+# ===----------------------------------------------------------------------=== #
+# NuMojo
+# ===----------------------------------------------------------------------=== #
 from numojo.core.error import NumojoError
 from numojo.core.indexing.item import Item
 from numojo.core.ndarray import NDArray

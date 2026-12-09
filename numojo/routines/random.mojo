@@ -5,7 +5,6 @@
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
 # ===----------------------------------------------------------------------=== #
-
 """
 Random (numojo.routines.random).
 ================================
@@ -104,13 +103,6 @@ def rand[
     Creates an array of the given shape and populate it with random samples from
     a uniform distribution over [0, 1).
 
-    Example:
-    ```mojo
-    from numojo import Shape
-    var arr = numojo.core.random.rand[numojo.i16](Shape(3,2,4))
-    print(arr)
-    ```
-
     Parameters:
         dtype: The data type of the NDArray elements.
 
@@ -119,6 +111,13 @@ def rand[
 
     Returns:
         The generated NDArray of type `dtype` filled with random values.
+
+    Example:
+        ```mojo
+        from numojo import Shape
+        var arr = numojo.core.random.rand[numojo.i16](Shape(3,2,4))
+        print(arr)
+        ```
     """
     var result: NDArray[dtype] = NDArray[dtype](shape)
 
@@ -135,9 +134,24 @@ def rand[
     dtype: DType = DType.float64
 ](*shape: Int) raises -> NDArray[dtype] where dtype.is_floating_point():
     """
-    Overloads the function `rand(shape: NDArrayShape)`.
     Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [0, 1).
+    a uniform distribution over [0, 1). Overloads the function `rand(shape: NDArrayShape)`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a variadic of integers.
+
+    Returns:
+        The generated NDArray of type `dtype` filled with random values.
+
+    Example:
+        ```mojo
+        from numojo import Shape, i16
+        var arr = numojo.core.random.rand[i16](3,2,4)
+        print(arr)
+        ```
     """
     return rand[dtype](NDArrayShape(shape))
 
@@ -146,9 +160,17 @@ def rand[
     dtype: DType = DType.float64
 ](shape: List[Int]) raises -> NDArray[dtype] where dtype.is_floating_point():
     """
-    Overloads the function `rand(shape: NDArrayShape)`.
     Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [0, 1).
+    a uniform distribution over [0, 1). Overloads the function `rand(shape: NDArrayShape)`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+
+    Returns:
+        The generated NDArray of type `dtype` filled with random values.
     """
     return rand[dtype](NDArrayShape(shape))
 
@@ -159,9 +181,17 @@ def rand[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `rand(shape: NDArrayShape)`
     Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [0, 1).
+    a uniform distribution over [0, 1). Overloads the function `rand(shape: NDArrayShape)`
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a variadic list of integers.
+
+    Returns:
+        The generated NDArray of type `dtype` filled with random values.
     """
     return rand[dtype](NDArrayShape(shape))
 

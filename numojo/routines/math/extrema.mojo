@@ -123,9 +123,7 @@ def max[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
         return extrema_1d[is_max=True](ravel(a))
 
 
-def extrema_1d_max[
-    dtype: DType
-](a: NDArray[dtype]) raises -> Scalar[dtype]:
+def extrema_1d_max[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
     """
     Find the max value in a 1-D array.
     """

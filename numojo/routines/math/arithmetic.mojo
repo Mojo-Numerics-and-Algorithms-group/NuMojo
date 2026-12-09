@@ -94,9 +94,9 @@ def add[
 
     def add_kernel[
         dtype: DType, simd_w: Int
-    ](
-        simd: SIMD[dtype, simd_w], scalar_simd: SIMD[dtype, simd_w]
-    ) -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w], scalar_simd: SIMD[dtype, simd_w]) -> SIMD[
+        dtype, simd_w
+    ]:
         return simd + scalar_simd
 
     return HostExecutor.apply_binary[dtype, add_kernel](array, scalar)
@@ -121,9 +121,9 @@ def add[
 
     def add_kernel[
         dtype: DType, simd_w: Int
-    ](
-        scalar_simd: SIMD[dtype, simd_w], simd: SIMD[dtype, simd_w]
-    ) -> SIMD[dtype, simd_w]:
+    ](scalar_simd: SIMD[dtype, simd_w], simd: SIMD[dtype, simd_w]) -> SIMD[
+        dtype, simd_w
+    ]:
         return scalar_simd + simd
 
     return HostExecutor.apply_binary[dtype, add_kernel](scalar, array)

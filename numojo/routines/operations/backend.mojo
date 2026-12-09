@@ -263,9 +263,9 @@ def _apply_binary_scalar_chunk_float[
 def _apply_binary_int_chunk[
     dtype: DType,
     width: Int,
-    kernel: def[type: DType, simd_w: Int](
-        SIMD[type, simd_w], Int
-    ) thin -> SIMD[type, simd_w],
+    kernel: def[type: DType, simd_w: Int](SIMD[type, simd_w], Int) thin -> SIMD[
+        type, simd_w
+    ],
     src_origin: Origin,
     dst_origin: MutOrigin,
 ](
@@ -766,9 +766,9 @@ struct HostExecutor:
     def apply_unary[
         dtype: DType,
         simd_width: Int,
-        kernel: def[type: DType, simd_w: Int](
-            SIMD[type, simd_w]
-        ) thin -> SIMD[type, simd_w],
+        kernel: def[type: DType, simd_w: Int](SIMD[type, simd_w]) thin -> SIMD[
+            type, simd_w
+        ],
     ](scalar: SIMD[dtype, simd_width]) -> SIMD[dtype, simd_width]:
         """
         Applies a SIMD-compatible unary function to a SIMD value.
@@ -872,9 +872,9 @@ struct HostExecutor:
     def apply_unary_predicate[
         dtype: DType,
         simd_width: Int,
-        kernel: def[type: DType, simd_w: Int](
-            SIMD[type, simd_w]
-        ) thin -> SIMD[DType.bool, simd_w],
+        kernel: def[type: DType, simd_w: Int](SIMD[type, simd_w]) thin -> SIMD[
+            DType.bool, simd_w
+        ],
     ](simd: SIMD[dtype, simd_width]) -> SIMD[DType.bool, simd_width]:
         """
         Applies a SIMD-compatible unary predicate to a SIMD value.
@@ -922,9 +922,9 @@ struct HostExecutor:
     @staticmethod
     def apply_unary[
         dtype: DType,
-        kernel: def[type: DType, simd_w: Int](
-            SIMD[type, simd_w]
-        ) thin -> SIMD[type, simd_w],
+        kernel: def[type: DType, simd_w: Int](SIMD[type, simd_w]) thin -> SIMD[
+            type, simd_w
+        ],
     ](array: NDArray[dtype]) raises -> NDArray[dtype]:
         """
         Applies a SIMD-compatible unary function to an NDArray.
@@ -1673,9 +1673,9 @@ struct HostExecutor:
     @staticmethod
     def apply_unary_predicate[
         dtype: DType,
-        kernel: def[type: DType, simd_w: Int](
-            SIMD[type, simd_w]
-        ) thin -> SIMD[DType.bool, simd_w],
+        kernel: def[type: DType, simd_w: Int](SIMD[type, simd_w]) thin -> SIMD[
+            DType.bool, simd_w
+        ],
     ](array: NDArray[dtype]) raises -> NDArray[DType.bool]:
         """
         Applies a SIMD-compatible unary predicate to an NDArray, returning a boolean NDArray.

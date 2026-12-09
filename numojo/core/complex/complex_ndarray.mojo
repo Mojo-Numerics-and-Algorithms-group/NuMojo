@@ -4442,7 +4442,6 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     #         raise Error("part must be either 're' or 'im' in unsafe_ptr")
 
     def to_numpy(self) raises -> PythonObject:
-        var np = Python.import_module("numpy")
         var builtins = Python.import_module("builtins")
         var re_np = self._re.to_numpy()
         var im_np = self._im.to_numpy()

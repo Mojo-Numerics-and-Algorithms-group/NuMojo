@@ -454,9 +454,7 @@ struct DLPackMetadata[dtype: DType](ImplicitlyCopyable, Movable):
 
 def _dlpack_deleter_impl[
     dtype: DType
-](
-    managed_tensor_ptr: Pointer[DLManagedTensor, MutUntrackedOrigin]
-) -> None:
+](managed_tensor_ptr: Pointer[DLManagedTensor, MutUntrackedOrigin]) -> None:
     """Type-specific deleter callback for DLManagedTensor."""
     if Int(managed_tensor_ptr) == 0:
         return

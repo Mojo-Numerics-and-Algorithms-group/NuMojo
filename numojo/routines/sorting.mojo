@@ -565,9 +565,7 @@ def bubble_sort[dtype: DType](ndarray: NDArray[dtype]) raises -> NDArray[dtype]:
 ##############
 
 
-def quick_sort_1d[
-    dtype: DType
-](a: NDArray[dtype]) raises -> NDArray[dtype]:
+def quick_sort_1d[dtype: DType](a: NDArray[dtype]) raises -> NDArray[dtype]:
     """
     Sort array using quick sort method.
     Regardless of the shape of input, it is treated as a 1-d array.
@@ -643,9 +641,7 @@ def quick_sort_inplace_1d[dtype: DType](mut a: NDArray[dtype]) raises:
     return
 
 
-def quick_sort_stable_inplace_1d[
-    dtype: DType
-](mut a: NDArray[dtype]) raises:
+def quick_sort_stable_inplace_1d[dtype: DType](mut a: NDArray[dtype]) raises:
     """
     Sort array in-place using quick sort method.
     Regardless of the shape of input, it is treated as a 1-d array.

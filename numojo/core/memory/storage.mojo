@@ -232,10 +232,10 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
         if not self.is_refcounted():
             return
 
-        if self._refcount[].fetch_sub[ordering=Ordering.RELEASE](1) != 1:
+        if self._refcount[].fetch_sub[ordering=Ordering.release](1) != 1:
             return
 
-        fence[ordering=Ordering.ACQUIRE]()
+        fence[ordering=Ordering.acquire]()
         if self.size > 0:
             self.ptr.unsafe_free()
         self._refcount.unsafe_free()
@@ -415,7 +415,7 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
         """
         if not self.is_refcounted():
             return 0
-        return self._refcount[].load[ordering=Ordering.RELAXED]()
+        return self._refcount[].load[ordering=Ordering.relaxed]()
 
     def share(self) raises -> HostStorage[Self.dtype]:
         """Create a new handle that shares this container's data and refcount.
@@ -438,7 +438,7 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
                 )
             )
 
-        _ = self._refcount[].fetch_add[ordering=Ordering.RELAXED](1)
+        _ = self._refcount[].fetch_add[ordering=Ordering.relaxed](1)
 
         var result = HostStorage[Self.dtype](
             ptr=self.ptr,

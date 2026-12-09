@@ -233,21 +233,21 @@ def _npy_header_dict_value(header: String, key: String) raises -> String:
 
     if strip_opener:
         return String(
-            StringSlice(
+            StringSpan(
                 unsafe_from_utf8=Span(bytes)[value_start + 1 : value_end]
             )
         )
     elif closer == UInt8(ord(",")):
         return String(
             String(
-                StringSlice(unsafe_from_utf8=Span(bytes)[value_start:value_end])
+                StringSpan(unsafe_from_utf8=Span(bytes)[value_start:value_end])
             ).strip()
         )
     else:
         # Include the parentheses -- `_parse_shape_tuple` wants the full
         # tuple text.
         return String(
-            StringSlice(
+            StringSpan(
                 unsafe_from_utf8=Span(bytes)[value_start : value_end + 1]
             )
         )
@@ -511,7 +511,7 @@ def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
         )
 
     var header = String(
-        StringSlice(
+        StringSpan(
             unsafe_from_utf8=Span(data)[
                 header_start : header_start + header_len
             ]

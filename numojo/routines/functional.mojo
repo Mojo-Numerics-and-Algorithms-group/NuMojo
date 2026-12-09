@@ -98,9 +98,9 @@ from numojo.routines.creation import _0darray, arange
 
 def apply_along_axis_reduce_to_int[
     dtype: DType,
-    func1d: def[dtype_func: DType](
-        NDArray[dtype_func]
-    ) thin raises -> Scalar[DType.int],
+    func1d: def[dtype_func: DType](NDArray[dtype_func]) thin raises -> Scalar[
+        DType.int
+    ],
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[DType.int]:
     """
     Applies a function to a NDArray by axis and reduce that dimension.
@@ -144,9 +144,9 @@ def apply_along_axis_reduce_to_int[
 
 def apply_along_axis_reduce[
     dtype: DType,
-    func1d: def[dtype_func: DType](
-        NDArray[dtype_func]
-    ) thin raises -> Scalar[dtype_func],
+    func1d: def[dtype_func: DType](NDArray[dtype_func]) thin raises -> Scalar[
+        dtype_func
+    ],
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
     """
     Applies a function to a NDArray by axis and reduce that dimension.
@@ -259,9 +259,9 @@ def apply_along_axis_reduce_with_dtype[
 
 def apply_along_axis_preserve[
     dtype: DType,
-    func1d: def[dtype_func: DType](
-        NDArray[dtype_func]
-    ) thin raises -> NDArray[dtype_func],
+    func1d: def[dtype_func: DType](NDArray[dtype_func]) thin raises -> NDArray[
+        dtype_func
+    ],
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
     """
     Applies a function to a NDArray by axis without reducing that dimension.
@@ -335,9 +335,7 @@ def apply_along_axis_preserve[
 
 def apply_along_axis_inplace[
     dtype: DType,
-    func1d: def[dtype_func: DType](
-        mut NDArray[dtype_func]
-    ) thin raises -> None,
+    func1d: def[dtype_func: DType](mut NDArray[dtype_func]) thin raises -> None,
 ](mut a: NDArray[dtype], axis: Int) raises -> None:
     """
     Applies a function to a NDArray by axis without reducing that dimension.
@@ -398,9 +396,9 @@ def apply_along_axis_inplace[
 
 def apply_along_axis_indices[
     dtype: DType,
-    func1d: def[dtype_func: DType](
-        NDArray[dtype_func]
-    ) thin raises -> NDArray[DType.int],
+    func1d: def[dtype_func: DType](NDArray[dtype_func]) thin raises -> NDArray[
+        DType.int
+    ],
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[DType.int]:
     """
     Applies a function to a NDArray by axis without reducing that dimension.

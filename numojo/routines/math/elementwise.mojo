@@ -345,9 +345,7 @@ def fmax[
 
     def _kernel[
         dtype: DType, width: Int
-    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[
-        dtype, width
-    ]:
+    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _fmax_value(lhs, rhs)
 
     return HostExecutor.apply_binary[dtype, _kernel](lhs, rhs)
@@ -386,9 +384,7 @@ def fmax[
 
     def _kernel[
         dtype: DType, width: Int
-    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[
-        dtype, width
-    ]:
+    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _fmax_value(lhs, rhs)
 
     return HostExecutor.apply_binary[dtype, _kernel](array, scalar)
@@ -427,9 +423,7 @@ def fmax[
 
     def _kernel[
         dtype: DType, width: Int
-    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[
-        dtype, width
-    ]:
+    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _fmax_value(lhs, rhs)
 
     return HostExecutor.apply_binary[dtype, _kernel](scalar, array)
@@ -479,9 +473,7 @@ def fmin[
 
     def _kernel[
         dtype: DType, width: Int
-    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[
-        dtype, width
-    ]:
+    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _fmin_value(lhs, rhs)
 
     return HostExecutor.apply_binary[dtype, _kernel](lhs, rhs)
@@ -520,9 +512,7 @@ def fmin[
 
     def _kernel[
         dtype: DType, width: Int
-    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[
-        dtype, width
-    ]:
+    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _fmin_value(lhs, rhs)
 
     return HostExecutor.apply_binary[dtype, _kernel](array, scalar)
@@ -561,9 +551,7 @@ def fmin[
 
     def _kernel[
         dtype: DType, width: Int
-    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[
-        dtype, width
-    ]:
+    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _fmin_value(lhs, rhs)
 
     return HostExecutor.apply_binary[dtype, _kernel](scalar, array)
@@ -612,9 +600,7 @@ def fmod[
 
     def _kernel[
         dtype: DType, width: Int
-    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[
-        dtype, width
-    ]:
+    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _fmod_value(lhs, rhs)
 
     return HostExecutor.apply_binary[dtype, _kernel](lhs, rhs)
@@ -653,9 +639,7 @@ def fmod[
 
     def _kernel[
         dtype: DType, width: Int
-    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[
-        dtype, width
-    ]:
+    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _fmod_value(lhs, rhs)
 
     return HostExecutor.apply_binary[dtype, _kernel](array, scalar)
@@ -694,9 +678,7 @@ def fmod[
 
     def _kernel[
         dtype: DType, width: Int
-    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[
-        dtype, width
-    ]:
+    ](lhs: SIMD[dtype, width], rhs: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _fmod_value(lhs, rhs)
 
     return HostExecutor.apply_binary[dtype, _kernel](scalar, array)

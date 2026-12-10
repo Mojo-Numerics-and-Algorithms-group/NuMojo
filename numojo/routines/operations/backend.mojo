@@ -535,7 +535,7 @@ def _stride_walk_apply_binary[
     dtype: DType,
     kernel: def[type: DType, simd_w: Int](
         SIMD[type, simd_w], SIMD[type, simd_w]
-    ) capturing -> SIMD[type, simd_w],
+    ) thin -> SIMD[type, simd_w],
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[dtype]:
     """
     Applies a binary SIMD kernel to two same-shape arrays whose innermost
@@ -671,7 +671,7 @@ def _stride_walk_apply_binary_float[
 
 def _stride_walk_apply_unary[
     dtype: DType,
-    kernel: def[type: DType, simd_w: Int](SIMD[type, simd_w]) capturing -> SIMD[
+    kernel: def[type: DType, simd_w: Int](SIMD[type, simd_w]) thin -> SIMD[
         type, simd_w
     ],
 ](array: NDArray[dtype]) raises -> NDArray[dtype]:

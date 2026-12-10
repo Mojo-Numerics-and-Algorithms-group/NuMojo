@@ -2,7 +2,7 @@
 # Stdlib
 # ===----------------------------------------------------------------------=== #
 from std.memory.alloc import unsafe_alloc
-from std.sys.info import default_accelerator
+from std.sys.info import CompilationTarget
 from std.testing import TestSuite
 from std.testing.testing import assert_equal, assert_true
 
@@ -314,7 +314,7 @@ def test_device_spec_gpu_identity() raises:
 
 
 def test_gpu_device_handle_when_available() raises:
-    comptime if default_accelerator().is_nvidia_gpu():
+    comptime if CompilationTarget().is_nvidia_gpu():
         var handle = DeviceHandle[Device.CUDA]()
         assert_true(handle.is_gpu(), "cuda handle is_gpu")
         assert_equal(
@@ -322,10 +322,10 @@ def test_gpu_device_handle_when_available() raises:
             "DeviceHandle(cuda:0, context=True)",
             "cuda handle string",
         )
-    elif default_accelerator().is_amd_gpu():
+    elif CompilationTarget().is_amd_gpu():
         var handle = DeviceHandle[Device.ROCM]()
         assert_true(handle.is_gpu(), "rocm handle is_gpu")
-    elif default_accelerator().is_apple_gpu():
+    elif CompilationTarget().is_apple_gpu():
         var handle = DeviceHandle[Device.MPS]()
         assert_true(handle.is_gpu(), "mps handle is_gpu")
     else:
@@ -351,11 +351,11 @@ def _assert_shared_context_ordering[device: Device]() raises:
 
 def test_shared_gpu_context_when_available() raises:
     """Test that context copies submit to and synchronize the same queue."""
-    comptime if default_accelerator().is_nvidia_gpu():
+    comptime if CompilationTarget().is_nvidia_gpu():
         _assert_shared_context_ordering[Device.CUDA]()
-    elif default_accelerator().is_amd_gpu():
+    elif CompilationTarget().is_amd_gpu():
         _assert_shared_context_ordering[Device.ROCM]()
-    elif default_accelerator().is_apple_gpu():
+    elif CompilationTarget().is_apple_gpu():
         _assert_shared_context_ordering[Device.MPS]()
     else:
         assert_true(True, "no gpu available; shared context test skipped")

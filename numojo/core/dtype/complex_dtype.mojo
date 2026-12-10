@@ -214,7 +214,7 @@ struct ComplexDType(
         self.dtype = DType(mlir_value=mlir_value)
 
     @staticmethod
-    def _from_str(str: StringSlice) -> ComplexDType:
+    def _from_str(str: StringSpan) -> ComplexDType:
         """Construct a ComplexDType from a string.
 
         Args:

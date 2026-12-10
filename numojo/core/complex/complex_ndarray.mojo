@@ -35,7 +35,7 @@ from max.algorithm import parallelize
 from std.algorithm import vectorize
 from std.collections.optional import Optional
 from std.math import log10, sqrt
-from std.memory import UnsafePointer, unsafe_memcpy, unsafe_memset_zero
+from std.memory import unsafe_memcpy, unsafe_memset_zero
 from std.python import Python, PythonObject
 from std.sys import simd_width_of
 from std.utils import Variant
@@ -4442,7 +4442,6 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     #         raise Error("part must be either 're' or 'im' in unsafe_ptr")
 
     def to_numpy(self) raises -> PythonObject:
-        var np = Python.import_module("numpy")
         var builtins = Python.import_module("builtins")
         var re_np = self._re.to_numpy()
         var im_np = self._im.to_numpy()

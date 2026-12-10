@@ -474,7 +474,7 @@ struct NDLayout(Copyable, Movable, Sized, Writable):
     @staticmethod
     @always_inline("nodebug")
     def _check_product(current: Int, extent: Int) raises:
-        if extent != 0 and current > Int.MAX // extent:
+        if extent != 0 and current > Int.max // extent:
             raise Error(
                 NumojoError(
                     category="shape",
@@ -671,7 +671,7 @@ struct NDLayout(Copyable, Movable, Sized, Writable):
             ```
         """
         axis = Self._normalize_index(axis, len(self))
-        if count < 0 or step == 0 or step == Int.MIN:
+        if count < 0 or step == 0 or step == Int.min:
             raise Error(
                 NumojoError(
                     category="value",
@@ -968,7 +968,7 @@ struct NDLayout(Copyable, Movable, Sized, Writable):
             else:
                 var slice_value = index.value[Slice]
                 var step = slice_value.step.or_else(1)
-                if step == 0 or step == Int.MIN:
+                if step == 0 or step == Int.min:
                     raise Error(
                         NumojoError(
                             category="value",

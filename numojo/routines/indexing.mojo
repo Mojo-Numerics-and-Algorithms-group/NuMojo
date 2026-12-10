@@ -2036,7 +2036,7 @@ def mask_indices[
         NumPy's `mask_indices` accepts `mask_func` as an arbitrary runtime
         Python callable. Mojo has no dynamic dispatch over arbitrary free
         functions at runtime, so here `mask_func` is bound at compile time
-        instead. Any non-capturing function matching the `tril[dtype]`/
+        instead. Any non-thin function matching the `tril[dtype]`/
         `triu[dtype]` signature works, including user-defined ones.
 
     Examples:

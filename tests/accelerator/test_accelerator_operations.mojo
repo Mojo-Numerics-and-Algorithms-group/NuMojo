@@ -25,7 +25,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # Stdlib
 # ===----------------------------------------------------------------------=== #
-from std.sys.info import default_accelerator
+from std.sys.info import CompilationTarget
 from std.testing import TestSuite
 from std.testing.testing import assert_equal, assert_true
 
@@ -155,11 +155,11 @@ def _run_gpu_elementwise_op_test[device: Device]() raises:
 
 
 def test_elementwise_ops_gpu_match_cpu_when_available() raises:
-    comptime if default_accelerator().is_nvidia_gpu():
+    comptime if CompilationTarget().is_nvidia_gpu():
         _run_gpu_elementwise_op_test[Device.CUDA]()
-    elif default_accelerator().is_amd_gpu():
+    elif CompilationTarget().is_amd_gpu():
         _run_gpu_elementwise_op_test[Device.ROCM]()
-    elif default_accelerator().is_apple_gpu():
+    elif CompilationTarget().is_apple_gpu():
         _run_gpu_elementwise_op_test[Device.MPS]()
     else:
         assert_true(True, "no gpu available; gpu binary op tests skipped")
@@ -184,11 +184,11 @@ def _run_gpu_sum_test[device: Device]() raises:
 
 
 def test_sum_gpu_matches_cpu_when_available() raises:
-    comptime if default_accelerator().is_nvidia_gpu():
+    comptime if CompilationTarget().is_nvidia_gpu():
         _run_gpu_sum_test[Device.CUDA]()
-    elif default_accelerator().is_amd_gpu():
+    elif CompilationTarget().is_amd_gpu():
         _run_gpu_sum_test[Device.ROCM]()
-    elif default_accelerator().is_apple_gpu():
+    elif CompilationTarget().is_apple_gpu():
         _run_gpu_sum_test[Device.MPS]()
     else:
         assert_true(True, "no gpu available; gpu sum test skipped")
@@ -204,11 +204,11 @@ def _run_gpu_synchronize_test[device: Device]() raises:
 
 def test_synchronize_gpu_when_available() raises:
     """Test explicit array synchronization on the available GPU."""
-    comptime if default_accelerator().is_nvidia_gpu():
+    comptime if CompilationTarget().is_nvidia_gpu():
         _run_gpu_synchronize_test[Device.CUDA]()
-    elif default_accelerator().is_amd_gpu():
+    elif CompilationTarget().is_amd_gpu():
         _run_gpu_synchronize_test[Device.ROCM]()
-    elif default_accelerator().is_apple_gpu():
+    elif CompilationTarget().is_apple_gpu():
         _run_gpu_synchronize_test[Device.MPS]()
     else:
         assert_true(True, "no gpu available; synchronize test skipped")
@@ -216,9 +216,9 @@ def test_synchronize_gpu_when_available() raises:
 
 def main() raises:
     if (
-        default_accelerator().is_nvidia_gpu()
-        or default_accelerator().is_amd_gpu()
-        or default_accelerator().is_apple_gpu()
+        CompilationTarget().is_nvidia_gpu()
+        or CompilationTarget().is_amd_gpu()
+        or CompilationTarget().is_apple_gpu()
     ):
         TestSuite.discover_tests[__functions_in_module()]().run()
     else:

@@ -7,9 +7,11 @@
 # ===----------------------------------------------------------------------=== #
 """
 Utility functions (numojo.core.indexing.utility).
-==================================================
-N-dimensional array utility functions: dtype conversions, conversion to other
-collections, and miscellaneous indexing helpers.
+=================================================
+N-dimensional array utility functions.
+
+Covers dtype conversions, conversion to other collections, and a few
+miscellaneous indexing helpers.
 
 Exports
 -------
@@ -39,8 +41,10 @@ from numojo.core.ndarray import NDArray
 def bool_to_numeric[
     dtype: DType
 ](array: NDArray[DType.bool]) raises -> NDArray[dtype]:
-    """
-    Convert a boolean NDArray to a numeric NDArray.
+    """Convert a boolean NDArray to a numeric NDArray of 1s and 0s.
+
+    Done element-by-element rather than with a SIMD cast, since `Bool`'s
+    bit-packed storage doesn't cast cleanly to a numeric dtype.
 
     Parameters:
         dtype: The data type of the output NDArray elements.
@@ -50,6 +54,15 @@ def bool_to_numeric[
 
     Returns:
         The converted NDArray of type `dtype` with 1s (True) and 0s (False).
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.core.indexing.utility import bool_to_numeric
+    def main() raises:
+        var mask = nm.array[nm.boolean]("[1, 0, 1]")
+        print(bool_to_numeric[nm.i32](mask))  # [1, 0, 1]
+    ```
     """
     # Can't use simd becuase of bit packing error
     var result: NDArray[dtype] = NDArray[dtype](array.shape)
@@ -66,15 +79,10 @@ def bool_to_numeric[
 # Numojo.NDArray to other collections
 # ===----------------------------------------------------------------------=== #
 def to_numpy[dtype: DType](array: NDArray[dtype]) raises -> PythonObject:
-    """
-    Convert a NDArray to a numpy array.
+    """Convert an NDArray to a NumPy array, copying the data.
 
-    Example:
-    ```console
-    var arr = NDArray[DType.float32](3, 3, 3)
-    var np_arr = to_numpy(arr)
-    var np_arr1 = arr.to_numpy()
-    ```
+    Views and non-contiguous arrays are materialized first, since the
+    underlying copy needs a contiguous source buffer.
 
     Parameters:
         dtype: The data type of the NDArray elements.
@@ -84,6 +92,14 @@ def to_numpy[dtype: DType](array: NDArray[dtype]) raises -> PythonObject:
 
     Returns:
         The converted numpy array.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var arr = nm.zeros[nm.f32](nm.Shape(3, 3, 3))
+        var np_arr = arr.to_numpy()
+    ```
     """
     try:
         # to support non contiguous arrays/views.

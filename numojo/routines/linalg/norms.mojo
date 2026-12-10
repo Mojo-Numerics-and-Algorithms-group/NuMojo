@@ -39,8 +39,32 @@ from numojo.routines.linalg.decompositions import (
 
 
 def det[dtype: DType](A: NDArray[dtype]) raises -> Scalar[dtype]:
-    """
-    Find the determinant of A using LUP decomposition.
+    """Find the determinant of `A` using LUP decomposition.
+
+    Pivots `A` to a stable row order, factors the result into `L` and
+    `U`, and returns the product of `U`'s diagonal (times `L`'s, which
+    is 1 for a unit-lower-triangular `L`), negated if an odd number of
+    row swaps were needed.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        A: A square 2-D NDArray.
+
+    Returns:
+        The determinant of `A`.
+
+    Raises:
+        NumojoError: If `A` is not 2-D or not square.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[[1.0, 2.0], [3.0, 4.0]]")
+        print(nm.linalg.det(a))  # -2.0
+    ```
     """
 
     if A.ndim != 2:

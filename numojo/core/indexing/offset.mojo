@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 Offset computation (numojo.core.indexing.offset).
-==================================================
+=================================================
 Indexing offset calculation functions.
 
 Computes the flat index (offset) in memory for a given set of
@@ -30,15 +30,27 @@ from numojo.core.indexing.item import Item
 struct IndexMethods:
     @staticmethod
     def get_1d_index(indices: List[Int], strides: NDArrayStrides) -> Int:
-        """
-        Get the flat index from a list of indices and NDArrayStrides.
+        """Dot `indices` with `strides` to get a flat memory offset.
+
+        This is the core of multi-dimensional indexing: given an index
+        per axis and the array's per-axis strides, the flat position of
+        that element is `sum(indices[i] * strides[i] for i in axes)`.
 
         Args:
-            indices: The list of indices.
-            strides: The strides of the array.
+            indices: One index per axis.
+            strides: The array's strides.
 
         Returns:
-            The flat index.
+            The flat (1-D) index into the array's underlying buffer.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.offset import IndexMethods
+        from numojo.core.layout import NDArrayStrides
+        def main() raises:
+            var strides = NDArrayStrides(strides=[3, 1])
+            print(IndexMethods.get_1d_index([1, 2], strides))  # 5
+        ```
         """
         var idx: Int = 0
         for i in range(strides.ndim):
@@ -47,15 +59,24 @@ struct IndexMethods:
 
     @staticmethod
     def get_1d_index(indices: Item, strides: NDArrayStrides) -> Int:
-        """
-        Get the flat index from an Item and NDArrayStrides.
+        """Same as the `List[Int]` overload, but for indices held in an `Item`.
 
         Args:
-            indices: The Item containing indices.
-            strides: The strides of the array.
+            indices: One index per axis, as an `Item`.
+            strides: The array's strides.
 
         Returns:
-            The flat index.
+            The flat (1-D) index into the array's underlying buffer.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.item import Item
+        from numojo.core.indexing.offset import IndexMethods
+        from numojo.core.layout import NDArrayStrides
+        def main() raises:
+            var strides = NDArrayStrides(strides=[3, 1])
+            print(IndexMethods.get_1d_index(Item(1, 2), strides))  # 5
+        ```
         """
         var idx: Int = 0
         for i in range(strides.ndim):
@@ -66,15 +87,23 @@ struct IndexMethods:
     def get_1d_index(
         indices: VariadicList[Int, _], strides: NDArrayStrides
     ) -> Int:
-        """
-        Get the flat index from a variadic list of indices and NDArrayStrides.
+        """Same as the `List[Int]` overload, but for variadic indices.
+
+        Lets call sites pass indices as `a[0, 1]`-style variadic
+        arguments instead of building a `List[Int]` first.
 
         Args:
-            indices: The variadic list of indices.
-            strides: The strides of the array.
+            indices: One index per axis, as a `VariadicList`.
+            strides: The array's strides.
 
         Returns:
-            The flat index.
+            The flat (1-D) index into the array's underlying buffer.
+
+        Examples:
+            A `VariadicList` only arises from a variadic (`*args`)
+            parameter, so this overload is used internally where indices
+            already come in that form; see the `List[Int]` overload
+            above for the same computation in a directly runnable form.
         """
         var idx: Int = 0
         for i in range(strides.ndim):
@@ -83,15 +112,21 @@ struct IndexMethods:
 
     @staticmethod
     def get_1d_index(indices: List[Int], strides: List[Int]) -> Int:
-        """
-        Get the flat index from a list of indices and a list of strides.
+        """Same as the `NDArrayStrides` overload, but for plain `List[Int]` strides.
 
         Args:
-            indices: The list of indices.
-            strides: The list of strides.
+            indices: One index per axis.
+            strides: One stride per axis, as a plain list.
 
         Returns:
-            The flat index.
+            The flat (1-D) index into the array's underlying buffer.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.offset import IndexMethods
+        def main():
+            print(IndexMethods.get_1d_index([1, 2], [3, 1]))  # 5
+        ```
         """
         var idx: Int = 0
         for i in range(len(strides)):
@@ -102,15 +137,19 @@ struct IndexMethods:
     def get_1d_index(
         indices: VariadicList[Int, _], strides: VariadicList[Int, _]
     ) -> Int:
-        """
-        Get the flat index from variadic lists of indices and strides.
+        """Same as the `List[Int]` overload, but for variadic indices and strides.
 
         Args:
-            indices: The variadic list of indices.
-            strides: The variadic list of strides.
+            indices: One index per axis, as a `VariadicList`.
+            strides: One stride per axis, as a `VariadicList`.
 
         Returns:
-            The flat index.
+            The flat (1-D) index into the array's underlying buffer.
+
+        Examples:
+            Used internally where both indices and strides already come
+            in as variadic arguments; see the `List[Int]` overload above
+            for the same computation in a directly runnable form.
         """
         var idx: Int = 0
         for i in range(len(strides)):
@@ -119,30 +158,50 @@ struct IndexMethods:
 
     @staticmethod
     def get_1d_index(indices: Tuple[Int, Int], strides: Tuple[Int, Int]) -> Int:
-        """
-        Get the flat index for a 2D matrix from tuples of indices and strides.
+        """Same as the `List[Int]` overload, specialized to 2-D (row, col).
 
         Args:
-            indices: The tuple of indices (row, col).
-            strides: The tuple of strides.
+            indices: The `(row, col)` index.
+            strides: The `(row_stride, col_stride)` strides.
 
         Returns:
-            The flat index.
+            The flat (1-D) index into the array's underlying buffer.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.offset import IndexMethods
+        def main():
+            print(IndexMethods.get_1d_index((1, 2), (3, 1)))  # 5
+        ```
         """
         return indices[0] * strides[0] + indices[1] * strides[1]
 
     @staticmethod
     def transfer_offset(offset: Int, strides: NDArrayStrides) raises -> Int:
-        """
-        Transfers the offset by flipping the strides information.
-        Used to transfer between C-contiguous and F-continuous memory layouts.
+        """Re-express a flat offset under the opposite memory order.
+
+        Decomposes `offset` back into per-axis indices using `strides`,
+        then recombines those same indices with `strides.flipped()` to
+        get the offset the same element would have under the opposite
+        (C- vs F-contiguous) layout.
 
         Args:
-            offset: The offset in memory of an element.
-            strides: The strides of the array.
+            offset: The flat offset of an element under `strides`'s
+                layout.
+            strides: The strides that `offset` was computed with.
 
         Returns:
-            The offset in the flipped memory layout.
+            The flat offset of the same element under the flipped
+            (opposite C/F order) strides.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.offset import IndexMethods
+        from numojo.core.layout import NDArrayStrides
+        def main() raises:
+            var c_strides = NDArrayStrides(strides=[3, 1])
+            print(IndexMethods.transfer_offset(5, c_strides))
+        ```
         """
         var remainder: Int = offset
         var indices: Item = Item(ndim=len(strides))

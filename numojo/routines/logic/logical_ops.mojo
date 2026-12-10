@@ -46,18 +46,21 @@ def logical_and[
     """
     Element-wise logical AND operation between two arrays.
 
+    Parameters:
+        dtype: The element type.
+
     Args:
         a: First input array.
         b: Second input array.
+
+    Returns:
+        An array containing the result of the logical AND operation.
 
     Raises:
         - NumojoError: If the input arrays do not have the same shape.
 
     Constraints:
         - Supports only boolean and integral data types.
-
-    Returns:
-        An array containing the result of the logical AND operation.
 
     Examples:
         ```mojo
@@ -99,18 +102,21 @@ def logical_or[
     """
     Element-wise logical OR operation between two arrays.
 
+    Parameters:
+        dtype: The element type.
+
     Args:
         a: First input array.
         b: Second input array.
+
+    Returns:
+        An array containing the result of the logical OR operation.
 
     Raises:
         - NumojoError: If the input arrays do not have the same shape.
 
     Constraints:
         - Supports only boolean and integral data types.
-
-    Returns:
-        An array containing the result of the logical OR operation.
 
     Examples:
         ```mojo
@@ -191,20 +197,23 @@ def logical_xor[
     dtype == DType.bool or dtype.is_integral()
 ):
     """
-    Element-wise logical XOR operation between two arrayas.
+    Element-wise logical XOR operation between two arrays.
+
+    Parameters:
+        dtype: The element type.
 
     Args:
         a: First input array.
         b: Second input array.
+
+    Returns:
+        An array containing the result of the logical XOR operation.
 
     Raises:
         - NumojoError: If the input arrays do not have the same shape.
 
     Constraints:
         - Supports only boolean and integral data types.
-
-    Returns:
-        An array containing the result of the logical XOR operation.
 
     Examples:
         ```mojo
@@ -253,18 +262,21 @@ def logical_and[
     """
     Element-wise logical AND operation between two complex arrays.
 
+    Parameters:
+        cdtype: The complex element type.
+
     Args:
         a: First input complex array.
         b: Second input complex array.
+
+    Returns:
+        A complex array containing the result of the logical AND operation.
 
     Raises:
         - NumojoError: If the input arrays do not have the same shape.
 
     Constraints:
         - Supports only boolean and integral complex data types.
-
-    Returns:
-        A complex array containing the result of the logical AND operation.
 
     Examples:
         ```mojo
@@ -303,18 +315,21 @@ def logical_or[
     """
     Element-wise logical OR operation between two complex arrays.
 
+    Parameters:
+        cdtype: The complex element type.
+
     Args:
         a: First input complex array.
         b: Second input complex array.
+
+    Returns:
+        A complex array containing the result of the logical OR operation.
 
     Raises:
         - NumojoError: If the input arrays do not have the same shape.
 
     Constraints:
         - Supports only boolean and integral complex data types.
-
-    Returns:
-        A complex array containing the result of the logical OR operation.
 
     Examples:
         ```mojo
@@ -351,17 +366,18 @@ def logical_not[
     """
     Element-wise logical NOT operation on a complex array.
 
+    Parameters:
+        cdtype: The complex element type.
+
     Args:
         a: Input complex array.
 
-    Raises:
-        - NumojoError: If the input array is not of a supported data type.
-
-    Constraints:
-        - Supports only boolean and integral complex data types.
-
     Returns:
         A complex array containing the result of the logical NOT operation.
+
+    Constraints:
+        - Supports only boolean and integral complex data types, enforced
+          at compile time (not a runtime `NumojoError`).
 
     Examples:
         ```mojo
@@ -388,18 +404,21 @@ def logical_xor[
     """
     Element-wise logical XOR operation between two complex arrays.
 
+    Parameters:
+        cdtype: The complex element type.
+
     Args:
         a: First input complex array.
         b: Second input complex array.
+
+    Returns:
+        A complex array containing the result of the logical XOR operation.
 
     Raises:
         - NumojoError: If the input arrays do not have the same shape.
 
     Constraints:
         - Supports only boolean and integral complex data types.
-
-    Returns:
-        A complex array containing the result of the logical XOR operation.
 
     Examples:
         ```mojo

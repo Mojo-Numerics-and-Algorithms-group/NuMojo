@@ -20,6 +20,9 @@ Notes:
 Exports
 -------
 - `Slice`: Slice representation.
+- `IndexTypeInfo`: Tags one index-list entry by which of
+  integer/slice/ellipsis/newaxis it is.
+- `InternalSlice`: A fully resolved (start, end, step), post-normalization.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -38,6 +41,13 @@ from numojo.core.layout.ndshape import NDArrayShape
 # Internal Data Structure: IndexTypeInfo
 # ===----------------------------------------------------------------------=== #
 struct IndexTypeInfo(ImplicitlyCopyable):
+    """Tags one entry of a parsed index list by its kind.
+
+    Exactly one of the four fields is expected to be `True` at a time;
+    used internally while resolving a mixed `[int, slice, ..., newaxis]`
+    index list into separate per-kind handling.
+    """
+
     var is_integer: Bool
     var is_slice: Bool
     var is_ellipsis: Bool
@@ -50,6 +60,21 @@ struct IndexTypeInfo(ImplicitlyCopyable):
         is_ellipsis: Bool = False,
         is_newaxis: Bool = False,
     ):
+        """Create an `IndexTypeInfo`, defaulting every kind to `False`.
+
+        Args:
+            is_integer: Whether this entry is a plain integer index.
+            is_slice: Whether this entry is a `Slice`.
+            is_ellipsis: Whether this entry is `...`.
+            is_newaxis: Whether this entry is a `NewAxis`/`newaxis`.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import IndexTypeInfo
+        def main():
+            var info = IndexTypeInfo(is_slice=True)
+        ```
+        """
         self.is_integer = is_integer
         self.is_slice = is_slice
         self.is_ellipsis = is_ellipsis
@@ -78,8 +103,20 @@ struct IndexTypeInfo(ImplicitlyCopyable):
         )
 
     def size(self) -> Int:
-        """
-        Returns the number of active index types in this IndexTypeInfo.
+        """Count how many of the four kind fields are `True`.
+
+        Normally `0` or `1`, since exactly one kind applies; mostly
+        useful as a sanity check.
+
+        Returns:
+            The number of `True` fields.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import IndexTypeInfo
+        def main():
+            print(IndexTypeInfo(is_slice=True).size())  # 1
+        ```
         """
         var size = 0
         if self.is_integer:
@@ -97,11 +134,34 @@ struct IndexTypeInfo(ImplicitlyCopyable):
 # Internal Data Structure: InternalSlice
 # ===----------------------------------------------------------------------=== #
 struct InternalSlice(ImplicitlyCopyable):
+    """A fully resolved `(start, end, step)`, with no `Optional` fields.
+
+    Unlike `Slice`, whose `start`/`end`/`step` are each `Optional[Int]`
+    with Python-style defaults, every field here is a concrete `Int`.
+    Produced by `adjust_list` once a `Slice`'s defaults and negative
+    indices have been resolved against a specific dimension size.
+    """
+
     var start: Int
     var end: Int
     var step: Int
 
     def __init__(out self, start: Int, end: Int, step: Int):
+        """Create an `InternalSlice` from already-resolved bounds.
+
+        Args:
+            start: The concrete start index.
+            end: The concrete end index (exclusive).
+            step: The concrete step; must be non-zero to be usable with
+                `check_bounds`/traversal.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import InternalSlice
+        def main():
+            var s = InternalSlice(0, 5, 1)
+        ```
+        """
         self.start = start
         self.end = end
         self.step = step
@@ -127,12 +187,52 @@ struct InternalSlice(ImplicitlyCopyable):
         return not self.__eq__(other)
 
     def to_tuple(self) -> Tuple[Int, Int, Int]:
+        """Return `(start, end, step)` as a plain tuple.
+
+        Returns:
+            The `(start, end, step)` tuple.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import InternalSlice
+        def main():
+            print(InternalSlice(0, 5, 1).to_tuple())  # (0, 5, 1)
+        ```
+        """
         return (self.start, self.end, self.step)
 
     def to_slice(self) -> Slice:
+        """Convert back to a `Slice` with the same concrete bounds.
+
+        Returns:
+            A `Slice(start, end, step)`.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import InternalSlice
+        def main():
+            var s = InternalSlice(0, 5, 1).to_slice()
+        ```
+        """
         return Slice(self.start, self.end, self.step)
 
     def normalize(self, dim: Int) -> InternalSlice:
+        """Resolve a negative `start`/`end` against dimension size `dim`.
+
+        Args:
+            dim: The size of the dimension this slice indexes into.
+
+        Returns:
+            A new `InternalSlice` with `start`/`end` made non-negative
+            (counted from the end of the dimension), `step` unchanged.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import InternalSlice
+        def main():
+            print(InternalSlice(-2, -1, 1).normalize(5).to_tuple())  # (3, 4, 1)
+        ```
+        """
         var start_norm = self.start
         var end_norm = self.end
 
@@ -144,6 +244,25 @@ struct InternalSlice(ImplicitlyCopyable):
         return InternalSlice(start_norm, end_norm, self.step)
 
     def check_bounds(self, dim: Int) raises:
+        """Check that `start`/`end` fall within `[0, dim]` and `step != 0`.
+
+        Expects `start`/`end` to already be non-negative, e.g. via
+        `normalize`.
+
+        Args:
+            dim: The size of the dimension this slice indexes into.
+
+        Raises:
+            NumojoError: If `start` is outside `[0, dim)`, `end` is
+                outside `[0, dim]`, or `step == 0`.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import InternalSlice
+        def main() raises:
+            InternalSlice(0, 5, 1).check_bounds(5)  # ok
+        ```
+        """
         if self.start < 0 or self.start >= dim:
             raise Error(
                 NumojoError(
@@ -189,6 +308,13 @@ struct InternalSlice(ImplicitlyCopyable):
 
         Notes:
             For cases with step = 0, error handling should be done prior to calling this function.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import InternalSlice
+        def main():
+            print(InternalSlice.get_slice_info(Slice(1, 4), 5))  # (1, 4, 1, 3)
+        ```
         """
         var start: Int
         var end: Int
@@ -223,6 +349,13 @@ struct InternalSlice(ImplicitlyCopyable):
 
         Returns:
             A tuple of (start, end, step, length) for the slice.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import InternalSlice
+        def main():
+            print(InternalSlice(1, 4, 1).get_slice_info(5))  # (1, 4, 1, 3)
+        ```
         """
         var length = Int(ceil((self.end - self.start) / self.step))
         return (self.start, self.end, self.step, length)
@@ -247,6 +380,16 @@ struct InternalSlice(ImplicitlyCopyable):
 
         Raises:
             NumojoError: If any slice has a step of zero.
+
+        Examples:
+        ```mojo
+        from numojo.core.indexing.slicing import InternalSlice
+        from numojo.core.layout import NDArrayShape
+        def main() raises:
+            var shape = NDArrayShape(5, 5)
+            var result = InternalSlice.adjust_list(shape, [Slice(1, 4)])
+            print(result[0].to_tuple())  # (1, 4, 1)
+        ```
         """
         var n_slices: Int = len(slice_list)
         var slices = List[InternalSlice](capacity=n_slices)

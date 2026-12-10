@@ -4,7 +4,7 @@
 # See LICENSE and the LLVM License for more information.
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
-#  ===----------------------------------------------------------------------=== #
+# ===----------------------------------------------------------------------=== #
 """
 Solving (numojo.routines.linalg.solving).
 =========================================
@@ -16,9 +16,12 @@ inverse computation.
 Exports
 -------
 - `solve`: Solve linear system.
-- `inv`: Matrix inverse.
+- `inv`: Matrix inverse, via `solve`.
+- `inv_lu`: Matrix inverse, via a direct LU-decomposition-based solve.
 - `lstsq`: Least-squares solution to a linear system.
 - `pinv`: Moore-Penrose pseudoinverse.
+- `forward_substitution`, `back_substitution`: Solve a triangular system,
+  used internally by the LU-based solvers above.
 """
 
 # TODO: Add partial pivot support.
@@ -48,10 +51,10 @@ from numojo.routines.manipulation import transpose
 def forward_substitution[
     dtype: DType
 ](L: NDArray[dtype], y: NDArray[dtype]) raises -> NDArray[dtype]:
-    """Perform forward substitution to solve `Lx = y`.
+    """Solve `Lx = y` for `x`, where `L` is lower triangular.
 
-    Paramters:
-        dtype: dtype of the resulting vector.
+    Parameters:
+        dtype: The element type of the resulting vector.
 
     Args:
         L: A lower triangular matrix.
@@ -60,6 +63,15 @@ def forward_substitution[
     Returns:
         Solution to `Lx = y`. It is a vector.
 
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.routines.linalg.solving import forward_substitution
+    def main() raises:
+        var L = nm.fromstring[nm.f64]("[[2.0, 0.0], [1.0, 3.0]]")
+        var y = nm.fromstring[nm.f64]("[4.0, 5.0]")
+        print(forward_substitution(L, y))  # [2.0, 1.0]
+    ```
     """
 
     # length of L
@@ -82,10 +94,10 @@ def forward_substitution[
 def back_substitution[
     dtype: DType
 ](U: NDArray[dtype], y: NDArray[dtype]) raises -> NDArray[dtype]:
-    """Perform forward substitution to solve `Ux = y`.
+    """Solve `Ux = y` for `x`, where `U` is upper triangular.
 
-    Paramters:
-        dtype: dtype of the resulting vector.
+    Parameters:
+        dtype: The element type of the resulting vector.
 
     Args:
         U: A upper triangular matrix.
@@ -94,6 +106,15 @@ def back_substitution[
     Returns:
         Solution to `Ux = y`. It is a vector.
 
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.routines.linalg.solving import back_substitution
+    def main() raises:
+        var U = nm.fromstring[nm.f64]("[[2.0, 1.0], [0.0, 3.0]]")
+        var y = nm.fromstring[nm.f64]("[5.0, 3.0]")
+        print(back_substitution(U, y))  # [2.0, 1.0]
+    ```
     """
 
     # length of U
@@ -130,6 +151,13 @@ def inv[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:
     Returns:
         The reversed matrix of the original matrix.
 
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var A = nm.fromstring[nm.f64]("[[1.0, 2.0], [3.0, 4.0]]")
+        print(nm.linalg.inv(A))  # [[-2.0, 1.0], [1.5, -0.5]]
+    ```
     """
 
     var m = A.shape[0]
@@ -158,6 +186,14 @@ def inv_lu[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
     Returns:
         The reversed matrix of the original matrix.
 
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.routines.linalg.solving import inv_lu
+    def main() raises:
+        var A = nm.fromstring[nm.f64]("[[1.0, 2.0], [3.0, 4.0]]")
+        print(inv_lu(A))  # [[-2.0, 1.0], [1.5, -0.5]]
+    ```
     """
 
     var U: NDArray[dtype]
@@ -234,8 +270,11 @@ def solve[
     Returns:
         Array of size m x n.
 
-    An example goes as follows.
+    Notes:
+        Passing the identity matrix as `Y` is one way to compute `A`'s
+        inverse, which is exactly what `inv` does.
 
+    Examples:
     ```mojo
     import numojo as nm
     def main() raises:
@@ -250,9 +289,6 @@ def solve[
      [      2.0     1.0     -2.0    ]]
     2-D array  Shape: [3, 3]  DType: float64
     ```
-
-    The example is also a way to calculate inverse of matrix.
-
     """
 
     if not A.is_c_contiguous():
@@ -465,4 +501,4 @@ def pinv[
     return matmul(V, transpose(U))
 
 
-# TODO: remove unnecessary copies going on here later.
+# TODO: Remove unnecessary copies going on here later.

@@ -16,6 +16,7 @@ Exports
 -------
 - `argmax`: Index of maximum value.
 - `argmin`: Index of minimum value.
+- `argmax_1d`, `argmin_1d`: Flat-buffer backend for `argmax`/`argmin`.
 - `count_nonzero`: Count of non-zero elements.
 """
 
@@ -33,8 +34,11 @@ from numojo.routines.manipulation import ravel
 def argmax_1d[
     dtype: DType
 ](a: NDArray[dtype]) capturing raises -> Scalar[DType.int]:
-    """Returns the index of the maximum value in the buffer.
-    Regardless of the shape of input, it is treated as a 1-d array.
+    """Return the index of the maximum value in `a`'s flat buffer.
+
+    Regardless of `a`'s shape, it is treated as a 1-D array; the backend
+    for `argmax`'s flattened (no-axis) case. If there are ties, the
+    index of the first occurrence is returned.
 
     Parameters:
         dtype: The element type.
@@ -43,7 +47,16 @@ def argmax_1d[
         a: An array.
 
     Returns:
-        The index of the maximum value in the buffer.
+        The flat index of the maximum value.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.routines.searching import argmax_1d
+    def main() raises:
+        var a = nm.fromstring[nm.i32]("[3, 7, 1, 7]")
+        print(argmax_1d(a))  # 1
+    ```
     """
 
     if not a.is_c_contiguous():
@@ -65,8 +78,11 @@ def argmax_1d[
 def argmin_1d[
     dtype: DType
 ](a: NDArray[dtype]) capturing raises -> Scalar[DType.int]:
-    """Returns the index of the minimum value in the buffer.
-    Regardless of the shape of input, it is treated as a 1-d array.
+    """Return the index of the minimum value in `a`'s flat buffer.
+
+    Regardless of `a`'s shape, it is treated as a 1-D array; the backend
+    for `argmin`'s flattened (no-axis) case. If there are ties, the
+    index of the first occurrence is returned.
 
     Parameters:
         dtype: The element type.
@@ -75,7 +91,16 @@ def argmin_1d[
         a: An array.
 
     Returns:
-        The index of the minimum value in the buffer.
+        The flat index of the minimum value.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    from numojo.routines.searching import argmin_1d
+    def main() raises:
+        var a = nm.fromstring[nm.i32]("[3, 1, 7, 1]")
+        print(argmin_1d(a))  # 1
+    ```
     """
 
     if not a.is_c_contiguous():
@@ -95,8 +120,7 @@ def argmin_1d[
 
 
 def argmax[dtype: DType, //](a: NDArray[dtype]) raises -> Scalar[DType.int]:
-    """Returns the indices of the maximum values of the array along an axis.
-    When no axis is specified, the array is flattened.
+    """Return the index of the maximum value in `a`, flattened.
 
     Parameters:
         dtype: The element type.
@@ -105,12 +129,19 @@ def argmax[dtype: DType, //](a: NDArray[dtype]) raises -> Scalar[DType.int]:
         a: An array.
 
     Returns:
-        Returns the indices of the maximum values of the array along an axis.
+        The flat index of the maximum value.
 
     Notes:
+        If there are multiple occurrences of the maximum value, the
+        index of the first occurrence is returned.
 
-    If there are multiple occurrences of the maximum values, the indices
-    of the first occurrence are returned.
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.i32]("[[3, 7], [1, 7]]")
+        print(nm.argmax(a))  # 1
+    ```
     """
 
     if a.ndim == 1:
@@ -122,50 +153,34 @@ def argmax[dtype: DType, //](a: NDArray[dtype]) raises -> Scalar[DType.int]:
 def argmax[
     dtype: DType, //
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[DType.int]:
-    """Returns the indices of the maximum values of the array along an axis.
-    When no axis is specified, the array is flattened.
+    """Return the index of the maximum value of `a` along `axis`.
 
     Parameters:
         dtype: The element type.
 
     Args:
         a: An array.
-        axis: The axis along which to operate.
+        axis: The axis to reduce over. Negative values count from the
+            end.
 
     Returns:
-        Returns the indices of the maximum values of the array along an axis.
+        An integer array with `axis` removed, holding the index (along
+        `axis`) of the maximum value.
+
+    Raises:
+        NumojoError: If `axis` is out of range for `a.ndim`.
 
     Notes:
-
-    If there are multiple occurrences of the maximum values, the indices
-    of the first occurrence are returned.
+        If there are multiple occurrences of the maximum value, the
+        index of the first occurrence is returned.
 
     Examples:
-
     ```mojo
-    from numojo.prelude import *
-    from python import Python
-
+    import numojo as nm
     def main() raises:
-        var np = Python.import_module("numpy")
-        # Test with argmax to get maximum values
-        var a = nm.random.randint(5, 4, low=0, high=10)
-        var a_np = a.to_numpy()
-        print(a)
-        print(a_np)
-        # Get indices of maximum values along axis=1
-        var max_indices = nm.argmax(a, axis=1)
-        var max_indices_np = np.argmax(a_np, axis=1)
-        # Reshape indices for take_along_axis
-        var reshaped_indices = max_indices.reshape(Shape(max_indices.shape[0], 1))
-        var reshaped_indices_np = max_indices_np.reshape(max_indices_np.shape[0], 1)
-        print(reshaped_indices)
-        print(reshaped_indices_np)
-        # Get maximum values using take_along_axis
-        print(nm.indexing.take_along_axis(a, reshaped_indices, axis=1))
-        print(np.take_along_axis(a_np, reshaped_indices_np, axis=1))
+        var a = nm.fromstring[nm.i32]("[[3, 7, 1], [8, 2, 4]]")
+        print(nm.argmax(a, axis=1))  # [1, 0]
     ```
-    End of examples.
     """
 
     var normalized_axis = axis
@@ -188,8 +203,7 @@ def argmax[
 
 
 def argmin[dtype: DType, //](a: NDArray[dtype]) raises -> Scalar[DType.int]:
-    """Returns the indices of the minimum values of the array along an axis.
-    When no axis is specified, the array is flattened.
+    """Return the index of the minimum value in `a`, flattened.
 
     Parameters:
         dtype: The element type.
@@ -198,12 +212,19 @@ def argmin[dtype: DType, //](a: NDArray[dtype]) raises -> Scalar[DType.int]:
         a: An array.
 
     Returns:
-        Returns the indices of the minimum values of the array along an axis.
+        The flat index of the minimum value.
 
     Notes:
+        If there are multiple occurrences of the minimum value, the
+        index of the first occurrence is returned.
 
-    If there are multiple occurrences of the minimum values, the indices
-    of the first occurrence are returned.
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.i32]("[[3, 1], [7, 1]]")
+        print(nm.argmin(a))  # 1
+    ```
     """
 
     if a.ndim == 1:
@@ -215,23 +236,34 @@ def argmin[dtype: DType, //](a: NDArray[dtype]) raises -> Scalar[DType.int]:
 def argmin[
     dtype: DType, //
 ](a: NDArray[dtype], axis: Int) raises -> NDArray[DType.int]:
-    """Returns the indices of the minimum values of the array along an axis.
-    When no axis is specified, the array is flattened.
+    """Return the index of the minimum value of `a` along `axis`.
 
     Parameters:
         dtype: The element type.
 
     Args:
         a: An array.
-        axis: The axis along which to operate.
+        axis: The axis to reduce over. Negative values count from the
+            end.
 
     Returns:
-        Returns the indices of the minimum values of the array along an axis.
+        An integer array with `axis` removed, holding the index (along
+        `axis`) of the minimum value.
+
+    Raises:
+        NumojoError: If `axis` is out of range for `a.ndim`.
 
     Notes:
+        If there are multiple occurrences of the minimum value, the
+        index of the first occurrence is returned.
 
-    If there are multiple occurrences of the minimum values, the indices
-    of the first occurrence are returned.
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.i32]("[[3, 7, 1], [8, 2, 4]]")
+        print(nm.argmin(a, axis=1))  # [2, 1]
+    ```
     """
 
     var normalized_axis = axis

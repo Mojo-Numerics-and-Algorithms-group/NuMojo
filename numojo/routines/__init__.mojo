@@ -8,8 +8,9 @@
 """
 Routines (numojo.routines).
 ===========================
-NumPy-like functionality grouped by topic (math, linalg, statistics, creation,
-manipulation, etc.).
+NumPy-like functionality grouped by topic.
+
+Topics include math, linalg, statistics, creation, manipulation, and more.
 
 Exports
 -------

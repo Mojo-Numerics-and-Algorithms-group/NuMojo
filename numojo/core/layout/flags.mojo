@@ -61,14 +61,27 @@ struct Flags(ImplicitlyCopyable, RegisterPassable):
         owndata: Bool,
         writeable: Bool,
     ):
-        """
-        Initializes the Flags object with provided information.
+        """Create `Flags` directly from already-known contiguity bits.
+
+        Use this overload when the caller already knows whether the
+        layout is C/F-contiguous (for example, a freshly allocated array
+        is always both); use the `shape`/`strides` overload below when
+        contiguity itself needs to be derived.
 
         Args:
             c_contiguous: The data is in a C-style contiguous segment.
             f_contiguous: The data is in a Fortran-style contiguous segment.
             owndata: The array owns the underlying data buffer.
             writeable: The data area can be written to.
+
+        Examples:
+        ```mojo
+        from numojo.core.layout.flags import Flags
+        def main():
+            var flags = Flags(
+                c_contiguous=True, f_contiguous=False, owndata=True, writeable=True
+            )
+        ```
         """
 
         self.C_CONTIGUOUS = c_contiguous
@@ -84,14 +97,27 @@ struct Flags(ImplicitlyCopyable, RegisterPassable):
         owndata: Bool,
         writeable: Bool,
     ) raises:
-        """
-        Initializes the Flags object according to the shape and strides information.
+        """Create `Flags`, deriving C/F-contiguity from `shape`/`strides`.
+
+        Use this overload whenever contiguity isn't already known, such
+        as after a reshape or a sliced view.
 
         Args:
             shape: The shape of the array.
             strides: The strides of the array.
             owndata: The array owns the underlying data buffer.
             writeable: The data area can be written to.
+
+        Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.core.layout import NDArrayShape, NDArrayStrides
+        from numojo.core.layout.flags import Flags
+        def main() raises:
+            var shape = NDArrayShape(2, 3)
+            var strides = NDArrayStrides(shape=shape)
+            var flags = Flags(shape, strides, owndata=True, writeable=True)
+        ```
         """
         var ndim = len(shape)
         # 0-D and 1-D arrays are both C and F contiguous
@@ -140,14 +166,23 @@ struct Flags(ImplicitlyCopyable, RegisterPassable):
         owndata: Bool,
         writeable: Bool,
     ):
-        """
-        Initializes the Flags object according the shape and strides information.
+        """Create `Flags` for a 2-D array, from tuple shape/strides.
+
+        A cheaper specialization of the `NDArrayShape`/`NDArrayStrides`
+        overload above for the common 2-D (matrix) case.
 
         Args:
-            shape: The shape of the array.
-            strides: The strides of the array.
+            shape: The `(rows, cols)` shape of the array.
+            strides: The `(row_stride, col_stride)` strides of the array.
             owndata: The array owns the underlying data buffer.
             writeable: The data area can be written to.
+
+        Examples:
+        ```mojo
+        from numojo.core.layout.flags import Flags
+        def main():
+            var flags = Flags((2, 3), (3, 1), owndata=True, writeable=True)
+        ```
         """
 
         self.C_CONTIGUOUS = (
@@ -161,12 +196,20 @@ struct Flags(ImplicitlyCopyable, RegisterPassable):
         self.FORC = self.F_CONTIGUOUS or self.C_CONTIGUOUS
 
     def __init__(out self, *, copy: Self):
-        """
-        Initializes the Flags object by copying the information from
-        ancopy Flags object.
+        """Create `Flags` by copying another `Flags` instance.
 
         Args:
-            copy: The Flags object to copy information from.
+            copy: The `Flags` object to copy information from.
+
+        Examples:
+        ```mojo
+        from numojo.core.layout.flags import Flags
+        def main():
+            var original = Flags(
+                c_contiguous=True, f_contiguous=False, owndata=True, writeable=True
+            )
+            var duplicate = original.copy()
+        ```
         """
 
         self.C_CONTIGUOUS = copy.C_CONTIGUOUS

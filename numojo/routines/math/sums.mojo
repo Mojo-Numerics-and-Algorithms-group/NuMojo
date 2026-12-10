@@ -37,25 +37,27 @@ from numojo.routines.creation import zeros
 
 
 def sum[dtype: DType](A: NDArray[dtype]) raises -> Scalar[dtype]:
-    """
-    Returns sum of all items in the array.
+    """Return the sum of all elements in `A`, flattened.
 
-    Example:
-    ```console
-    > print(A)
-    [[      0.1315377950668335      0.458650141954422       0.21895918250083923     ]
-     [      0.67886471748352051     0.93469291925430298     0.51941639184951782     ]
-     [      0.034572109580039978    0.52970021963119507     0.007698186207562685    ]]
-    2-D array  Shape: [3, 3]  DType: float32
-    > print(nm.sum(A))
-    3.5140917301177979
-    ```
+    The accumulator is `dtype`, so an integer `A` can silently overflow
+    rather than widen, the same as NumPy's unsafe-casting default.
+
+    Parameters:
+        dtype: The element type.
 
     Args:
-        A: NDArray.
+        A: An NDArray.
 
     Returns:
-        Scalar.
+        The sum of every element in `A`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 2.0, 3.0, 4.0]")
+        print(nm.sum(a))  # 10.0
+    ```
     """
 
     if not A.is_c_contiguous():
@@ -71,26 +73,33 @@ def sum[dtype: DType](A: NDArray[dtype]) raises -> Scalar[dtype]:
 
 
 def sum[dtype: DType](A: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
-    """
-    Returns sums of array elements over a given axis.
+    """Return the sum of `A`'s elements along `axis`.
 
-    Example:
-    ```mojo
-    import numojo as nm
-    var A = nm.random.randn(100, 100)
-    print(nm.sum(A, axis=0))
-    ```
+    Only defined for `A.ndim >= 2`; call the flat overload above for a
+    1-D array instead of passing `axis=0`.
 
-    Raises:
-        NumojoError: If the axis is out of bound.
-        NumojoError: If the number of dimensions is 1.
+    Parameters:
+        dtype: The element type.
 
     Args:
-        A: NDArray.
-        axis: The axis along which the sum is performed.
+        A: An NDArray, with at least 2 dimensions.
+        axis: The axis to reduce over. Negative values count from the
+            end.
 
     Returns:
-        An NDArray.
+        An array with `axis` removed, holding the sum along it.
+
+    Raises:
+        NumojoError: If `axis` is out of range for `A.ndim`.
+        NumojoError: If `A.ndim == 1`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.arange[nm.f64](1, 7).reshape(nm.Shape(2, 3))
+        print(nm.sum(a, axis=0))  # [5.0, 7.0, 9.0]
+    ```
     """
 
     var normalized_axis: Int = axis
@@ -139,18 +148,27 @@ def sum[dtype: DType](A: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
 
 
 def cumsum[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Returns cumsum of all items of an array.
-    The array is flattened before cumsum.
+    """Return the cumulative sum of `A`'s elements, flattened.
+
+    `result[i]` is the sum of `A`'s first `i + 1` elements in flat
+    (row-major) order.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        A: NDArray.
+        A: An NDArray; flattened before the cumulative sum.
 
     Returns:
-        Cumsum of all items of an array.
+        A 1-D array of the same length as `A`, holding its running sum.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 2.0, 3.0, 4.0]")
+        print(nm.cumsum(a))  # [1.0, 3.0, 6.0, 10.0]
+    ```
     """
 
     if A.ndim == 1:
@@ -167,20 +185,35 @@ def cumsum[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:
 def cumsum[
     dtype: DType
 ](A: NDArray[dtype], var axis: Int) raises -> NDArray[dtype]:
-    """
-    Returns cumsum of array by axis.
+    """Return the cumulative sum of `A`'s elements along `axis`.
+
+    Each 1-D line along `axis` is accumulated independently, so the
+    output has the same shape as `A`.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        A: NDArray.
-        axis: Axis.
+        A: An NDArray.
+        axis: The axis to accumulate along. Negative values count from
+            the end.
 
     Returns:
-        Cumsum of array by axis.
+        An array the same shape as `A`, holding the running sum along
+        `axis`.
+
+    Raises:
+        NumojoError: If `axis` is out of range for `A.ndim`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.arange[nm.f64](1, 7).reshape(nm.Shape(2, 3))
+        print(nm.cumsum(a, axis=1))  # [[1.0, 3.0, 6.0], [4.0, 9.0, 15.0]]
+    ```
     """
-    # TODO: reduce copies if possible
+    # TODO: Reduce copies if possible.
     var B: NDArray[dtype] = A.contiguous()
     if axis < 0:
         axis += A.ndim

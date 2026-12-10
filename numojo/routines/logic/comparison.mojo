@@ -22,6 +22,8 @@ Exports
 - `less_equal`: Less than or equal comparison.
 - `not_equal`: Not equal comparison.
 - `allclose`: All close comparison.
+- `isclose`: Element-wise close comparison.
+- `array_equal`: Whether two arrays have the same shape and elements.
 """
 
 # TODO: Define allclose and isclose with correct behavior for ComplexNDArray.
@@ -561,11 +563,11 @@ def allclose[
         atol: Absolute tolerance. Default is 1e-8.
         equal_nan: If True, NaNs at the same position are considered equal. Default is False.
 
-    Raises:
-        NumojoError: If the shapes of `a` and `b` do not match.
-
     Returns:
         True if all elements are equal within the specified tolerances, otherwise False.
+
+    Raises:
+        NumojoError: If the shapes of `a` and `b` do not match.
 
     Examples:
         ```mojo
@@ -629,11 +631,11 @@ def isclose[
         atol: Absolute tolerance. Default is 1e-8.
         equal_nan: If True, NaNs at the same position are considered equal. Default is False.
 
-    Raises:
-        NumojoError: If the shapes of `a` and `b` do not match.
-
     Returns:
         Array of bools, True where elements are equal within tolerance, otherwise False.
+
+    Raises:
+        NumojoError: If the shapes of `a` and `b` do not match.
 
     Examples:
         ```mojo

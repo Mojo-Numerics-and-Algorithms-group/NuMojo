@@ -38,7 +38,9 @@ Differences and aggregation: `diff`, `gradient`, `ediff1d`, `sum`, `cumsum`, `pr
 
 Integration: `trapezoid`, `cumtrapz`.
 
-Signal processing: `convolve`, `interp`.
+Signal processing: `convolve`, `correlate`, `interp`, `sinc`, `i0`, `unwrap`.
+
+Windows: `bartlett`, `blackman`, `hamming`, `hanning`, `kaiser`.
 
 Element-wise: `sign`, `square`, `power`/`pow`, `negative`, `positive`, `fmax`,
 `fmin`, `fmod`, `rint`.
@@ -144,11 +146,22 @@ from .rounding import (
 )
 from .signal import (
     convolve,
+    correlate,
+    i0,
     interp,
+    sinc,
+    unwrap,
 )
 from .sums import (
     cumsum,
     sum,
+)
+from .windows import (
+    bartlett,
+    blackman,
+    hamming,
+    hanning,
+    kaiser,
 )
 from .trig import (
     acos,

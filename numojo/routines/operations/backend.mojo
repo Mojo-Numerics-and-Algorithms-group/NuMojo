@@ -32,6 +32,7 @@ from max.algorithm import parallelize
 # numojo
 # ===----------------------------------------------------------------------===#
 from numojo.core.error import NumojoError
+from numojo.core.layout import NDArrayShape, NDArrayStrides
 from numojo.core.ndarray import NDArray
 from numojo.routines.creation import _0darray
 from numojo.routines.manipulation import broadcast_to
@@ -474,6 +475,277 @@ def _apply_ternary_scalar_chunk[
         i += 1
 
 
+@always_inline
+def _fill_chunk[
+    dtype: DType,
+    width: Int,
+    dst_origin: MutOrigin,
+](
+    dst: Pointer[Scalar[dtype], dst_origin],
+    value: Scalar[dtype],
+    start: Int,
+    end: Int,
+):
+    """Stores a single scalar `value` into every position of `dst[start:end)`.
+    """
+    var i = start
+    while i + width <= end:
+        dst.unsafe_store(i, SIMD[dtype, width](value))
+        i += width
+    while i < end:
+        dst.unsafe_store(i, value)
+        i += 1
+
+
+@always_inline
+def _broadcast_inner_stride_ok(strides: NDArrayStrides, ndim: Int) -> Bool:
+    """
+    Whether the innermost (last) axis of `strides` is cheap to walk directly:
+    either a dense stride of 1 (plain SIMD load/store) or a broadcast stride
+    of 0 (read-once-and-splat). Any other stride means a genuinely strided
+    innermost axis, which is left to the existing `.contiguous()` fallback.
+    """
+    if ndim == 0:
+        return True
+    var s = Int(strides.unsafe_load(ndim - 1))
+    return s == 0 or s == 1
+
+
+@always_inline
+def _broadcast_outer_offset(
+    strides: NDArrayStrides, shape: NDArrayShape, var outer_idx: Int, ndim: Int
+) -> Int:
+    """
+    Decomposes a flat index over the "outer" axes (every axis except the
+    last) into a per-axis multi-index and dots it with `strides`, so that a
+    stride-0 broadcast axis contributes 0 (pointer reuse) and any other axis
+    contributes its real offset -- without ever materializing a contiguous
+    copy.
+    """
+    var offset = 0
+    for axis in range(ndim - 2, -1, -1):
+        var dim = Int(shape.unsafe_load(axis))
+        var idx = outer_idx % dim
+        outer_idx //= dim
+        offset += idx * Int(strides.unsafe_load(axis))
+    return offset
+
+
+def _stride_walk_apply_binary[
+    dtype: DType,
+    kernel: def[type: DType, simd_w: Int](
+        SIMD[type, simd_w], SIMD[type, simd_w]
+    ) capturing -> SIMD[type, simd_w],
+](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[dtype]:
+    """
+    Applies a binary SIMD kernel to two same-shape arrays whose innermost
+    axis is either dense (stride 1) or a broadcast axis (stride 0) on either
+    operand, without materializing either operand into a contiguous buffer.
+    Caller must have already verified eligibility via
+    `_broadcast_inner_stride_ok` on both operands' strides.
+    """
+    var shape = array1.shape
+    var ndim = array1.ndim
+    var inner_len = Int(shape.unsafe_load(ndim - 1)) if ndim > 0 else 1
+    var outer_count = array1.size // inner_len if inner_len > 0 else array1.size
+    comptime width = simd_width_of[dtype]()
+
+    var result = NDArray[dtype](shape)
+    var ptr1 = array1.unsafe_ptr()
+    var ptr2 = array2.unsafe_ptr()
+    var dst = result.unsafe_ptr()
+    var s1_inner = Int(array1.strides.unsafe_load(ndim - 1)) if ndim > 0 else 0
+    var s2_inner = Int(array2.strides.unsafe_load(ndim - 1)) if ndim > 0 else 0
+
+    for outer in range(outer_count):
+        var off1 = _broadcast_outer_offset(array1.strides, shape, outer, ndim)
+        var off2 = _broadcast_outer_offset(array2.strides, shape, outer, ndim)
+        var dst_off = outer * inner_len
+
+        if s1_inner == 1 and s2_inner == 1:
+            _apply_binary_chunk[dtype, width, kernel](
+                ptr1.unsafe_offset(off1),
+                ptr2.unsafe_offset(off2),
+                dst.unsafe_offset(dst_off),
+                0,
+                inner_len,
+            )
+        elif s1_inner == 0 and s2_inner == 1:
+            var scalar1 = array1.unsafe_get(off1)
+            _apply_binary_scalar_chunk[dtype, width, kernel, scalar_first=True](
+                ptr2.unsafe_offset(off2),
+                dst.unsafe_offset(dst_off),
+                scalar1,
+                0,
+                inner_len,
+            )
+        elif s1_inner == 1 and s2_inner == 0:
+            var scalar2 = array2.unsafe_get(off2)
+            _apply_binary_scalar_chunk[
+                dtype, width, kernel, scalar_first=False
+            ](
+                ptr1.unsafe_offset(off1),
+                dst.unsafe_offset(dst_off),
+                scalar2,
+                0,
+                inner_len,
+            )
+        else:  # both innermost axes are broadcast (stride 0)
+            var scalar1 = array1.unsafe_get(off1)
+            var scalar2 = array2.unsafe_get(off2)
+            var value = kernel[dtype, 1](scalar1, scalar2)
+            _fill_chunk[dtype, width](
+                dst.unsafe_offset(dst_off), value, 0, inner_len
+            )
+
+    return result^
+
+
+def _stride_walk_apply_binary_float[
+    dtype: DType,
+    kernel: def[type: DType, simd_w: Int](
+        SIMD[type, simd_w], SIMD[type, simd_w]
+    ) thin -> SIMD[type, simd_w] where type.is_floating_point(),
+](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[
+    dtype
+] where dtype.is_floating_point():
+    """Floating-point-kernel counterpart of `_stride_walk_apply_binary`."""
+    var shape = array1.shape
+    var ndim = array1.ndim
+    var inner_len = Int(shape.unsafe_load(ndim - 1)) if ndim > 0 else 1
+    var outer_count = array1.size // inner_len if inner_len > 0 else array1.size
+    comptime width = simd_width_of[dtype]()
+
+    var result = NDArray[dtype](shape)
+    var ptr1 = array1.unsafe_ptr()
+    var ptr2 = array2.unsafe_ptr()
+    var dst = result.unsafe_ptr()
+    var s1_inner = Int(array1.strides.unsafe_load(ndim - 1)) if ndim > 0 else 0
+    var s2_inner = Int(array2.strides.unsafe_load(ndim - 1)) if ndim > 0 else 0
+
+    for outer in range(outer_count):
+        var off1 = _broadcast_outer_offset(array1.strides, shape, outer, ndim)
+        var off2 = _broadcast_outer_offset(array2.strides, shape, outer, ndim)
+        var dst_off = outer * inner_len
+
+        if s1_inner == 1 and s2_inner == 1:
+            _apply_binary_chunk_float[dtype, width, kernel](
+                ptr1.unsafe_offset(off1),
+                ptr2.unsafe_offset(off2),
+                dst.unsafe_offset(dst_off),
+                0,
+                inner_len,
+            )
+        elif s1_inner == 0 and s2_inner == 1:
+            var scalar1 = array1.unsafe_get(off1)
+            _apply_binary_scalar_chunk_float[
+                dtype, width, kernel, scalar_first=True
+            ](
+                ptr2.unsafe_offset(off2),
+                dst.unsafe_offset(dst_off),
+                scalar1,
+                0,
+                inner_len,
+            )
+        elif s1_inner == 1 and s2_inner == 0:
+            var scalar2 = array2.unsafe_get(off2)
+            _apply_binary_scalar_chunk_float[
+                dtype, width, kernel, scalar_first=False
+            ](
+                ptr1.unsafe_offset(off1),
+                dst.unsafe_offset(dst_off),
+                scalar2,
+                0,
+                inner_len,
+            )
+        else:  # both innermost axes are broadcast (stride 0)
+            var scalar1 = array1.unsafe_get(off1)
+            var scalar2 = array2.unsafe_get(off2)
+            var value = kernel[dtype, 1](scalar1, scalar2)
+            _fill_chunk[dtype, width](
+                dst.unsafe_offset(dst_off), value, 0, inner_len
+            )
+
+    return result^
+
+
+def _stride_walk_apply_unary[
+    dtype: DType,
+    kernel: def[type: DType, simd_w: Int](SIMD[type, simd_w]) capturing -> SIMD[
+        type, simd_w
+    ],
+](array: NDArray[dtype]) raises -> NDArray[dtype]:
+    """
+    Applies a unary SIMD kernel to an array whose innermost axis is a
+    broadcast axis (stride 0), without materializing it into a contiguous
+    buffer. Caller must have already verified eligibility via
+    `_broadcast_inner_stride_ok`.
+    """
+    var shape = array.shape
+    var ndim = array.ndim
+    var inner_len = Int(shape.unsafe_load(ndim - 1)) if ndim > 0 else 1
+    var outer_count = array.size // inner_len if inner_len > 0 else array.size
+    comptime width = simd_width_of[dtype]()
+
+    var result = NDArray[dtype](shape)
+    var src = array.unsafe_ptr()
+    var dst = result.unsafe_ptr()
+    var s_inner = Int(array.strides.unsafe_load(ndim - 1)) if ndim > 0 else 0
+
+    for outer in range(outer_count):
+        var off = _broadcast_outer_offset(array.strides, shape, outer, ndim)
+        var dst_off = outer * inner_len
+
+        if s_inner == 1:
+            _apply_unary_chunk[dtype, width, kernel](
+                src.unsafe_offset(off), dst.unsafe_offset(dst_off), 0, inner_len
+            )
+        else:  # broadcast innermost axis (stride 0)
+            var value = kernel[dtype, 1](array.unsafe_get(off))
+            _fill_chunk[dtype, width](
+                dst.unsafe_offset(dst_off), value, 0, inner_len
+            )
+
+    return result^
+
+
+def _stride_walk_apply_unary_float[
+    dtype: DType,
+    kernel: def[type: DType, simd_w: Int](SIMD[type, simd_w]) thin -> SIMD[
+        type, simd_w
+    ] where type.is_floating_point(),
+](array: NDArray[dtype]) raises -> NDArray[
+    dtype
+] where dtype.is_floating_point():
+    """Floating-point-kernel counterpart of `_stride_walk_apply_unary`."""
+    var shape = array.shape
+    var ndim = array.ndim
+    var inner_len = Int(shape.unsafe_load(ndim - 1)) if ndim > 0 else 1
+    var outer_count = array.size // inner_len if inner_len > 0 else array.size
+    comptime width = simd_width_of[dtype]()
+
+    var result = NDArray[dtype](shape)
+    var src = array.unsafe_ptr()
+    var dst = result.unsafe_ptr()
+    var s_inner = Int(array.strides.unsafe_load(ndim - 1)) if ndim > 0 else 0
+
+    for outer in range(outer_count):
+        var off = _broadcast_outer_offset(array.strides, shape, outer, ndim)
+        var dst_off = outer * inner_len
+
+        if s_inner == 1:
+            _apply_unary_chunk_float[dtype, width, kernel](
+                src.unsafe_offset(off), dst.unsafe_offset(dst_off), 0, inner_len
+            )
+        else:  # broadcast innermost axis (stride 0)
+            var value = kernel[dtype, 1](array.unsafe_get(off))
+            _fill_chunk[dtype, width](
+                dst.unsafe_offset(dst_off), value, 0, inner_len
+            )
+
+    return result^
+
+
 # TODO: Add overloads for complexndarray.
 # TODO: Add NumojoError as argument so that the calling function can modify the error message with more context.
 # NOTE: We currently do all checks within these backend functions,
@@ -669,6 +941,8 @@ struct HostExecutor:
         """
         # View safety guard: ensure input is C-contiguous before SIMD access.
         if not array.is_c_contiguous():
+            if _broadcast_inner_stride_ok(array.strides, array.ndim):
+                return _stride_walk_apply_unary[dtype, kernel](array)
             return Self.apply_unary[dtype, kernel](array.contiguous())
 
         # For 0darray (numojo scalar)
@@ -727,6 +1001,8 @@ struct HostExecutor:
         """
         # View safety guard: ensure input is C-contiguous before SIMD access.
         if not array.is_c_contiguous():
+            if _broadcast_inner_stride_ok(array.strides, array.ndim):
+                return _stride_walk_apply_unary_float[dtype, kernel](array)
             return Self.apply_unary_float[dtype, kernel](array.contiguous())
 
         # For 0darray (numojo scalar)
@@ -784,13 +1060,27 @@ struct HostExecutor:
             A new NDArray containing the result of applying the function.
         """
         if not array1.is_c_contiguous() and not array2.is_c_contiguous():
+            if (
+                array1.shape == array2.shape
+                and _broadcast_inner_stride_ok(array1.strides, array1.ndim)
+                and _broadcast_inner_stride_ok(array2.strides, array2.ndim)
+            ):
+                return _stride_walk_apply_binary[dtype, kernel](array1, array2)
             return Self.apply_binary[dtype, kernel](
                 array1.contiguous(), array2.contiguous()
             )
 
         if not array1.is_c_contiguous():
+            if array1.shape == array2.shape and _broadcast_inner_stride_ok(
+                array1.strides, array1.ndim
+            ):
+                return _stride_walk_apply_binary[dtype, kernel](array1, array2)
             return Self.apply_binary[dtype, kernel](array1.contiguous(), array2)
         if not array2.is_c_contiguous():
+            if array1.shape == array2.shape and _broadcast_inner_stride_ok(
+                array2.strides, array2.ndim
+            ):
+                return _stride_walk_apply_binary[dtype, kernel](array1, array2)
             return Self.apply_binary[dtype, kernel](array1, array2.contiguous())
 
         # For 0darray (numojo scalar)
@@ -861,15 +1151,35 @@ struct HostExecutor:
             A new NDArray containing the result of applying the function.
         """
         if not array1.is_c_contiguous() and not array2.is_c_contiguous():
+            if (
+                array1.shape == array2.shape
+                and _broadcast_inner_stride_ok(array1.strides, array1.ndim)
+                and _broadcast_inner_stride_ok(array2.strides, array2.ndim)
+            ):
+                return _stride_walk_apply_binary_float[dtype, kernel](
+                    array1, array2
+                )
             return Self.apply_binary_float[dtype, kernel](
                 array1.contiguous(), array2.contiguous()
             )
 
         if not array1.is_c_contiguous():
+            if array1.shape == array2.shape and _broadcast_inner_stride_ok(
+                array1.strides, array1.ndim
+            ):
+                return _stride_walk_apply_binary_float[dtype, kernel](
+                    array1, array2
+                )
             return Self.apply_binary_float[dtype, kernel](
                 array1.contiguous(), array2
             )
         if not array2.is_c_contiguous():
+            if array1.shape == array2.shape and _broadcast_inner_stride_ok(
+                array2.strides, array2.ndim
+            ):
+                return _stride_walk_apply_binary_float[dtype, kernel](
+                    array1, array2
+                )
             return Self.apply_binary_float[dtype, kernel](
                 array1, array2.contiguous()
             )

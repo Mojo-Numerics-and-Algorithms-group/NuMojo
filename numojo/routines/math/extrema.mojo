@@ -47,7 +47,7 @@ from numojo.routines.manipulation import ravel
 
 def extrema_1d[
     dtype: DType, //, is_max: Bool
-](a: NDArray[dtype]) capturing raises -> Scalar[dtype]:
+](a: NDArray[dtype]) raises -> Scalar[dtype]:
     """
     Find the max or min value in the buffer.
 
@@ -123,9 +123,7 @@ def max[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
         return extrema_1d[is_max=True](ravel(a))
 
 
-def extrema_1d_max[
-    dtype: DType
-](a: NDArray[dtype]) capturing raises -> Scalar[dtype]:
+def extrema_1d_max[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
     """
     Find the max value in a 1-D array.
     """
@@ -371,7 +369,7 @@ def minimum[
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return builtin_min(simd1, simd2)
@@ -408,7 +406,7 @@ def maximum[
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return builtin_max(simd1, simd2)

@@ -504,7 +504,7 @@ def i0[
 
     def _kernel[
         dtype: DType, width: Int
-    ](value: SIMD[dtype, width]) capturing -> SIMD[dtype, width]:
+    ](value: SIMD[dtype, width]) -> SIMD[dtype, width]:
         return _i0_simd(value)
 
     return HostExecutor.apply_unary[dtype, _kernel](array)

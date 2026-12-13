@@ -166,8 +166,8 @@ def _npy_header_dict_value(header: String, key: String) raises -> String:
         `shape`: the tuple text including its parentheses, e.g. `(2, 3)`.
         `fortran_order`: the bare token, e.g. `False`.
     """
-    var key_pos = header.find(String("'", key, "'"))
-    if key_pos < 0:
+    var key_pos_opt = header.find(String("'", key, "'"))
+    if not key_pos_opt:
         raise Error(
             NumojoError(
                 category="value",
@@ -175,8 +175,9 @@ def _npy_header_dict_value(header: String, key: String) raises -> String:
                 location="npy._npy_header_dict_value()",
             )
         )
-    var colon_pos = header.find(":", key_pos)
-    if colon_pos < 0:
+    var key_pos = key_pos_opt.value()
+    var colon_pos_opt = header.find(":", key_pos)
+    if not colon_pos_opt:
         raise Error(
             NumojoError(
                 category="value",
@@ -186,6 +187,7 @@ def _npy_header_dict_value(header: String, key: String) raises -> String:
                 location="npy._npy_header_dict_value()",
             )
         )
+    var colon_pos = colon_pos_opt.value()
 
     var bytes = header.as_bytes()
     var value_start = colon_pos + 1
@@ -231,21 +233,21 @@ def _npy_header_dict_value(header: String, key: String) raises -> String:
 
     if strip_opener:
         return String(
-            StringSlice(
+            StringSpan(
                 unsafe_from_utf8=Span(bytes)[value_start + 1 : value_end]
             )
         )
     elif closer == UInt8(ord(",")):
         return String(
             String(
-                StringSlice(unsafe_from_utf8=Span(bytes)[value_start:value_end])
+                StringSpan(unsafe_from_utf8=Span(bytes)[value_start:value_end])
             ).strip()
         )
     else:
         # Include the parentheses -- `_parse_shape_tuple` wants the full
         # tuple text.
         return String(
-            StringSlice(
+            StringSpan(
                 unsafe_from_utf8=Span(bytes)[value_start : value_end + 1]
             )
         )
@@ -393,7 +395,7 @@ def save_npy[dtype: DType](path: String, A: NDArray[dtype]) raises:
         _append_scalar_bytes[dtype](Ac.unsafe_get(i), payload)
     if len(payload) > 0:
         f.write_bytes(Span(payload))
-    f.close()
+    f^.close()
 
 
 def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
@@ -440,7 +442,7 @@ def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
 
     var f = open(path, "r")
     var data = f.read_bytes()
-    f.close()
+    f^.close()
 
     var magic = _npy_magic()
     if len(data) < 10:
@@ -509,7 +511,7 @@ def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
         )
 
     var header = String(
-        StringSlice(
+        StringSpan(
             unsafe_from_utf8=Span(data)[
                 header_start : header_start + header_len
             ]

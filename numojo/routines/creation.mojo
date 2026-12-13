@@ -40,7 +40,6 @@ from std.math import pow
 from std.collections import Dict
 from std.collections.optional import Optional
 from std.memory import (
-    UnsafePointer,
     unsafe_memset_zero,
     unsafe_memset,
     unsafe_memcpy,

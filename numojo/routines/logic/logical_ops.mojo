@@ -83,9 +83,7 @@ def logical_and[
 
     def kernel[
         dtype: DType, width: Int
-    ](a: SIMD[dtype, width], b: SIMD[dtype, width]) capturing -> SIMD[
-        DType.bool, width
-    ]:
+    ](a: SIMD[dtype, width], b: SIMD[dtype, width]) -> SIMD[DType.bool, width]:
         return SIMD[DType.bool, width](a & b)
 
     return HostExecutor.apply_binary_predicate[dtype, kernel](a, b)
@@ -136,9 +134,7 @@ def logical_or[
 
     def kernel[
         dtype: DType, width: Int
-    ](a: SIMD[dtype, width], b: SIMD[dtype, width]) capturing -> SIMD[
-        DType.bool, width
-    ]:
+    ](a: SIMD[dtype, width], b: SIMD[dtype, width]) -> SIMD[DType.bool, width]:
         return SIMD[DType.bool, width](a | b)
 
     return HostExecutor.apply_binary_predicate[dtype, kernel](a, b)
@@ -179,7 +175,7 @@ def logical_not[
 
     def kernel[
         dtype: DType, width: Int
-    ](a: SIMD[dtype, width]) capturing -> SIMD[DType.bool, width]:
+    ](a: SIMD[dtype, width]) -> SIMD[DType.bool, width]:
         return ~a.cast[DType.bool]()
 
     return HostExecutor.apply_unary_predicate[dtype, kernel](a)
@@ -230,9 +226,7 @@ def logical_xor[
 
     def kernel[
         dtype: DType, width: Int
-    ](a: SIMD[dtype, width], b: SIMD[dtype, width]) capturing -> SIMD[
-        DType.bool, width
-    ]:
+    ](a: SIMD[dtype, width], b: SIMD[dtype, width]) -> SIMD[DType.bool, width]:
         return SIMD[DType.bool, width](a ^ b)
 
     return HostExecutor.apply_binary_predicate[dtype, kernel](a, b)

@@ -146,7 +146,7 @@ def rsqrt[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd: SIMD[dtype, simd_w]) capturing -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w]) -> SIMD[dtype, simd_w]:
         return _mt_rsqrt(simd)
 
     return HostExecutor.apply_unary[dtype, _kernel](array)
@@ -168,7 +168,7 @@ def sqrt[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd: SIMD[dtype, simd_w]) capturing -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w]) -> SIMD[dtype, simd_w]:
         return stdlib_math.sqrt(simd)
 
     return HostExecutor.apply_unary[dtype, _kernel](array)

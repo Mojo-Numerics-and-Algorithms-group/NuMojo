@@ -77,7 +77,7 @@ def greater[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.gt(b)
@@ -117,7 +117,7 @@ def greater[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.gt(b)
@@ -158,7 +158,7 @@ def greater_equal[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.ge(b)
@@ -198,7 +198,7 @@ def greater_equal[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.ge(b)
@@ -239,7 +239,7 @@ def less[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.lt(b)
@@ -279,7 +279,7 @@ def less[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.lt(b)
@@ -320,7 +320,7 @@ def less_equal[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.le(b)
@@ -360,7 +360,7 @@ def less_equal[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.le(b)
@@ -401,7 +401,7 @@ def equal[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.eq(b)
@@ -441,7 +441,7 @@ def equal[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.eq(b)
@@ -482,7 +482,7 @@ def not_equal[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.ne(b)
@@ -522,7 +522,7 @@ def not_equal[
     ](
         a: SIMD[type, simd_w],
         b: SIMD[type, simd_w],
-    ) capturing -> SIMD[
+    ) -> SIMD[
         DType.bool, simd_w
     ]:
         return a.ne(b)

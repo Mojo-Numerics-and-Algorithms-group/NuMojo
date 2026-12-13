@@ -56,7 +56,7 @@ def sum_reduce_kernel[
     (one element per block) into the final scalar result.
     """
     var smem = stack_allocation[
-        block_size, Scalar[dtype], address_space=AddressSpace.SHARED
+        block_size, Scalar[dtype], address_space=AddressSpace.shared
     ]()
 
     var tid = Int64(thread_idx.x)

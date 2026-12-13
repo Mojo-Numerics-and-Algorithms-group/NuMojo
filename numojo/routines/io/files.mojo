@@ -23,7 +23,6 @@ Exports
 # ===----------------------------------------------------------------------=== #
 from std.collections.optional import Optional
 from std.python import Python, PythonObject
-from std.memory import UnsafePointer
 from std.collections.span import Span
 
 from numojo.core.dtype import f64

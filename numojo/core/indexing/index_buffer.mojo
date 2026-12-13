@@ -21,7 +21,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # Stdlib
 # ===----------------------------------------------------------------------=== #
-from std.memory import UnsafePointer, unsafe_memcpy, unsafe_memset_zero
+from std.memory import unsafe_memcpy, unsafe_memset_zero
 from std.memory.alloc import unsafe_alloc
 from std.sys import simd_width_of
 from std.algorithm.functional import vectorize

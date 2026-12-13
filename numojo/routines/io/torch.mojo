@@ -367,7 +367,7 @@ def _zip_extract(data: List[UInt8], name_suffix: String) raises -> List[UInt8]:
         var comment_len = _get_u16(data, pos + 32)
         var local_offset = _get_u32(data, pos + 42)
         var name = String(
-            StringSlice(
+            StringSpan(
                 unsafe_from_utf8=Span(data)[pos + 46 : pos + 46 + name_len]
             )
         )
@@ -522,7 +522,7 @@ def _pickle_read_line(data: List[UInt8], mut pos: Int) raises -> String:
                 location="torch._pickle_read_line()",
             )
         )
-    var s = String(StringSlice(unsafe_from_utf8=Span(data)[start:pos]))
+    var s = String(StringSpan(unsafe_from_utf8=Span(data)[start:pos]))
     pos += 1
     return s^
 
@@ -548,7 +548,7 @@ def _pickle_read_binunicode(data: List[UInt8], mut pos: Int) raises -> String:
         )
     var n = _get_u32(data, pos)
     pos += 4
-    var s = String(StringSlice(unsafe_from_utf8=Span(data)[pos : pos + n]))
+    var s = String(StringSpan(unsafe_from_utf8=Span(data)[pos : pos + n]))
     pos += n
     return s^
 
@@ -948,7 +948,7 @@ def load_torch[dtype: DType](path: String) raises -> NDArray[dtype]:
 
     var f = open(path, "r")
     var data = f.read_bytes()
-    f.close()
+    f^.close()
 
     var pickle_data = _zip_extract(data, "data.pkl")
     var parsed = _parse_rebuild_tensor_pickle(pickle_data)
@@ -1120,4 +1120,4 @@ def save_torch[dtype: DType](path: String, A: NDArray[dtype]) raises:
     var zip_bytes = _zip_write_stored(names, payloads)
     var f = open(path, "w")
     f.write_bytes(Span(zip_bytes))
-    f.close()
+    f^.close()

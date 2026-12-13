@@ -35,7 +35,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 from std.algorithm import vectorize
 from std.collections.optional import Optional
-from std.memory import UnsafePointer, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from std.sys import simd_width_of
 
 # ===----------------------------------------------------------------------=== #

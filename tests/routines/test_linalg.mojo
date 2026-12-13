@@ -139,7 +139,7 @@ def test_inv() raises:
     var arr = nm.random.rand(100, 100)
     var np_arr = arr.to_numpy()
     check_is_close(
-        nm.math.linalg.inv(arr), np.linalg.inv(np_arr), "Inverse is broken"
+        nm.linalg.inv(arr), np.linalg.inv(np_arr), "Inverse is broken"
     )
 
 
@@ -162,7 +162,7 @@ def norms() raises:
     var arr = nm.random.rand(20, 20)
     var np_arr = arr.to_numpy()
     check_values_close(
-        nm.math.linalg.det(arr), np.linalg.det(np_arr), "`det` is broken"
+        nm.linalg.det(arr), np.linalg.det(np_arr), "`det` is broken"
     )
 
 

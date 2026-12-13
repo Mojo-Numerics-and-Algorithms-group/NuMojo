@@ -65,7 +65,7 @@ def copysign[
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return math.copysign(simd1, simd2)
@@ -190,7 +190,7 @@ def signbit[
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd: SIMD[dtype, simd_w]) capturing -> SIMD[DType.bool, simd_w]:
+    ](simd: SIMD[dtype, simd_w]) -> SIMD[DType.bool, simd_w]:
         return simd._to_bits_signed().lt(0)
 
     return HostExecutor.apply_unary_predicate[dtype, _kernel](array)
@@ -238,7 +238,7 @@ def heaviside[
 
     def _kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1.lt(0).select[dtype](0, simd1.eq(0).select(simd2, 1))

@@ -67,7 +67,7 @@ def add[
 
     def add_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 + simd2
@@ -94,9 +94,9 @@ def add[
 
     def add_kernel[
         dtype: DType, simd_w: Int
-    ](
-        simd: SIMD[dtype, simd_w], scalar_simd: SIMD[dtype, simd_w]
-    ) capturing -> SIMD[dtype, simd_w]:
+    ](simd: SIMD[dtype, simd_w], scalar_simd: SIMD[dtype, simd_w]) -> SIMD[
+        dtype, simd_w
+    ]:
         return simd + scalar_simd
 
     return HostExecutor.apply_binary[dtype, add_kernel](array, scalar)
@@ -121,9 +121,9 @@ def add[
 
     def add_kernel[
         dtype: DType, simd_w: Int
-    ](
-        scalar_simd: SIMD[dtype, simd_w], simd: SIMD[dtype, simd_w]
-    ) capturing -> SIMD[dtype, simd_w]:
+    ](scalar_simd: SIMD[dtype, simd_w], simd: SIMD[dtype, simd_w]) -> SIMD[
+        dtype, simd_w
+    ]:
         return scalar_simd + simd
 
     return HostExecutor.apply_binary[dtype, add_kernel](scalar, array)
@@ -198,7 +198,7 @@ def sub[
 
     def sub_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 - simd2
@@ -225,7 +225,7 @@ def sub[
 
     def sub_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 - simd2
@@ -252,7 +252,7 @@ def sub[
 
     def sub_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 - simd2
@@ -284,7 +284,7 @@ def mod[
 
     def mod_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 % simd2
@@ -311,7 +311,7 @@ def mod[
 
     def mod_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 % simd2
@@ -338,7 +338,7 @@ def mod[
 
     def mod_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 % simd2
@@ -372,7 +372,7 @@ def gcd[
 
     def gcd_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         var a = simd1.__abs__()
@@ -412,7 +412,7 @@ def lcm[
 
     def lcm_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         var a = simd1.__abs__()
@@ -464,7 +464,7 @@ def mul[
 
     def mul_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 * simd2
@@ -491,7 +491,7 @@ def mul[
 
     def mul_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 * simd2
@@ -518,7 +518,7 @@ def mul[
 
     def mul_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 * simd2
@@ -597,7 +597,7 @@ def div[
 
     def truediv_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 / simd2
@@ -624,7 +624,7 @@ def div[
 
     def truediv_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 / simd2
@@ -651,7 +651,7 @@ def div[
 
     def truediv_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 / simd2
@@ -686,7 +686,7 @@ def floor_div[
 
     def floordiv_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 // simd2
@@ -713,7 +713,7 @@ def floor_div[
 
     def floordiv_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 // simd2
@@ -740,7 +740,7 @@ def floor_div[
 
     def floordiv_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 // simd2
@@ -826,7 +826,7 @@ def fma[
         simd1: SIMD[dtype, simd_w],
         simd2: SIMD[dtype, simd_w],
         simd3: SIMD[dtype, simd_w],
-    ) capturing -> SIMD[dtype, simd_w]:
+    ) -> SIMD[dtype, simd_w]:
         return simd1.fma(simd2, simd3)
 
     return HostExecutor.apply_ternary[dtype, fma_kernel](array1, array2, array3)
@@ -861,7 +861,7 @@ def fma[
         simd1: SIMD[dtype, simd_w],
         simd2: SIMD[dtype, simd_w],
         simd3: SIMD[dtype, simd_w],
-    ) capturing -> SIMD[dtype, simd_w]:
+    ) -> SIMD[dtype, simd_w]:
         return simd1.fma(simd2, simd3)
 
     return HostExecutor.apply_ternary[dtype, fma_kernel](array1, array2, simd)
@@ -894,7 +894,7 @@ def remainder[
 
     def mod_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 % simd2
@@ -921,7 +921,7 @@ def remainder[
 
     def mod_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 % simd2
@@ -948,7 +948,7 @@ def remainder[
 
     def mod_kernel[
         dtype: DType, simd_w: Int
-    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) capturing -> SIMD[
+    ](simd1: SIMD[dtype, simd_w], simd2: SIMD[dtype, simd_w]) -> SIMD[
         dtype, simd_w
     ]:
         return simd1 % simd2

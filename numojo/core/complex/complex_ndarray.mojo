@@ -137,7 +137,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     var _im: NDArray[Self.dtype]
     """Buffer for imaginary parts."""
 
-    # TODO: add methods to for users to access the following properties directly from _re, _im and remove them from here.
+    # TODO: Add methods for users to access the following properties directly from _re, _im and remove them from here.
     var ndim: Int
     """Number of Dimensions."""
     var shape: NDArrayShape
@@ -219,20 +219,29 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         order: String = "C",
     ) raises:
         """
-        Initialize a ComplexNDArray with given shape. The memory is not filled with values.
+        Initialize a ComplexNDArray with the given shape. The memory is not filled with values.
 
         Args:
-            shape: Variadic shape.
-            order: Memory order C or F.
-
-        Example:
-            ```mojo
-            from numojo.prelude import *
-            var A = nm.ComplexNDArray[cf32](Shape(2,3,4))
-            ```
+            shape: Shape of the array.
+            order: Memory order, `C` (row-major) or `F` (column-major).
 
         Notes:
             This constructor should not be used by users directly. Use factory functions in `numojo.routines.creation` module instead.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.ComplexNDArray[nm.cf64](nm.Shape(2, 3))
+                print(a.shape)
+                print(a.size)
+            ```
+            Output:
+            ```
+            Shape: (2, 3)  ndim: 2
+            6
+            ```
         """
         self._re = NDArray[Self.dtype](shape, order)
         self._im = NDArray[Self.dtype](shape, order)
@@ -252,20 +261,29 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         order: String = "C",
     ) raises:
         """
-        (Overload) Initialize a ComplexNDArray with given shape (list of integers).
+        Initialize a ComplexNDArray with the given shape given as a list. The memory is not filled with values.
 
         Args:
-            shape: List of shape.
-            order: Memory order C or F.
-
-        Example:
-            ```mojo
-            from numojo.prelude import *
-            var A = nm.ComplexNDArray[cf32]([2,3,4])
-            ```
+            shape: List of dimension sizes, for example `[2, 3]`.
+            order: Memory order, `C` (row-major) or `F` (column-major).
 
         Notes:
             This constructor should not be used by users directly. Use factory functions in `numojo.routines.creation` module instead.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.ComplexNDArray[nm.cf64]([2, 3])
+                print(a.shape)
+                print(a.size)
+            ```
+            Output:
+            ```
+            Shape: (2, 3)  ndim: 2
+            6
+            ```
         """
         self._re = NDArray[Self.dtype](NDArrayShape(shape), order)
         self._im = NDArray[Self.dtype](NDArrayShape(shape), order)
@@ -286,20 +304,30 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         order: String = "C",
     ) raises:
         """
-        (Overload) Initialize a ComplexNDArray with given shape (variadic list of integers).
+        Initialize a ComplexNDArray with the given shape given as variadic integers. The memory is not filled with values.
 
         Args:
-            shape: Variadic List of shape.
-            order: Memory order C or F.
-
-        Example:
-            ```mojo
-            from numojo.prelude import *
-            var A = nm.ComplexNDArray[cf32](2,3,4)
-            ```
+            shape: Variadic list of dimension sizes.
+            order: Memory order, `C` (row-major) or `F` (column-major).
 
         Notes:
             This constructor should not be used by users directly. Use factory functions in `numojo.routines.creation` module instead.
+            Calling this overload with integer literals does not currently compile. Use the `List[Int]` overload shown here.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.ComplexNDArray[nm.cf64]([2, 3])
+                print(a.shape)
+                print(a.size)
+            ```
+            Output:
+            ```
+            Shape: (2, 3)  ndim: 2
+            6
+            ```
         """
         self._re = NDArray[Self.dtype](NDArrayShape(shape), order)
         self._im = NDArray[Self.dtype](NDArrayShape(shape), order)
@@ -326,19 +354,25 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             offset: Integer offset into the underlying buffer.
             strides: List of integers specifying the stride for each dimension.
 
-        Example:
-            ```mojo
-            from numojo.prelude import *
-            var shape = [2, 3]
-            var offset = 0
-            var strides = [3, 1]
-            var arr = ComplexNDArray[cf32](shape, offset, strides)
-            ```
-
         Notes:
-            - This constructor is intended for advanced use cases requiring precise control over memory layout.
-            - The resulting array is uninitialized and should be filled before use.
-            - Both real and imaginary buffers are created with the same shape, offset, and strides.
+            This constructor is intended for advanced use cases requiring precise control over memory layout.
+            The resulting array is uninitialized and should be filled before use.
+            Both real and imaginary buffers are created with the same shape, offset, and strides.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.ComplexNDArray[nm.cf64]([2, 3], 0, [3, 1])
+                print(a.shape)
+                print(a.strides)
+            ```
+            Output:
+            ```
+            Shape: (2, 3)  ndim: 2
+            Strides: (3, 1)  ndim: 2
+            ```
         """
         self._re = NDArray[Self.dtype](
             shape=shape, offset=offset, strides=strides
@@ -374,9 +408,25 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             flags: Memory layout flags.
 
         Notes:
-            - This constructor is intended for advanced or internal use cases requiring manual control.
-            - The resulting array is uninitialized; values must be set before use.
-            - No validation is performed on the consistency of the provided arguments.
+            This constructor is intended for advanced or internal use cases requiring manual control.
+            The resulting array is uninitialized; values must be set before use.
+            No validation is performed on the consistency of the provided arguments.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.ComplexNDArray[nm.cf64](nm.Shape(2, 3))
+                var b = nm.ComplexNDArray[nm.cf64](a.shape, a.strides, a.ndim, a.size, a.flags)
+                print(b.shape)
+                print(b.size)
+            ```
+            Output:
+            ```
+            Shape: (2, 3)  ndim: 2
+            6
+            ```
         """
 
         self.shape = shape
@@ -404,7 +454,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             precision=2, edge_items=2, line_width=100, formatted_width=6
         )
 
-    # FIXME: temporarily disabled this constructor until we setup views for NDArray.
+    # FIXME: Temporarily disabled this constructor until we set up views for NDArray.
     # def __init__(
     #     out self,
     #     shape: NDArrayShape,
@@ -449,7 +499,26 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     @always_inline("nodebug")
     def __init__(out self, *, copy: Self):
         """
-        Copy copy into self.
+        Initialize a ComplexNDArray as a deep copy of `copy`.
+
+        Args:
+            copy: The ComplexNDArray to copy from.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.ones[nm.f64](nm.Shape(2, 2))
+                var im = nm.zeros[nm.f64](nm.Shape(2, 2))
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var b = nm.ComplexNDArray[nm.cf64](copy=a)
+                print(b.sum())
+            ```
+            Output:
+            ```
+            (4.0 + 0.0 j)
+            ```
         """
         self._re = copy._re.copy()
         self._im = copy._im.copy()
@@ -463,7 +532,26 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     @always_inline("nodebug")
     def __init__(out self, *, deinit move: Self):
         """
-        Move other into self.
+        Initialize a ComplexNDArray by moving the contents of `move` into self.
+
+        Args:
+            move: The ComplexNDArray to move from. Ownership of its buffers is transferred.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.ones[nm.f64](nm.Shape(2, 2))
+                var im = nm.zeros[nm.f64](nm.Shape(2, 2))
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var b = nm.ComplexNDArray[nm.cf64](move=a^)
+                print(b.sum())
+            ```
+            Output:
+            ```
+            (4.0 + 0.0 j)
+            ```
         """
         self._re = move._re^
         self._im = move._im^
@@ -584,7 +672,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             inv[axes[i]] = i
         return inv^
 
-    # ===-------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Indexing and slicing
     # Getter dunders and other getter methods
     # FIXME: Currently most of the getitem and setitem methods don't match exactly between NDArray and ComplexNDArray in its implementation, docstring, argument mutability etc. Fix this.
@@ -615,7 +703,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     # def load(self, var index: Int) raises -> ComplexSIMD[Self.dtype]                   # Load with bounds check
     # def load[width: Int](self, index: Int) raises -> ComplexSIMD[Self.dtype, width]        # Load SIMD value
     # def load[width: Int](self, *indices: Int) raises -> ComplexSIMD[Self.dtype, width]     # Load SIMD at coordinates
-    # ===-------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline
     def normalize(self, idx: Int, dim: Int) -> Int:
@@ -630,6 +718,21 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
         Returns:
             The normalized index as a non-negative integer.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.ComplexNDArray[nm.cf64](nm.Shape(5))
+                print(a.normalize(-1, 5))
+                print(a.normalize(2, 5))
+            ```
+            Output:
+            ```
+            4
+            2
+            ```
         """
         var idx_norm = idx
         if idx_norm < 0:
@@ -647,15 +750,23 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Returns:
             The element of the array at the indices.
 
+        Notes:
+            This function is unsafe and should be used only on internal use.
+
         Examples:
             ```mojo
             import numojo as nm
-            var A = nm.ones[nm.cf32](nm.Shape(2,3,4))
-            print(A._getitem(1,2,3))
-            ```
 
-        Notes:
-            This function is unsafe and should be used only on internal use.
+            def main() raises:
+                var re = nm.ones[nm.f64](nm.Shape(2, 3, 4))
+                var im = nm.zeros[nm.f64](nm.Shape(2, 3, 4))
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a._getitem(1, 2, 3))
+            ```
+            Output:
+            ```
+            (1.0 + 0.0 j)
+            ```
         """
         var index_of_buffer: Int = 0
         for i in range(self.ndim):
@@ -676,16 +787,23 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Returns:
             The element of the array at the indices.
 
+        Notes:
+            This function is unsafe and should be used only on internal use.
+
         Examples:
             ```mojo
             import numojo as nm
 
-            var A = nm.ones[nm.cf32](nm.Shape(2,3,4))
-            print(A._getitem([1,2,3]))
+            def main() raises:
+                var re = nm.ones[nm.f64](nm.Shape(2, 3, 4))
+                var im = nm.zeros[nm.f64](nm.Shape(2, 3, 4))
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a._getitem([1, 2, 3]))
             ```
-
-        Notes:
-            This function is unsafe and should be used only on internal use.
+            Output:
+            ```
+            (1.0 + 0.0 j)
+            ```
         """
         var index_of_buffer: Int = 0
         for i in range(self.ndim):
@@ -785,7 +903,8 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         )
 
     def __getitem__(self, idx: Int) raises -> Self:
-        """Single-axis integer slice (first dimension).
+        """
+        Single-axis integer slice (first dimension).
         Returns a slice of the complex array taken at axis 0 position `idx`.
         Dimensionality is reduced by exactly one; a 1-D source produces a
         0-D ComplexNDArray (scalar wrapper). Negative indices are supported
@@ -793,7 +912,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
         Args:
             idx: Integer index along the first (axis 0) dimension. Supports
-                negative indices in [-shape[0], shape[0]).
+                 negative indices in [-shape[0], shape[0]).
 
         Returns:
             ComplexNDArray with shape `self.shape[1:]` when `self.ndim > 1`,
@@ -810,16 +929,24 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             stride-based copier is used for both components. (Future: return
             a non-owning view).
 
-        Example:
+        Examples:
             ```mojo
             import numojo as nm
-            from numojo.prelude import *
-            var a = nm.arange[cf32](CScalar[cf32](0), CScalar[cf32](12), CScalar[cf32](1)).reshape(Shape(3, 4))
-            print(a.shape)        # (3,4)
-            print(a[1].shape)     # (4,)  -- 1-D slice
-            print(a[-1].shape)    # (4,)  -- negative index
-            var b = nm.arange[cf32](CScalar[cf32](6)).reshape(nm.Shape(6))
-            print(b[2])           # 0-D array (scalar wrapper)
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a[1].shape)
+                print(a[-1].shape)
+                print(a[0])
+            ```
+            Output:
+            ```
+            Shape: (3)  ndim: 1
+            Shape: (3)  ndim: 1
+            [(1.00 + 0.50j) (2.00 - 1.00j) (3.00 + 2.00j)]
+            1D-array  ShapeShape: (3)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
             ```
         """
         if self.ndim == 0:
@@ -893,10 +1020,6 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Args:
             slices: Variadic list of `Slice` objects, one for each dimension to be sliced.
 
-        Constraints:
-            - The number of slices provided must not exceed the number of array dimensions.
-            - Each slice must be valid for its corresponding dimension.
-
         Returns:
             Self: A new array instance representing the sliced view of the original array.
 
@@ -904,7 +1027,11 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             NumojoError: If any slice is out of bounds for its corresponding dimension.
             NumojoError: If the number of slices does not match the array's dimensions.
 
-        NOTES:
+        Constraints:
+            - The number of slices provided must not exceed the number of array dimensions.
+            - Each slice must be valid for its corresponding dimension.
+
+        Notes:
             - This method creates a new array; Views are not currently supported.
             - Negative indices and step sizes are supported as per standard slicing semantics.
 
@@ -912,9 +1039,16 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             ```mojo
             import numojo as nm
 
-            var a = nm.arange(10).reshape(nm.Shape(2, 5))
-            var b = a[:, 2:4]
-            print(b) # Output: 2x2 sliced array corresponding to columns 2 and 3 of each row.
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var b = a[0:2, 1:3]
+                print(b.shape)
+            ```
+            Output:
+            ```
+            Shape: (2, 2)  ndim: 2
             ```
         """
         var n_slices: Int = len(slices)
@@ -968,27 +1102,34 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Args:
             slice_list: List of Slice objects, where each Slice defines the start, stop, and step for the corresponding dimension.
 
-        Constraints:
-            - The length of slice_list must not exceed the number of dimensions in the array.
-            - Each Slice in slice_list must be valid for its respective dimension.
-
         Returns:
             Self: A new array instance representing the sliced view of the original array.
 
         Raises:
             NumojoError: If slice_list is empty or contains invalid slices.
 
-        NOTES:
+        Constraints:
+            - The length of slice_list must not exceed the number of dimensions in the array.
+            - Each Slice in slice_list must be valid for its respective dimension.
+
+        Notes:
             - This method supports advanced slicing similar to NumPy's multi-dimensional slicing.
             - The returned array shares data with the original array if possible.
 
-        Example:
+        Examples:
             ```mojo
             import numojo as nm
-            from numojo.prelude import *
-            var a = nm.arange[cf32](CScalar[cf32](10.0, 10.0)).reshape(nm.Shape(2, 5))
-            var b = a[[Slice(0, 2, 1), Slice(2, 4, 1)]]  # Equivalent to arr[:, 2:4], returns a 2x2 sliced array.
-            print(b)
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var b = a[[Slice(0, 2, 1), Slice(1, 3, 1)]]
+                print(b.shape)
+            ```
+            Output:
+            ```
+            Shape: (2, 2)  ndim: 2
             ```
         """
         var n_slices: Int = slice_list.__len__()
@@ -1046,7 +1187,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         var narr = ComplexNDArray[Self.cdtype](
             offset=0, shape=nshape, strides=nstrides
         )
-        # TODO: combine the two traverses into one.
+        # TODO: Combine the two traverses into one.
         var index_re: List[Int] = List[Int](length=ndims, fill=0)
         TraverseMethods.traverse_iterative[Self.dtype](
             self._re,
@@ -1569,10 +1710,12 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         width: Int = 1
     ](self, index: Int) raises -> ComplexSIMD[Self.cdtype, width]:
         """
-        Safely loads a ComplexSIMD element of size `width` at `index`
-        from the underlying buffer.
+        Safely loads a ComplexSIMD element of size `width` at `index` from the underlying buffer.
 
         To bypass boundary checks, use `self._buf.ptr.load` directly.
+
+        Parameters:
+            width: The SIMD width of the loaded element. Defaults to 1.
 
         Args:
             index: Index of the item.
@@ -1581,7 +1724,22 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             The ComplexSIMD element at the index.
 
         Raises:
-            Index out of boundary.
+            NumojoError: If `index` is outside `[0, size)`.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.load(2))
+            ```
+            Output:
+            ```
+            (3.0 + 2.0 j)
+            ```
         """
 
         if (index < 0) or (index >= self.size):
@@ -1605,10 +1763,12 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         width: Int = 1
     ](self, *indices: Int) raises -> ComplexSIMD[Self.cdtype, width=width]:
         """
-        Safely loads a ComplexSIMD element of size `width` at given variadic indices
-        from the underlying buffer.
+        Safely loads a ComplexSIMD element of size `width` at given variadic indices from the underlying buffer.
 
         To bypass boundary checks, use `self._buf.ptr.load` directly.
+
+        Parameters:
+            width: The SIMD width of the loaded element. Defaults to 1.
 
         Args:
             indices: Variadic indices.
@@ -1621,12 +1781,19 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             NumojoError: If any of the indices is out of bound.
 
         Examples:
+            ```mojo
+            import numojo as nm
 
-        ```console
-        >>> import numojo as nm
-        >>> var A = nm.full[nm.f32](Shape(2, 2, 2), ComplexSIMD[nm.f32](1.0, 1.0))
-        >>> print(A.load(0, 1, 1))
-        ```.
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.load(1, 2))
+            ```
+            Output:
+            ```
+            (6.0 + -2.5 j)
+            ```
         """
 
         if len(indices) != self.ndim:
@@ -1965,10 +2132,33 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         mut self, var *slices: Slice, val: ComplexNDArray[Self.cdtype]
     ) raises:
         """
-        Retreive slices of an ComplexNDArray from variadic slices.
+        Set the slices of the array from variadic slices and a ComplexNDArray.
 
-        Example:
-            `arr[1:3, 2:4]` returns the corresponding sliced ComplexNDArray (2 x 2).
+        Args:
+            slices: Variadic list of `Slice` objects selecting the region to set.
+            val: The ComplexNDArray whose values are assigned to the selected region.
+
+        Raises:
+            NumojoError: If the slices or the shape of `val` are invalid for this array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.zeros[nm.f64](nm.Shape(2, 3))
+                var im = nm.zeros[nm.f64](nm.Shape(2, 3))
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var v_re = nm.ones[nm.f64](nm.Shape(2, 2))
+                var v_im = nm.ones[nm.f64](nm.Shape(2, 2))
+                var val = nm.ComplexNDArray[nm.cf64](v_re^, v_im^)
+                a[0:2, 1:3] = val
+                print(a.sum())
+            ```
+            Output:
+            ```
+            (4.0 + 4.0 j)
+            ```
         """
         var slice_list: List[Slice] = List[Slice]()
         for i in range(slices.__len__()):
@@ -1979,10 +2169,33 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         mut self, slices: List[Slice], val: ComplexNDArray[Self.cdtype]
     ) raises:
         """
-        Sets the slices of an ComplexNDArray from list of slices and ComplexNDArray.
+        Set the slices of the array from a list of slices and a ComplexNDArray.
 
-        Example:
-            `arr[1:3, 2:4]` returns the corresponding sliced ComplexNDArray (2 x 2).
+        Args:
+            slices: List of `Slice` objects selecting the region to set.
+            val: The ComplexNDArray whose values are assigned to the selected region.
+
+        Raises:
+            NumojoError: If the slices or the shape of `val` are invalid for this array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.zeros[nm.f64](nm.Shape(2, 3))
+                var im = nm.zeros[nm.f64](nm.Shape(2, 3))
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var v_re = nm.ones[nm.f64](nm.Shape(2, 2))
+                var v_im = nm.ones[nm.f64](nm.Shape(2, 2))
+                var val = nm.ComplexNDArray[nm.cf64](v_re^, v_im^)
+                a[[Slice(0, 2, 1), Slice(1, 3, 1)]] = val
+                print(a.sum())
+            ```
+            Output:
+            ```
+            (4.0 + 4.0 j)
+            ```
         """
         var n_slices: Int = len(slices)
         var ndims: Int = 0
@@ -1990,7 +2203,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         var spec: List[Int] = List[Int]()
         var slice_list: List[Slice] = self._adjust_slice(slices)
         for i in range(n_slices):
-            # TODO: these conditions can be removed since _adjust_slice takes care of them. But verify it once before removing.
+            # TODO: Remove these conditions since _adjust_slice takes care of them. Verify this once before removing.
             if (
                 slice_list[i].start.value() >= self.shape[i]
                 or slice_list[i].end.value() > self.shape[i]
@@ -2154,7 +2367,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
                 Int(index.load(i)), rebind[Scalar[Self.dtype]](val._im.load(i))
             )
 
-    # TODO: implement itemset().
+    # TODO: Implement itemset().
     def __setitem__(
         mut self, mask: NDArray[DType.bool], val: ComplexNDArray[Self.cdtype]
     ) raises:
@@ -2677,9 +2890,9 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         )
         return result^
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # ARITHMETIC OPERATIONS
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     def __add__(self, other: ComplexSIMD[Self.cdtype]) raises -> Self:
         """
@@ -3065,9 +3278,9 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         self._re /= other
         self._im /= other
 
-    # ===-------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Trait implementations
-    # ===-------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     def __str__(self) -> String:
         """
         Enables String(array).
@@ -3084,8 +3297,30 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         """
         Writes the array to a writer.
 
+        Parameters:
+            W: The type of the writer.
+
         Args:
             writer: The writer to write the array to.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var s = String()
+                a.write_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            [[(1.00 + 0.50j) (2.00 - 1.00j) (3.00 + 2.00j)]
+            [(4.00 + 0.00j) (5.00 + 1.50j) (6.00 - 2.50j)]]
+            2D-array  ShapeShape: (2, 3)  ndim: 2  StridesStrides: (3, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+            ```
         """
         if self.ndim == 0:
             # For 0-D array (numojo scalar), we can directly write the value
@@ -3124,13 +3359,31 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
                 writer.write("Cannot convert array to string.\n" + String(e))
 
     def write_repr_to[W: Writer](self, mut writer: W):
-        """Write the string representation to a writer.
+        """
+        Write the string representation to a writer.
 
         Parameters:
             W: The writer type.
 
         Args:
             writer: The writer to write to.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var s = String()
+                a.write_repr_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            ComplexNDArray[CDType.float64](List[ComplexSIMD[CDType.cfloat64]]((1.0 + 0.5 j),(2.0 + -1.0 j),(3.0 + 2.0 j),(4.0 + 0.0 j),(5.0 + 1.5 j),(6.0 + -2.5 j),), shape=List[Int](2,3,))
+            ```
         """
         # TODO: Deprecate `__repr__` and move its body directly into this method.
         writer.write(self.__repr__())
@@ -3291,13 +3544,36 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         width: Int = 1
     ](mut self, index: Int, val: ComplexSIMD[Self.cdtype]) raises:
         """
-        Safely stores SIMD element of size `width` at `index`
-        of the underlying buffer.
+        Safely stores SIMD element of size `width` at `index` of the underlying buffer.
 
         To bypass boundary checks, use `self._buf.ptr.store` directly.
 
+        Parameters:
+            width: The SIMD width of the stored element. Defaults to 1.
+
+        Args:
+            index: Index of the item.
+            val: The ComplexSIMD element to store.
+
         Raises:
-            Index out of boundary.
+            NumojoError: If `index` is outside `[0, size)`.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+            from numojo.prelude import *
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                a.store(0, CScalar[nm.cf64](9.0, -9.0))
+                print(a.item(0))
+            ```
+            Output:
+            ```
+            (9.0 + -9.0 j)
+            ```
         """
 
         if (index < 0) or (index >= self.size):
@@ -3319,13 +3595,37 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         width: Int = 1
     ](mut self, *indices: Int, val: ComplexSIMD[Self.cdtype]) raises:
         """
-        Safely stores SIMD element of size `width` at given variadic indices
-        of the underlying buffer.
+        Safely stores SIMD element of size `width` at given variadic indices of the underlying buffer.
 
         To bypass boundary checks, use `self._buf.ptr.store` directly.
 
+        Parameters:
+            width: The SIMD width of the stored element. Defaults to 1.
+
+        Args:
+            indices: Variadic indices of the item.
+            val: The ComplexSIMD element to store.
+
         Raises:
-            Index out of boundary.
+            NumojoError: If the length of indices does not match the number of dimensions.
+            NumojoError: If any of the indices is out of bound.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+            from numojo.prelude import *
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                a.store(1, 2, val=CScalar[nm.cf64](9.0, -9.0))
+                print(a.item(1, 2))
+            ```
+            Output:
+            ```
+            (9.0 + -9.0 j)
+            ```
         """
 
         if len(indices) != self.ndim:
@@ -3369,6 +3669,25 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
         Returns:
             Array of the same data with a new shape.
+
+        Raises:
+            NumojoError: If the new shape is incompatible with the number of elements in the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var b = a.reshape(nm.Shape(3, 2))
+                print(b.shape)
+            ```
+            Output:
+            ```
+            Shape: (3, 2)  ndim: 2
+            ```
         """
         var result: Self = ComplexNDArray[Self.cdtype](
             re=reshape(self._re, shape=shape, order=order),
@@ -3560,12 +3879,59 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     def conj(self) raises -> Self:
         """
         Return the complex conjugate of the ComplexNDArray.
+
+        Returns:
+            A new ComplexNDArray with the imaginary parts negated.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.conj().sum())
+            ```
+            Output:
+            ```
+            (21.0 + -0.5 j)
+            ```
         """
         return Self(+self._re, -self._im)
 
     def to_ndarray(
         self, type: String = "re"
     ) raises -> NDArray[dtype=Self.dtype]:
+        """
+        Return the real or imaginary part of the array as an NDArray.
+
+        Args:
+            type: The component to extract. Use `"re"` for the real part or `"im"` for the imaginary part.
+
+        Returns:
+            A new NDArray with the same shape holding the selected part.
+
+        Raises:
+            NumojoError: If `type` is neither `"re"` nor `"im"`.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.to_ndarray("im"))
+            ```
+            Output:
+            ```
+            [[0.5000 -1.0000 2.0000]
+            [0.0000 1.5000 -2.5000]]
+            2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+            ```
+        """
         if type == "re":
             var result: NDArray[dtype=Self.dtype] = NDArray[dtype=Self.dtype](
                 self.shape
@@ -3609,6 +3975,22 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Raises:
             NumojoError: If the axis is out of range.
             NumojoError: If the dimension at the given axis is not of size 1.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.ones[nm.f64](nm.Shape(1, 3))
+                var im = nm.zeros[nm.f64](nm.Shape(1, 3))
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                a.squeeze(0)
+                print(a.shape)
+            ```
+            Output:
+            ```
+            Shape: (3)  ndim: 1
+            ```
         """
         var normalized_axis: Int = axis
         if normalized_axis < 0:
@@ -3640,9 +4022,9 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         self.strides = self.strides.pop(normalized_axis)
         self.ndim -= 1
 
-    # ===-------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Statistical and Reduction Methods
-    # ===-------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     def all(self) raises -> Bool:
         """
@@ -3713,7 +4095,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         var sum_re = Scalar[Self.dtype](0)
         var sum_im = Scalar[Self.dtype](0)
 
-        # TODO: could vectorize this!
+        # TODO: Vectorize this.
         for i in range(self.size):
             var z = self._flat_load(i)
             sum_re += z.re
@@ -3722,6 +4104,37 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return ComplexSIMD[Self.cdtype](sum_re, sum_im)
 
     def sum(self, axis: Int) raises -> Self:
+        """
+        Sum of complex array elements along the given axis.
+
+        Args:
+            axis: The axis to reduce. Supports negative indices.
+
+        Returns:
+            A ComplexNDArray with the summed axis removed.
+
+        Raises:
+            NumojoError: If `axis` is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.sum(0))
+                print(a.sum(-1))
+            ```
+            Output:
+            ```
+            [(5.00 + 0.50j) (7.00 + 0.50j) (9.00 - 0.50j)]
+            1D-array  ShapeShape: (3)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            [(6.00 + 1.50j) (15.00 - 1.00j)]
+            1D-array  ShapeShape: (2)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            ```
+        """
         return Self(self._re.sum(axis), self._im.sum(axis))
 
     def prod(self) raises -> ComplexSIMD[Self.cdtype]:
@@ -3751,6 +4164,34 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return ComplexSIMD[Self.cdtype](prod_re, prod_im)
 
     def prod(self, axis: Int) raises -> Self:
+        """
+        Product of complex array elements along the given axis.
+
+        Args:
+            axis: The axis to reduce. Supports negative indices.
+
+        Returns:
+            A ComplexNDArray with the multiplied axis removed.
+
+        Raises:
+            NumojoError: If `axis` is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.prod(1))
+            ```
+            Output:
+            ```
+            [(7.50 + 5.00j) (135.00 - 14.00j)]
+            1D-array  ShapeShape: (2)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            ```
+        """
         var normalized_axis = self._normalize_axis(axis)
         var axes = self._permute_axis_to_last(normalized_axis)
         var transposed = self.T(axes)
@@ -3790,6 +4231,34 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return ComplexSIMD[Self.cdtype](total.re / n, total.im / n)
 
     def mean(self, axis: Int) raises -> Self:
+        """
+        Mean of complex array elements along the given axis.
+
+        Args:
+            axis: The axis to reduce. Supports negative indices.
+
+        Returns:
+            A ComplexNDArray with the averaged axis removed.
+
+        Raises:
+            NumojoError: If `axis` is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.mean(1))
+            ```
+            Output:
+            ```
+            [(2.00 + 0.50j) (5.00 - 0.33j)]
+            1D-array  ShapeShape: (2)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            ```
+        """
         var s = self.sum(axis)
         var normalized_axis = axis
         if normalized_axis < 0:
@@ -3812,15 +4281,26 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Returns:
             The complex element with the largest magnitude.
 
-        Examples:
-        ```mojo
-        import numojo as nm
-        var A = nm.ComplexNDArray[nm.cf64](nm.Shape(3, 3))
-        var max_elem = A.max()  # Element with largest magnitude
-        ```
+        Raises:
+            NumojoError: If the array is empty.
 
         Notes:
             Returns the element with maximum |z| = sqrt(re^2 + im^2).
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.max())
+            ```
+            Output:
+            ```
+            (6.0 + -2.5 j)
+            ```
         """
         if self.size == 0:
             raise Error(
@@ -3839,6 +4319,34 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return best
 
     def max(self, axis: Int) raises -> Self:
+        """
+        Find the maximum complex element along the given axis.
+
+        Args:
+            axis: The axis to reduce. Supports negative indices.
+
+        Returns:
+            A ComplexNDArray with the maximum taken along the axis removed.
+
+        Raises:
+            NumojoError: If `axis` is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.max(1))
+            ```
+            Output:
+            ```
+            [(3.00 + 2.00j) (6.00 - 2.50j)]
+            1D-array  ShapeShape: (2)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            ```
+        """
         var normalized_axis = self._normalize_axis(axis)
         var axes = self._permute_axis_to_last(normalized_axis)
         var transposed = self.T(axes)
@@ -3863,15 +4371,26 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Returns:
             The complex element with the smallest magnitude.
 
-        Examples:
-        ```mojo
-        import numojo as nm
-        var A = nm.ComplexNDArray[nm.cf64](nm.Shape(3, 3))
-        var min_elem = A.min()  # Element with smallest magnitude
-        ```
+        Raises:
+            NumojoError: If the array is empty.
 
         Notes:
             Returns the element with minimum |z| = sqrt(re^2 + im^2).
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.min())
+            ```
+            Output:
+            ```
+            (1.0 + 0.5 j)
+            ```
         """
         if self.size == 0:
             raise Error(
@@ -3890,6 +4409,34 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return best
 
     def min(self, axis: Int) raises -> Self:
+        """
+        Find the minimum complex element along the given axis.
+
+        Args:
+            axis: The axis to reduce. Supports negative indices.
+
+        Returns:
+            A ComplexNDArray with the minimum taken along the axis removed.
+
+        Raises:
+            NumojoError: If `axis` is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.min(0))
+            ```
+            Output:
+            ```
+            [(1.00 + 0.50j) (2.00 - 1.00j) (3.00 + 2.00j)]
+            1D-array  ShapeShape: (3)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            ```
+        """
         var normalized_axis = self._normalize_axis(axis)
         var axes = self._permute_axis_to_last(normalized_axis)
         var transposed = self.T(axes)
@@ -3914,15 +4461,26 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Returns:
             Index (flattened) of the element with largest magnitude.
 
-        Examples:
-        ```mojo
-        import numojo as nm
-        var A = nm.ComplexNDArray[nm.cf64](nm.Shape(3, 3))
-        var idx = A.argmax()  # Index of element with largest magnitude
-        ```
+        Raises:
+            NumojoError: If the array is empty.
 
         Notes:
             Compares by magnitude: |z| = sqrt(re^2 + im^2).
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.argmax())
+            ```
+            Output:
+            ```
+            5
+            ```
         """
         if self.size == 0:
             raise Error(
@@ -3942,6 +4500,34 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return max_idx
 
     def argmax(self, axis: Int) raises -> NDArray[DType.int]:
+        """
+        Return the indices of the maximum complex elements along the given axis.
+
+        Args:
+            axis: The axis to reduce. Supports negative indices.
+
+        Returns:
+            An NDArray of integer indices with the axis removed.
+
+        Raises:
+            NumojoError: If `axis` is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.argmax(1))
+            ```
+            Output:
+            ```
+            [     2      2]
+            1D-array  Shape: (2)  Strides: (1)  DType: int  order: C  own data: True
+            ```
+        """
         var normalized_axis = self._normalize_axis(axis)
         var axes = self._permute_axis_to_last(normalized_axis)
         var transposed = self.T(axes)
@@ -3969,15 +4555,26 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Returns:
             Index (flattened) of the element with smallest magnitude.
 
-        Examples:
-        ```mojo
-        import numojo as nm
-        var A = nm.ComplexNDArray[nm.cf64](nm.Shape(3, 3))
-        var idx = A.argmin()  # Index of element with smallest magnitude
-        ```
+        Raises:
+            NumojoError: If the array is empty.
 
         Notes:
             Compares by magnitude: |z| = sqrt(re^2 + im^2).
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.argmin())
+            ```
+            Output:
+            ```
+            0
+            ```
         """
         if self.size == 0:
             raise Error(
@@ -3997,6 +4594,34 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return min_idx
 
     def argmin(self, axis: Int) raises -> NDArray[DType.int]:
+        """
+        Return the indices of the minimum complex elements along the given axis.
+
+        Args:
+            axis: The axis to reduce. Supports negative indices.
+
+        Returns:
+            An NDArray of integer indices with the axis removed.
+
+        Raises:
+            NumojoError: If `axis` is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.argmin(0))
+            ```
+            Output:
+            ```
+            [     0      0      0]
+            1D-array  Shape: (3)  Strides: (1)  DType: int  order: C  own data: True
+            ```
+        """
         var normalized_axis = self._normalize_axis(axis)
         var axes = self._permute_axis_to_last(normalized_axis)
         var transposed = self.T(axes)
@@ -4024,19 +4649,58 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Returns:
             ComplexNDArray with cumulative sums.
 
-        Examples:
-        ```mojo
-        import numojo as nm
-        var A = nm.ComplexNDArray[nm.cf64](nm.Shape(5))
-        var cumulative = A.cumsum()
-        ```
-
         Notes:
             For array [a, b, c, d], returns [a, a+b, a+b+c, a+b+c+d].
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.cumsum())
+            ```
+            Output:
+            ```
+            [(1.00 + 0.50j) (3.00 - 0.50j) (6.00 + 1.50j) (10.00 + 1.50j) (15.00 + 3.00j) (2
+            1.00 + 0.50j)]
+            1D-array  ShapeShape: (6)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            ```
         """
         return Self(self._re.cumsum(), self._im.cumsum())
 
     def cumsum(self, axis: Int) raises -> Self:
+        """
+        Cumulative sum of complex array elements along the given axis.
+
+        Args:
+            axis: The axis along which to accumulate. Supports negative indices.
+
+        Returns:
+            A ComplexNDArray of the same shape with cumulative sums along the axis.
+
+        Raises:
+            NumojoError: If `axis` is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.cumsum(1))
+            ```
+            Output:
+            ```
+            [[(1.00 + 0.50j) (3.00 - 0.50j) (6.00 + 1.50j)]
+            [(4.00 + 0.00j) (9.00 + 1.50j) (15.00 - 1.00j)]]
+            2D-array  ShapeShape: (2, 3)  ndim: 2  StridesStrides: (3, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+            ```
+        """
         return Self(self._re.cumsum(axis), self._im.cumsum(axis))
 
     def cumprod(self) raises -> Self:
@@ -4046,15 +4710,25 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Returns:
             ComplexNDArray with cumulative products.
 
-        Examples:
-        ```mojo
-        import numojo as nm
-        var A = nm.ComplexNDArray[nm.cf64](nm.Shape(5))
-        var cumulative = A.cumprod()
-        ```
-
         Notes:
             For array [a, b, c, d], returns [a, a*b, a*b*c, a*b*c*d].
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.cumprod())
+            ```
+            Output:
+            ```
+            [[(1.00 + 0.50j) (2.50 + 0.00j) (7.50 + 5.00j)]
+            [(30.00 + 20.00j) (120.00 + 145.00j) (1082.50 + 570.00j)]]
+            2D-array  ShapeShape: (2, 3)  ndim: 2  StridesStrides: (3, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+            ```
         """
         var result = Self(self.shape)
         var cum = ComplexSIMD[Self.cdtype](1, 0)
@@ -4067,6 +4741,35 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return result^
 
     def cumprod(self, axis: Int) raises -> Self:
+        """
+        Cumulative product of complex array elements along the given axis.
+
+        Args:
+            axis: The axis along which to accumulate. Supports negative indices.
+
+        Returns:
+            A ComplexNDArray of the same shape with cumulative products along the axis.
+
+        Raises:
+            NumojoError: If `axis` is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.cumprod(1))
+            ```
+            Output:
+            ```
+            [[(1.00 + 0.50j) (2.50 + 0.00j) (7.50 + 5.00j)]
+            [(4.00 + 0.00j) (20.00 + 6.00j) (135.00 - 14.00j)]]
+            2D-array  ShapeShape: (2, 3)  ndim: 2  StridesStrides: (3, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+            ```
+        """
         var normalized_axis = self._normalize_axis(axis)
         var axes = self._permute_axis_to_last(normalized_axis)
         var inv_axes = self._inverse_permutation(axes)
@@ -4089,9 +4792,9 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
                 )
         return transposed_result.T(inv_axes)
 
-    # ===-------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Array Manipulation Methods
-    # ===-------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     def flatten(self, order: String = "C") raises -> Self:
         """
@@ -4216,15 +4919,25 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Returns:
             A ComplexNDArray with clipped magnitudes.
 
-        Examples:
-        ```mojo
-        import numojo as nm
-        var A = nm.ComplexNDArray[nm.cf64](nm.Shape(10))
-        var clipped = A.clip(1.0, 5.0)  # Clip magnitudes to [1, 5]
-        ```
-
         Notes:
             Clips by magnitude while preserving phase angle.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.clip(1.0, 5.0))
+            ```
+            Output:
+            ```
+            [[(1.00 + 0.50j) (2.00 - 1.00j) (3.00 + 2.00j)]
+            [(4.00 + 0.00j) (4.79 + 1.43j) (4.62 - 1.91j)]]
+            2D-array  ShapeShape: (2, 3)  ndim: 2  StridesStrides: (3, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+            ```
         """
         var result = Self(self.shape)
 
@@ -4388,38 +5101,253 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return result^
 
     def astype[target: ComplexDType](self) raises -> ComplexNDArray[target]:
-        """Casts this complex array to another complex dtype."""
+        """
+        Casts this complex array to another complex dtype.
+
+        Parameters:
+            target: The complex dtype to cast to.
+
+        Returns:
+            A new ComplexNDArray with elements cast to `target`.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var b = a.astype[nm.cf32]()
+                print(b.shape)
+            ```
+            Output:
+            ```
+            Shape: (2, 3)  ndim: 2
+            ```
+        """
         return creation.astype[target](self)
 
     def compress(
         self, condition: NDArray[DType.bool], axis: Int
     ) raises -> Self:
+        """
+        Return the slices of the array selected by a boolean condition along an axis.
+
+        Args:
+            condition: Boolean mask selecting the entries along `axis`.
+            axis: The axis along which to select. Supports negative indices.
+
+        Returns:
+            A new ComplexNDArray containing the selected entries.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var mask = nm.zeros[DType.bool](nm.Shape(2))
+                mask.itemset(0, True)
+                print(a.compress(mask, 0).shape)
+            ```
+            Output:
+            ```
+            Shape: (1, 3)  ndim: 2
+            ```
+        """
         return Self(
             self._re.compress(condition, axis),
             self._im.compress(condition, axis),
         )
 
     def compress(self, condition: NDArray[DType.bool]) raises -> Self:
+        """
+        Return the elements of the flattened array selected by a boolean condition.
+
+        Args:
+            condition: Boolean mask selecting the entries of the flattened array.
+
+        Returns:
+            A new 1-D ComplexNDArray containing the selected entries.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var mask = nm.zeros[DType.bool](nm.Shape(6))
+                mask.itemset(0, True)
+                mask.itemset(2, True)
+                mask.itemset(4, True)
+                print(a.compress(mask))
+            ```
+            Output:
+            ```
+            [(1.00 + 0.50j) (3.00 + 2.00j) (5.00 + 1.50j)]
+            1D-array  ShapeShape: (3)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            ```
+        """
         return Self(self._re.compress(condition), self._im.compress(condition))
 
     def contiguous(self) raises -> Self:
+        """
+        Return a C-contiguous copy of the array.
+
+        Returns:
+            A new C-contiguous ComplexNDArray with the same values.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.contiguous().is_c_contiguous())
+            ```
+            Output:
+            ```
+            True
+            ```
+        """
         return Self(self._re.contiguous(), self._im.contiguous())
 
     def is_c_contiguous(self) -> Bool:
+        """
+        Check whether the array is C-contiguous.
+
+        Returns:
+            True if the array memory is C-contiguous, False otherwise.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.is_c_contiguous())
+            ```
+            Output:
+            ```
+            True
+            ```
+        """
         return self._re.is_c_contiguous()
 
     def is_f_contiguous(self) -> Bool:
+        """
+        Check whether the array is F-contiguous.
+
+        Returns:
+            True if the array memory is F-contiguous, False otherwise.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.is_f_contiguous())
+            ```
+            Output:
+            ```
+            False
+            ```
+        """
         return self._re.is_f_contiguous()
 
     def is_row_contiguous(self) -> Bool:
+        """
+        Check whether the array is row-contiguous.
+
+        Returns:
+            True if the array is row-contiguous, False otherwise.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.is_row_contiguous())
+            ```
+            Output:
+            ```
+            True
+            ```
+        """
         return self._re.is_row_contiguous()
 
     def is_col_contiguous(self) -> Bool:
+        """
+        Check whether the array is column-contiguous.
+
+        Returns:
+            True if the array is column-contiguous, False otherwise.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.is_col_contiguous())
+            ```
+            Output:
+            ```
+            False
+            ```
+        """
         return self._re.is_col_contiguous()
 
     def unsafe_load[
         width: Int = 1
     ](self, index: Int) -> ComplexSIMD[Self.cdtype, width]:
+        """
+        Load a ComplexSIMD element of size `width` at `index` without boundary checks.
+
+        Parameters:
+            width: The SIMD width of the loaded element. Defaults to 1.
+
+        Args:
+            index: Linear index of the element.
+
+        Returns:
+            The ComplexSIMD element at the index.
+
+        Notes:
+            ***UNSAFE!*** No boundary checks are made. Use `load` for checked access.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.unsafe_load(4))
+            ```
+            Output:
+            ```
+            (5.0 + 1.5 j)
+            ```
+        """
         return ComplexSIMD[Self.cdtype, width](
             self._re.unsafe_load[width=width](index),
             self._im.unsafe_load[width=width](index),
@@ -4428,6 +5356,36 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     def unsafe_store[
         width: Int = 1
     ](mut self, index: Int, val: ComplexSIMD[Self.cdtype, width]):
+        """
+        Store a ComplexSIMD element of size `width` at `index` without boundary checks.
+
+        Parameters:
+            width: The SIMD width of the stored element. Defaults to 1.
+
+        Args:
+            index: Linear index of the element.
+            val: The ComplexSIMD element to store.
+
+        Notes:
+            ***UNSAFE!*** No boundary checks are made. Use `store` for checked access.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+            from numojo.prelude import *
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                a.unsafe_store(0, CScalar[nm.cf64](9.0, -9.0))
+                print(a.item(0))
+            ```
+            Output:
+            ```
+            (9.0 + -9.0 j)
+            ```
+        """
         self._re.unsafe_store[width=width](index, val.re)
         self._im.unsafe_store[width=width](index, val.im)
 
@@ -4442,6 +5400,29 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     #         raise Error("part must be either 're' or 'im' in unsafe_ptr")
 
     def to_numpy(self) raises -> PythonObject:
+        """
+        Convert the array to a NumPy array of complex numbers.
+
+        Returns:
+            A NumPy array with the same shape and complex values.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                var np = a.to_numpy()
+                print(np.shape)
+            ```
+            Output:
+            ```
+            (2, 3)
+            ```
+        """
+        var np = Python.import_module("numpy")
         var builtins = Python.import_module("builtins")
         var re_np = self._re.to_numpy()
         var im_np = self._im.to_numpy()
@@ -4478,9 +5459,58 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
     #     return self.iter_over_dimension(0)
 
     def argsort(self) raises -> NDArray[DType.int]:
+        """
+        Return the indices that would sort the array along the last axis.
+
+        Returns:
+            An NDArray of integer indices, with the same shape as the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.argsort())
+            ```
+            Output:
+            ```
+            [[     0      1      2]
+            [     0      1      2]]
+            2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: int  order: C  own data: True
+            ```
+        """
         return self.argsort(axis=-1)
 
     def argsort(self, axis: Int) raises -> NDArray[DType.int]:
+        """
+        Return the indices that would sort the array along the given axis.
+
+        Args:
+            axis: The axis to sort along. Supports negative indices.
+
+        Returns:
+            An NDArray of integer indices, with the same shape as the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.argsort(0))
+            ```
+            Output:
+            ```
+            [[     0      0      0]
+            [     1      1      1]]
+            2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: int  order: C  own data: True
+            ```
+        """
         if self.ndim == 0:
             var out = NDArray[DType.int](Shape())
             out.unsafe_set(0, 0)
@@ -4515,6 +5545,33 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         return idx_t.T(inv_axes)
 
     def sort(mut self, axis: Int = -1, stable: Bool = False) raises:
+        """
+        Sort the array in place along the given axis.
+
+        Args:
+            axis: The axis to sort along. Supports negative indices.
+            stable: Currently has no effect; the sort is always stable.
+
+        Notes:
+            Elements are ordered lexicographically by real part, then imaginary part.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[1.0, 5.0, 0.0]")
+                var im = nm.array[nm.f64]("[10.0, 0.0, 0.0]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                a.sort()
+                print(a)
+            ```
+            Output:
+            ```
+            [(0.00 + 0.00j) (1.00 + 10.00j) (5.00 + 0.00j)]
+            1D-array  ShapeShape: (3)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            ```
+        """
         if self.ndim == 0:
             return
         var normalized_axis = self._normalize_axis(axis)
@@ -4538,6 +5595,34 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         self = sorted^
 
     def median(self) raises -> ComplexSIMD[Self.cdtype]:
+        """
+        Median of all complex elements of the array.
+
+        Returns:
+            The median of the elements, as a complex scalar.
+
+        Raises:
+            NumojoError: If the array is empty.
+
+        Notes:
+            Elements are ordered lexicographically by real part, then imaginary part.
+            For an even number of elements, the median is the average of the two middle elements.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.median())
+            ```
+            Output:
+            ```
+            (3.5 + 1.0 j)
+            ```
+        """
         if self.size == 0:
             raise Error(
                 NumojoError(
@@ -4557,6 +5642,34 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         )
 
     def median(self, axis: Int) raises -> Self:
+        """
+        Median of the complex elements along the given axis.
+
+        Args:
+            axis: The axis to reduce. Supports negative indices.
+
+        Returns:
+            A ComplexNDArray with the median taken along the axis removed.
+
+        Notes:
+            Elements are ordered lexicographically by real part, then imaginary part.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                print(a.median(1))
+            ```
+            Output:
+            ```
+            [(2.00 - 1.00j) (5.00 + 1.50j)]
+            1D-array  ShapeShape: (2)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+            ```
+        """
         var normalized_axis = self._normalize_axis(axis)
         var axes = self._permute_axis_to_last(normalized_axis)
         var transposed = self.T(axes)
@@ -4712,15 +5825,27 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
         Args:
             shape: The new shape for the array.
 
-        Examples:
-        ```mojo
-        import numojo as nm
-        var A = nm.ComplexNDArray[nm.cf64](nm.Shape(2, 3))
-        A.resize(nm.Shape(3, 4))  # Now 3x4, filled with zeros as needed
-        ```
-
         Notes:
             This modifies the array in-place. To get a reshaped copy, use reshape().
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var re = nm.array[nm.f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+                var im = nm.array[nm.f64]("[[0.5, -1.0, 2.0], [0.0, 1.5, -2.5]]")
+                var a = nm.ComplexNDArray[nm.cf64](re^, im^)
+                a.resize(nm.Shape(3, 4))
+                print(a)
+            ```
+            Output:
+            ```
+            [[(1.00 + 0.50j) (2.00 - 1.00j) (3.00 + 2.00j) (4.00 + 0.00j)]
+            [(5.00 + 1.50j) (6.00 - 2.50j) (0.00 + 0.00j) (0.00 + 0.00j)]
+            [(0.00 + 0.00j) (0.00 + 0.00j) (0.00 + 0.00j) (0.00 + 0.00j)]]
+            2D-array  ShapeShape: (3, 4)  ndim: 2  StridesStrides: (4, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+            ```
         """
         self._re.resize(shape)
         self._im.resize(shape)
@@ -4738,8 +5863,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 #     cdtype: ComplexDType,
 #     forward: Bool = True,
 # ](Copyable, Movable):
-#     # TODO:
-#     # Return a view instead of copy where possible
+#     # TODO: Return a view instead of copy where possible
 #     # (when Bufferable is supported).
 #     """
 #     An iterator yielding `ndim-1` array slices over the given dimension.

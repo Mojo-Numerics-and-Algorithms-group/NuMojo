@@ -19,6 +19,11 @@ Exports
 - `vdot`: Dot product of flattened arrays.
 - `vecdot`: Batched vector dot product.
 - `matmul`: Matrix multiplication.
+- `matmul_1darray`: Inner product of two 1-d arrays as a (1, 1) array.
+- `matmul_2darray`: Matrix multiplication of 1-d or 2-d arrays.
+- `matmul_naive`: Matrix multiplication with three nested loops.
+- `matmul_tiled_unrolled_parallelized`: Tiled, unrolled, and parallelized
+  matrix multiplication for square 2-d arrays.
 - `matvec`: Batched matrix-vector product.
 - `vecmat`: Batched vector-matrix product.
 - `cross`: Cross product.
@@ -34,14 +39,14 @@ from std.algorithm import vectorize
 from std.memory import unsafe_memcpy
 from std.sys import simd_width_of
 
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # External
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 from max.algorithm import parallelize
 
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # numojo
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 from numojo.core.error import NumojoError
 from numojo.core.layout import NDArrayShape
 from numojo.core.ndarray import NDArray
@@ -249,14 +254,34 @@ def cross[
         dtype: The element type.
 
     Args:
-        array1: A array.
-        array2: A array.
+        array1: The first input vector, of shape (3,).
+        array2: The second input vector, of shape (3,).
+
+    Returns:
+        The cross product of the two input vectors.
+
+    Raises:
+        NumojoError: If the inputs are not both one-dimensional arrays with
+            three elements.
 
     Constraints:
         `array1` and `array2` must be of shape (3,).
 
-    Returns:
-        The cross product of two arrays.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[1.0, 0.0, 0.0]")
+            var b = nm.array[f64]("[0.0, 1.0, 0.0]")
+            print(nm.cross(a, b))
+        ```
+        Output:
+        ```
+        [0.0000 0.0000 1.0000]
+        1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     if (array1.size == array2.size == 3) and (array1.ndim == array2.ndim == 1):
@@ -295,12 +320,12 @@ def dot[
     """
     Compute the dot product of two arrays.
 
-    Parameters
+    Parameters:
         dtype: The element type.
 
     Args:
-        array1: A array.
-        array2: A array.
+        array1: The first input array.
+        array2: The second input array.
 
     Returns:
         The dot product of two arrays.
@@ -312,7 +337,19 @@ def dot[
         Each input must have at most two dimensions.
 
     Examples:
-        `dot(a, b)` computes the inner product of vectors `a` and `b`.
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[1.0, 2.0, 3.0]")
+            var b = nm.array[f64]("[4.0, 5.0, 6.0]")
+            print(nm.dot(a, b).item())
+        ```
+        Output:
+        ```
+        32.0
+        ```
     """
 
     if not array1.is_c_contiguous():
@@ -796,7 +833,41 @@ def matmul_tiled_unrolled_parallelized[
     dtype: DType
 ](A: NDArray[dtype], B: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Array multiplication vectorized, tiled, unrolled, and parallelized.
+    Multiply two 2-d arrays with a tiled, unrolled, parallelized kernel.
+
+    Parameters:
+        dtype: Data type.
+
+    Args:
+        A: First 2-d array.
+        B: Second 2-d array.
+
+    Returns:
+        A multiplied by B.
+
+    Notes:
+        The kernel performs no shape checks. It is only correct for square
+        operands whose side is a multiple of
+        `4 * max(simd_width_of[dtype](), 16)`. Other shapes can produce wrong
+        results or memory corruption.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.linalg.products import (
+            matmul_tiled_unrolled_parallelized,
+        )
+
+        def main() raises:
+            var a = nm.ones[i64](Shape(64, 64))
+            var c = matmul_tiled_unrolled_parallelized(a, a)
+            print(c[0, 0].item(), c[63, 63].item())
+        ```
+        Output:
+        ```
+        64 64
+        ```
     """
     if not A.is_c_contiguous():
         return matmul_tiled_unrolled_parallelized(A.contiguous(), B)
@@ -852,6 +923,36 @@ def matmul_1darray[
 ](A: NDArray[dtype], B: NDArray[dtype]) raises -> NDArray[dtype]:
     """
     Array multiplication for 1-d arrays (inner dot).
+
+    Parameters:
+        dtype: Data type.
+
+    Args:
+        A: First 1-d array.
+        B: Second 1-d array.
+
+    Returns:
+        A 2-d array of shape (1, 1) holding the inner product of `A` and `B`.
+
+    Raises:
+        NumojoError: If either input is not 1-d, or the two lengths differ.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.linalg.products import matmul_1darray
+
+        def main() raises:
+            var a = nm.array[i64]("[1, 2, 3]")
+            var b = nm.array[i64]("[4, 5, 6]")
+            print(matmul_1darray(a, b))
+        ```
+        Output:
+        ```
+        [[    32]]
+        2D-array  Shape: (1, 1)  Strides: (1, 1)  DType: i64  order: C  own data: True
+        ```
     """
 
     var result = NDArray[dtype](Shape(1, 1))
@@ -887,30 +988,51 @@ def matmul_2darray[
     """
     Array multiplication for 2-d arrays (inner dot).
 
-    Parameter:
+    Parameters:
         dtype: Data type.
 
     Args:
         A: First array.
         B: Second array.
 
-    Return:
+    Returns:
         A multiplied by B.
 
     Raises:
-        When the shape does not match.
+        NumojoError: If the shapes of `A` and `B` do not match for matrix
+            multiplication.
 
     Notes:
         The multiplication is vectorized and parallelized.
 
     References:
         [1] https://docs.modular.com/mojo/notebooks/Matmul.
-        resultompared to the reference, we increases the size of
+        Compared to the reference, we increase the size of
         the SIMD vector from the default width to 16. The purpose is to
         increase the performance via SIMD.
         This reduces the execution time by ~50 percent compared to
-        `matmul_parallelized` and `matmul_tiled_unrolled_parallelized` for large
-        matrices.
+        `matmul_tiled_unrolled_parallelized` for large matrices.
+        (The ~50 percent figure is unverified: it was not re-measured in
+        this docstring pass, and the original text also compared against a
+        `matmul_parallelized` function that no longer exists in this module.)
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.linalg.products import matmul_2darray
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2, 3], [4, 5, 6]]")
+            var b = nm.array[i64]("[[7, 8], [9, 10], [11, 12]]")
+            print(matmul_2darray(a, b))
+        ```
+        Output:
+        ```
+        [[    58     64]
+        [   139    154]]
+        2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: i64  order: C  own data: True
+        ```
     """
 
     if not A.is_c_contiguous():
@@ -988,29 +1110,48 @@ def matmul[
     """
     Array multiplication for any dimensions.
 
-    Parameter:
+    Parameters:
         dtype: Data type.
 
     Args:
         A: First array.
         B: Second array.
 
-    Return:
+    Returns:
         A multiplied by B.
 
     Raises:
-        (1) The shapes of first n-2 dimensions do not match.
-        (2) The shape of -2 dimension of first array does not match
-        the shape of -1 dimension of the second array.
+        NumojoError: If (1) the shapes of the first n-2 dimensions do not
+            match, or (2) the last dimension of `A` does not match the
+            second-to-last dimension of `B`.
 
-    Notes:\n
+    Notes:
         When A and B are 1darray, it is equal to dot of vectors:
-        `(i) @ (i) -> (1)`.\n
+        `(i) @ (i) -> (1, 1)`, a 2-d array holding one element.
         When A and B are 2darray, it is equal to inner products of matrices:
-        `(i,j) @ (j,k) -> (i,k)`.\n
+        `(i,j) @ (j,k) -> (i,k)`.
         When A and B are more than 2d, it is equal to a stack of 2darrays:
         `(i,j,k) @ (i,k,l) -> (i,j,l)` and
         `(i,j,k,l) @ (i,j,l,m) -> (i,j,k,m)`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[[1, 2], [3, 4]], [[5, 6], [7, 8]]]")
+            var b = nm.array[i64]("[[[1, 0], [0, 1]], [[2, 0], [0, 2]]]")
+            print(nm.matmul(a, b))
+        ```
+        Output:
+        ```
+        [[[     1      2]
+         [     3      4]]
+        [[    10     12]
+         [    14     16]]]
+        3D-array  Shape: (2, 2, 2)  Strides: (4, 2, 1)  DType: i64  order: C  own data: True
+        ```
     """
 
     if not A.is_c_contiguous():
@@ -1094,6 +1235,37 @@ def matmul_naive[
 ](A: NDArray[dtype], B: NDArray[dtype]) raises -> NDArray[dtype]:
     """
     Array multiplication with three nested loops.
+
+    Parameters:
+        dtype: Data type.
+
+    Args:
+        A: First 2-d array.
+        B: Second array, either 1-d or 2-d.
+
+    Returns:
+        A multiplied by B.
+
+    Raises:
+        NumojoError: If `B` is neither 1-d nor 2-d. This branch is currently
+            unreachable. The inputs are not checked for matching shapes.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.linalg.products import matmul_naive
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2], [3, 4]]")
+            var b = nm.array[i64]("[1, 1]")
+            print(matmul_naive(a, b))
+        ```
+        Output:
+        ```
+        [     3      7]
+        1D-array  Shape: (2)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
     var result: NDArray[dtype]
     if B.ndim == 1:

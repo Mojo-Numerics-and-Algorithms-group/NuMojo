@@ -24,6 +24,22 @@ Exports
 - `full`: Array filled with constant value.
 - `empty`: Uninitialized array.
 - `array`: Create from Python object or scalar.
+- `astype`: Cast an NDArray to a different dtype.
+- `diag`: Extract a diagonal or construct a diagonal array.
+- `diagflat`: Create a 2-D array with the flattened input as the diagonal.
+- `empty_like`: Uninitialized array with the shape of another array.
+- `eye`: 2-D array with ones on the diagonal.
+- `fromstring`: Create from a string representation of an ndarray.
+- `full_like`: Array filled with a constant value, shaped like another array.
+- `geomspace`: Values spaced geometrically (log scale) in interval.
+- `identity`: Square identity matrix.
+- `meshgrid`: Coordinate matrices from coordinate vectors.
+- `ones_like`: Array of ones with the shape of another array.
+- `tri`: Lower triangular matrix of ones.
+- `tril`: Zero out elements above the k-th diagonal.
+- `triu`: Zero out elements below the k-th diagonal.
+- `vander`: Vandermonde matrix.
+- `zeros_like`: Array of zeros with the shape of another array.
 """
 
 # TODO: Implement axis argument for creation functions.
@@ -132,7 +148,7 @@ def arange[
         ```
     """
 
-    var size: Int = Int(stop)  # TODO: handle negative values.
+    var size: Int = Int(stop)  # TODO: Handle negative values.
     var result: NDArray[dtype] = NDArray[dtype](NDArrayShape(size))
     for i in range(size):
         result.unsafe_set(i, Scalar[dtype](i))
@@ -160,6 +176,9 @@ def arange[
 
     Returns:
         A ComplexNDArray of `cdtype` with elements in range [start, stop) with step increments.
+
+    Raises:
+        NumojoError: If the real and imaginary parts imply a different number of elements.
 
     Examples:
         ```mojo
@@ -212,6 +231,24 @@ def arange[
 
     Returns:
         A ComplexNDArray of `cdtype` with elements from origin to stop.
+    Raises:
+        NumojoError: If the real and imaginary parts of `stop` are not equal.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var stop = nm.ComplexSIMD[cf64](3.0, 3.0)
+            var arr = nm.arange[cf64](stop)
+            print(arr)
+        ```
+        Output:
+        ```
+        [(0.00 + 0.00j) (1.00 + 1.00j) (2.00 + 2.00j)]
+        1D-array  ShapeShape: (3)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+        ```
     """
     var size_re = Int(stop.re)
     var size_im = Int(stop.im)
@@ -918,26 +955,22 @@ def geomspace[
     Returns:
         A NDArray of `dtype` with `num` geometrically spaced elements between `start` and `stop`.
 
-    Examples:
-        ```mojo
-        import numojo as nm
-
-        # Geometric progression from 1 to 1000
-        var arr = nm.geomspace[nm.f64](1.0, 1000.0, 4)
-        print(arr)  # [1.0, 10.0, 100.0, 1000.0]
-        ```
-
     Notes:
         This is similar to logspace, but with endpoints specified directly.
 
     Examples:
         ```mojo
         import numojo as nm
+        from numojo.prelude import *
 
-        var start = nm.ComplexSIMD[nm.cf64](1.0, 0.0)
-        var stop = nm.ComplexSIMD[nm.cf64](16.0, 0.0)
-        var values = nm.geomspace[nm.cf64](start, stop, 5)
-        # [1+0j, 2+0j, 4+0j, 8+0j, 16+0j]
+        def main() raises:
+            var arr = nm.geomspace[f64](1.0, 1000.0, 4)
+            print(arr)
+        ```
+        Output:
+        ```
+        [1.0000 10.0000 100.0000 1000.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
         ```
     """
     var a: Scalar[dtype] = start
@@ -986,6 +1019,22 @@ def geomspace[
 
     Notes:
         This is similar to logspace, but with endpoints specified directly.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var start = nm.ComplexSIMD[cf64](1.0, 0.0)
+            var stop = nm.ComplexSIMD[cf64](16.0, 0.0)
+            var values = nm.geomspace[cf64](start, stop, 5)
+            print(values)
+        ```
+        Output:
+        ```
+        [(1.00 + 0.00j) (2.00 + 0.00j) (4.00 + 0.00j) (8.00 + 0.00j) (16.00 + 0.00j)]
+        1D-array  ShapeShape: (5)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+        ```
     """
     comptime dtype: DType = cdtype.dtype
     var a: ComplexSIMD[cdtype] = start
@@ -1030,6 +1079,19 @@ def empty[
 
     Returns:
         A NDArray of `dtype` with given `shape`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.empty[f64](nm.Shape(2, 3))
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 3)  ndim: 2
+        ```
     """
     return NDArray[dtype](shape=shape)
 
@@ -1050,6 +1112,19 @@ def empty[
 
     Returns:
         A NDArray of `dtype` with given `shape`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.empty[f64]([2, 3])
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 3)  ndim: 2
+        ```
     """
     return empty[dtype](shape=NDArrayShape(shape))
 
@@ -1070,6 +1145,23 @@ def empty[
 
     Returns:
         A NDArray of `dtype` with given `shape`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def make_empty(*dims: Int) raises -> NDArray[f64]:
+            return nm.empty[f64](dims)
+
+
+        def main() raises:
+            var arr = make_empty(2, 3)
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 3)  ndim: 2
+        ```
     """
     return empty[dtype](shape=NDArrayShape(shape))
 
@@ -1088,6 +1180,20 @@ def empty_like[
 
     Returns:
         A NDArray of `dtype` with the same shape as `array`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var source = nm.zeros[f64](nm.Shape(2, 3))
+            var arr = nm.empty_like(source)
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 3)  ndim: 2
+        ```
     """
     return NDArray[dtype](shape=array.shape)
 
@@ -1106,6 +1212,19 @@ def empty[
 
     Returns:
         A ComplexNDArray of `dtype` with given `shape`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.empty[cf64](nm.Shape(2, 2))
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 2)  ndim: 2
+        ```
     """
     return ComplexNDArray[cdtype](shape=shape)
 
@@ -1126,6 +1245,19 @@ def empty[
 
     Returns:
         A ComplexNDArray of `cdtype` with given `shape`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.empty[cf64]([2, 2])
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 2)  ndim: 2
+        ```
     """
     return empty[cdtype](shape=NDArrayShape(shape))
 
@@ -1146,6 +1278,23 @@ def empty[
 
     Returns:
         A ComplexNDArray of `cdtype` with given `shape`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def make_empty(*dims: Int) raises -> ComplexNDArray[cf64]:
+            return nm.empty[cf64](dims)
+
+
+        def main() raises:
+            var arr = make_empty(2, 2)
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 2)  ndim: 2
+        ```
     """
     return empty[cdtype](shape=NDArrayShape(shape))
 
@@ -1164,6 +1313,20 @@ def empty_like[
 
     Returns:
         A ComplexNDArray of `dtype` with the same shape as `array`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var source = nm.zeros[cf64](nm.Shape(2, 2))
+            var arr = nm.empty_like(source)
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 2)  ndim: 2
+        ```
     """
     return ComplexNDArray[cdtype](shape=array.shape)
 
@@ -1333,6 +1496,21 @@ def ones[
 
     Returns:
         A NDArray of `dtype` with given `shape` filled with ones.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.ones[f64]([2, 3])
+            print(arr)
+        ```
+        Output:
+        ```
+        [[1.0000 1.0000 1.0000]
+        [1.0000 1.0000 1.0000]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return ones[dtype](shape=NDArrayShape(shape))
 
@@ -1351,6 +1529,25 @@ def ones[
 
     Returns:
         A NDArray of `dtype` with given `shape` filled with ones.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def make_ones(*dims: Int) raises -> NDArray[f64]:
+            return nm.ones[f64](dims)
+
+
+        def main() raises:
+            var arr = make_ones(2, 3)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[1.0000 1.0000 1.0000]
+        [1.0000 1.0000 1.0000]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return ones[dtype](shape=NDArrayShape(shape))
 
@@ -1369,6 +1566,22 @@ def ones_like[
 
     Returns:
         A NDArray of `dtype` with the same shape as `a` filled with ones.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var source = nm.zeros[f64](nm.Shape(2, 3))
+            var arr = nm.ones_like(source)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[1.0000 1.0000 1.0000]
+        [1.0000 1.0000 1.0000]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return ones[dtype](shape=array.shape)
 
@@ -1414,6 +1627,21 @@ def ones[
 
     Returns:
         A ComplexNDArray of `cdtype` with given `shape` filled with ones.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.ones[cf64]([2, 2])
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(1.00 + 0.00j) (1.00 + 0.00j)]
+        [(1.00 + 0.00j) (1.00 + 0.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return ones[cdtype](shape=NDArrayShape(shape))
 
@@ -1432,6 +1660,25 @@ def ones[
 
     Returns:
         A ComplexNDArray of `cdtype` with given `shape` filled with ones.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def make_ones(*dims: Int) raises -> ComplexNDArray[cf64]:
+            return nm.ones[cf64](dims)
+
+
+        def main() raises:
+            var arr = make_ones(2, 2)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(1.00 + 0.00j) (1.00 + 0.00j)]
+        [(1.00 + 0.00j) (1.00 + 0.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return ones[cdtype](shape=NDArrayShape(shape))
 
@@ -1505,6 +1752,21 @@ def zeros[
 
     Returns:
         A NDArray of `dtype` with given `shape` filled with zeros.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.zeros[f64]([2, 3])
+            print(arr)
+        ```
+        Output:
+        ```
+        [[0.0000 0.0000 0.0000]
+        [0.0000 0.0000 0.0000]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return zeros[dtype](shape=NDArrayShape(shape))
 
@@ -1523,6 +1785,25 @@ def zeros[
 
     Returns:
         A NDArray of `dtype` with given `shape` filled with zeros.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def make_zeros(*dims: Int) raises -> NDArray[f64]:
+            return nm.zeros[f64](dims)
+
+
+        def main() raises:
+            var arr = make_zeros(2, 3)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[0.0000 0.0000 0.0000]
+        [0.0000 0.0000 0.0000]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return zeros[dtype](shape=NDArrayShape(shape))
 
@@ -1541,6 +1822,22 @@ def zeros_like[
 
     Returns:
         A NDArray of `dtype` with the same shape as `array` filled with zeros.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var source = nm.ones[f64](nm.Shape(2, 3))
+            var arr = nm.zeros_like(source)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[0.0000 0.0000 0.0000]
+        [0.0000 0.0000 0.0000]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return full[dtype](shape=array.shape, fill_value=0)
 
@@ -1559,6 +1856,21 @@ def zeros[
 
     Returns:
         A ComplexNDArray of `cdtype` with given `shape` filled with zeros.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.zeros[cf64](nm.Shape(2, 2))
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(0.00 + 0.00j) (0.00 + 0.00j)]
+        [(0.00 + 0.00j) (0.00 + 0.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return full[cdtype](shape=shape, fill_value=ComplexSIMD[cdtype](0, 0))
 
@@ -1577,6 +1889,21 @@ def zeros[
 
     Returns:
         A ComplexNDArray of `cdtype` with given `shape` filled with zeros.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.zeros[cf64]([2, 2])
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(0.00 + 0.00j) (0.00 + 0.00j)]
+        [(0.00 + 0.00j) (0.00 + 0.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return zeros[cdtype](shape=NDArrayShape(shape))
 
@@ -1595,6 +1922,25 @@ def zeros[
 
     Returns:
         A ComplexNDArray of `cdtype` with given `shape` filled with zeros.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def make_zeros(*dims: Int) raises -> ComplexNDArray[cf64]:
+            return nm.zeros[cf64](dims)
+
+
+        def main() raises:
+            var arr = make_zeros(2, 2)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(0.00 + 0.00j) (0.00 + 0.00j)]
+        [(0.00 + 0.00j) (0.00 + 0.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return zeros[cdtype](shape=NDArrayShape(shape))
 
@@ -1613,6 +1959,22 @@ def zeros_like[
 
     Returns:
         A ComplexNDArray of `cdtype` with the same shape as `array` filled with zeros.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var source = nm.ones[cf64](nm.Shape(2, 2))
+            var arr = nm.zeros_like(source)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(0.00 + 0.00j) (0.00 + 0.00j)]
+        [(0.00 + 0.00j) (0.00 + 0.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return full[cdtype](shape=array.shape, fill_value=ComplexSIMD[cdtype](0, 0))
 
@@ -1670,6 +2032,21 @@ def full[
 
     Returns:
         A NDArray of `dtype` with given `shape` filled with `fill_value`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.full[f64]([2, 2], fill_value=7.0)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[7.0000 7.0000]
+        [7.0000 7.0000]]
+        2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return full[dtype](
         shape=NDArrayShape(shape), fill_value=fill_value, order=order
@@ -1694,6 +2071,25 @@ def full[
 
     Returns:
         A NDArray of `dtype` with given `shape` filled with `fill_value`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def make_full(*dims: Int) raises -> NDArray[f64]:
+            return nm.full[f64](dims, fill_value=7.0)
+
+
+        def main() raises:
+            var arr = make_full(2, 3)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[7.0000 7.0000 7.0000]
+        [7.0000 7.0000 7.0000]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return full[dtype](
         shape=NDArrayShape(shape), fill_value=fill_value, order=order
@@ -1718,6 +2114,22 @@ def full_like[
 
     Returns:
         A NDArray of `dtype` with the same shape as `array` filled with `fill_value`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var source = nm.zeros[f64](nm.Shape(2, 2))
+            var arr = nm.full_like(source, fill_value=3.0)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[3.0000 3.0000]
+        [3.0000 3.0000]]
+        2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return full[dtype](shape=array.shape, fill_value=fill_value, order=order)
 
@@ -1778,6 +2190,21 @@ def full[
 
     Returns:
         A ComplexNDArray of `cdtype` with given `shape` filled with `fill_value`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.full[cf64]([2, 2], fill_value=nm.CScalar[cf64](3.0, 4.0))
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(3.00 + 4.00j) (3.00 + 4.00j)]
+        [(3.00 + 4.00j) (3.00 + 4.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return full[cdtype](
         shape=NDArrayShape(shape), fill_value=fill_value, order=order
@@ -1804,6 +2231,25 @@ def full[
 
     Returns:
         A ComplexNDArray of `cdtype` with given `shape` filled with `fill_value`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def make_full(*dims: Int) raises -> ComplexNDArray[cf64]:
+            return nm.full[cf64](dims, fill_value=nm.CScalar[cf64](3.0, 4.0))
+
+
+        def main() raises:
+            var arr = make_full(2, 2)
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(3.00 + 4.00j) (3.00 + 4.00j)]
+        [(3.00 + 4.00j) (3.00 + 4.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return full[cdtype](
         shape=NDArrayShape(shape), fill_value=fill_value, order=order
@@ -1830,6 +2276,22 @@ def full_like[
 
     Returns:
         A ComplexNDArray of `cdtype` with the same shape as `array` filled with `fill_value`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var source = nm.zeros[cf64](nm.Shape(2, 2))
+            var arr = nm.full_like(source, fill_value=nm.CScalar[cf64](1.0, -1.0))
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(1.00 - 1.00j) (1.00 - 1.00j)]
+        [(1.00 - 1.00j) (1.00 - 1.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return full[cdtype](shape=array.shape, fill_value=fill_value, order=order)
 
@@ -1853,6 +2315,9 @@ def diag[
     Returns:
         If v is 1-D: A 2-D NDArray with v on the k-th diagonal.
         If v is 2-D: A 1-D NDArray containing the k-th diagonal.
+
+    Raises:
+        NumojoError: If `v` has more than two dimensions.
 
     Examples:
         ```mojo
@@ -1929,6 +2394,27 @@ def diag[
     Returns:
         If v is 1-D: A 2-D ComplexNDArray with v on the k-th diagonal.
         If v is 2-D: A 1-D ComplexNDArray containing the k-th diagonal.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var v = nm.ones[cf64](nm.Shape(3))
+            var m = nm.diag[cf64](v)
+            print(m)
+            var d = nm.diag[cf64](m)
+            print(d)
+        ```
+        Output:
+        ```
+        [[(1.00 + 0.00j) (0.00 + 0.00j) (0.00 + 0.00j)]
+        [(0.00 + 0.00j) (1.00 + 0.00j) (0.00 + 0.00j)]
+        [(0.00 + 0.00j) (0.00 + 0.00j) (1.00 + 0.00j)]]
+        2D-array  ShapeShape: (3, 3)  ndim: 2  StridesStrides: (3, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        [(1.00 + 0.00j) (1.00 + 0.00j) (1.00 + 0.00j)]
+        1D-array  ShapeShape: (3)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf64  C-cont: True  F-cont: True  own data: True
+        ```
     """
     return ComplexNDArray[cdtype](
         re=diag[cdtype.dtype](v._re, k),
@@ -1995,6 +2481,22 @@ def diagflat[
 
     Returns:
         A 2-D ComplexNDArray with the flattened input as the k-th diagonal.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var v = nm.ones[cf64](nm.Shape(2))
+            var d = nm.diagflat[cf64](v)
+            print(d)
+        ```
+        Output:
+        ```
+        [[(1.00 + 0.00j) (0.00 + 0.00j)]
+        [(0.00 + 0.00j) (1.00 + 0.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return ComplexNDArray[cdtype](
         re=diagflat[cdtype.dtype](v._re, k),
@@ -2095,6 +2597,26 @@ def tril[
 
     Returns:
         A NDArray with elements above the k-th diagonal zeroed out.
+    Raises:
+        NumojoError: If `m` has fewer than two dimensions.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var m = nm.arange[f64](9.0).reshape(nm.Shape(3, 3))
+            var lower = nm.tril[f64](m)
+            print(lower)
+        ```
+        Output:
+        ```
+        [[0.0000 0.0000 0.0000]
+        [3.0000 4.0000 0.0000]
+        [6.0000 7.0000 8.0000]]
+        2D-array  Shape: (3, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     var initial_offset: Int = 1
     var final_offset: Int = 1
@@ -2146,6 +2668,22 @@ def tril[
 
     Returns:
         A ComplexNDArray with elements above the k-th diagonal zeroed out.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var m = nm.ones[cf64](nm.Shape(2, 2))
+            var lower = nm.tril[cf64](m)
+            print(lower)
+        ```
+        Output:
+        ```
+        [[(1.00 + 0.00j) (0.00 + 0.00j)]
+        [(1.00 + 0.00j) (1.00 + 0.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return ComplexNDArray[cdtype](
         re=tril[cdtype.dtype](m._re, k),
@@ -2168,6 +2706,26 @@ def triu[
 
     Returns:
         A NDArray with elements below the k-th diagonal zeroed out.
+    Raises:
+        NumojoError: If `m` has fewer than two dimensions.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var m = nm.arange[f64](9.0).reshape(nm.Shape(3, 3))
+            var upper = nm.triu[f64](m)
+            print(upper)
+        ```
+        Output:
+        ```
+        [[0.0000 1.0000 2.0000]
+        [0.0000 4.0000 5.0000]
+        [0.0000 0.0000 8.0000]]
+        2D-array  Shape: (3, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     var initial_offset: Int = 1
     var final_offset: Int = 1
@@ -2217,6 +2775,22 @@ def triu[
 
     Returns:
         A ComplexNDArray with elements below the k-th diagonal zeroed out.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var m = nm.ones[cf64](nm.Shape(2, 2))
+            var upper = nm.triu[cf64](m)
+            print(upper)
+        ```
+        Output:
+        ```
+        [[(1.00 + 0.00j) (1.00 + 0.00j)]
+        [(0.00 + 0.00j) (1.00 + 0.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     return ComplexNDArray[cdtype](
         re=triu[cdtype.dtype](m._re, k),
@@ -2242,6 +2816,26 @@ def vander[
 
     Returns:
         A Vandermonde matrix.
+    Raises:
+        NumojoError: If `x` is not one-dimensional.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var x = nm.arange[f64](3.0)
+            var V = nm.vander(x)
+            print(V)
+        ```
+        Output:
+        ```
+        [[0.0000 0.0000 1.0000]
+        [1.0000 1.0000 1.0000]
+        [4.0000 2.0000 1.0000]]
+        2D-array  Shape: (3, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     if x.ndim != 1:
         raise Error(
@@ -2347,6 +2941,21 @@ def astype[
     Returns:
         A NDArray with the same shape and strides as `a`
         but with elements casted to `target`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.arange[f64](4.0)
+            var b = nm.astype[DType.float32](a)
+            print(b)
+        ```
+        Output:
+        ```
+        [0.0000 1.0000 2.0000 3.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f32  order: C  own data: True
+        ```
     """
     var array_order: String = "C" if a.is_c_contiguous() else "F"
     var result: NDArray[target] = NDArray[target](a.shape, order=array_order)
@@ -2408,6 +3017,21 @@ def astype[
     Returns:
         A ComplexNDArray with the same shape and strides as `a`
         but with elements casted to `target`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.ones[cf64](nm.Shape(2))
+            var b = nm.astype[cf32](a)
+            print(b)
+        ```
+        Output:
+        ```
+        [(1.00 + 0.00j) (1.00 + 0.00j)]
+        1D-array  ShapeShape: (2)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf32  C-cont: True  F-cont: True  own data: True
+        ```
     """
     comptime target_dtype: DType = target.dtype
     return ComplexNDArray[target](
@@ -2426,53 +3050,46 @@ def fromstring[
 ](text: String, order: String = "C",) raises -> NDArray[dtype]:
     """
     NDArray initialization from string representation of an ndarray.
+
     The shape can be inferred from the string representation.
-    The literals will be casted to the dtype of the NDArray.
 
-    Note:
-    StringLiteral is also allowed as input as it is coerced to String type
-    before it is passed into the function.
-
-    Example:
-    ```
-    import numojo as nm
-
-    def main() raises:
-        var A = nm.fromstring[DType.int8]("[[[1,2],[3,4]],[[5,6],[7,8]]]")
-        var B = nm.fromstring[DType.float16]("[[1,2,3,4],[5,6,7,8]]")
-        var C = nm.fromstring[DType.float32]("[0.1, -2.3, 41.5, 19.29145, -199]")
-        var D = nm.fromstring[DType.int32]("[0.1, -2.3, 41.5, 19.29145, -199]")
-
-        print(A)
-        print(B)
-        print(C)
-        print(D)
-    ```
-
-    The output goes as follows. Note that the numbers are automatically
-    casted to the dtype of the NDArray.
-
-    ```console
-    [[[     1       2       ]
-     [     3       4       ]]
-     [[     5       6       ]
-     [     7       8       ]]]
-    3-D array  Shape: [2, 2, 2]  DType: int8
-
-    [[      1.0     2.0     3.0     4.0     ]
-     [      5.0     6.0     7.0     8.0     ]]
-    2-D array  Shape: [2, 4]  DType: float16
-
-    [       0.10000000149011612     2.2999999523162842      41.5    19.291450500488281      199.0   ]
-    1-D array  Shape: [5]  DType: float32
-
-    [       0       2       41      19      199     ]
-    1-D array  Shape: [5]  DType: int32
-    ```
+    Parameters:
+        dtype: Datatype of the NDArray elements.
 
     Args:
         text: String representation of an ndarray.
         order: Memory order C or F.
+
+    Returns:
+        A NDArray of `dtype` with the shape and elements parsed from `text`.
+
+    Raises:
+        NumojoError: If the brackets in `text` are unmatched.
+
+    Notes:
+        The literals will be casted to the dtype of the NDArray.
+        StringLiteral is also allowed as input as it is coerced to String type
+        before it is passed into the function.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var A = nm.fromstring[DType.int8]("[[1, 2], [3, 4]]")
+            print(A)
+            var B = nm.fromstring[f32]("[0.5, -2.0, 3.25]")
+            print(B)
+        ```
+        Output:
+        ```
+        [[     1      2]
+        [     3      4]]
+        2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: i8  order: C  own data: True
+        [0.5000 -2.0000 3.2500]
+        1D-array  Shape: (3)  Strides: (1)  DType: f32  order: C  own data: True
+        ```
     """
 
     var data = List[Scalar[dtype]]()  # Inferred data buffer of the array
@@ -2586,7 +3203,35 @@ def array[
     dtype: DType = DType.float64
 ](text: String, order: String = "C",) raises -> NDArray[dtype]:
     """
-    This reload is an comptime of `fromstring`.
+    Create an NDArray from a string representation of an ndarray.
+
+    This overload is an alias of `fromstring`.
+
+    Parameters:
+        dtype: Datatype of the NDArray elements.
+
+    Args:
+        text: String representation of an ndarray.
+        order: Memory order C or F.
+
+    Returns:
+        A NDArray of `dtype` with the shape and elements parsed from `text`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var arr = nm.array[f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+            print(arr)
+        ```
+        Output:
+        ```
+        [[1.0000 2.0000 3.0000]
+        [4.0000 5.0000 6.0000]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return fromstring[dtype](text, order)
 
@@ -2607,15 +3252,24 @@ def array[
         shape: List of shape.
         order: Memory order C or F.
 
-    Example:
+    Returns:
+        An Array of given data, shape and order.
+
+    Examples:
         ```mojo
         import numojo as nm
         from numojo.prelude import *
-        var arr = nm.array[f16](data=[Scalar[f16](1), 2, 3, 4], shape=[2, 2])
-        ```
 
-    Returns:
-        An Array of given data, shape and order.
+        def main() raises:
+            var arr = nm.array[f16](data=[Scalar[f16](1), 2, 3, 4], shape=[2, 2])
+            print(arr)
+        ```
+        Output:
+        ```
+        [[1.0000 2.0000]
+        [3.0000 4.0000]]
+        2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: f16  order: C  own data: True
+        ```
     """
     var result: NDArray[dtype] = NDArray[dtype](NDArrayShape(shape), order)
     for i in range(result.size):
@@ -2641,21 +3295,35 @@ def array[
         shape: List of shape.
         order: Memory order C or F.
 
-    Example:
+    Returns:
+        A ComplexNDArray constructed from the complex data, shape and order.
+
+    Raises:
+        NumojoError: If the length of `data` does not match the product of `shape`.
+
+    Examples:
         ```mojo
         import numojo as nm
         from numojo.prelude import *
-        var array = nm.array[cf64](
-            data=[CScalar[cf64](1, 1),
-            CScalar[cf64](2, 2),
-            CScalar[cf64](3, 3),
-            CScalar[cf64](4, 4)],
-            shape=[2, 2],
-        )
-        ```
 
-    Returns:
-        A ComplexNDArray constructed from real and imaginary data, shape and order.
+        def main() raises:
+            var arr = nm.array[cf64](
+                data=[
+                    CScalar[cf64](1, 1),
+                    CScalar[cf64](2, 2),
+                    CScalar[cf64](3, 3),
+                    CScalar[cf64](4, 4),
+                ],
+                shape=[2, 2],
+            )
+            print(arr)
+        ```
+        Output:
+        ```
+        [[(1.00 + 1.00j) (2.00 + 2.00j)]
+        [(3.00 + 3.00j) (4.00 + 4.00j)]]
+        2D-array  ShapeShape: (2, 2)  ndim: 2  StridesStrides: (2, 1)  ndim: 2  DType: cf64  C-cont: True  F-cont: False  own data: True
+        ```
     """
     var size: Int = 1
     for i in range(len(shape)):
@@ -2682,17 +3350,7 @@ def array[
     dtype: DType = DType.float64
 ](data: PythonObject, order: String = "C") raises -> NDArray[dtype]:
     """
-    Array creation with given data, shape and order.
-
-    Example:
-    ```mojo
-    import numojo as nm
-    from numojo.prelude import *
-    from python import Python
-    var np = Python.import_module("numpy")
-    var np_arr = np.array(Python.list(1, 2, 3, 4))
-    A = nm.array[f16](data=np_arr, order="C")
-    ```
+    Array creation from a Numpy array.
 
     Parameters:
         dtype: Datatype of the NDArray elements.
@@ -2703,6 +3361,24 @@ def array[
 
     Returns:
         An Array of given data, shape and order.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.python import Python
+
+        def main() raises:
+            var np = Python.import_module("numpy")
+            var np_arr = np.array(Python.list(1, 2, 3, 4))
+            var arr = nm.array[f16](data=np_arr, order="C")
+            print(arr)
+        ```
+        Output:
+        ```
+        [1.0000 2.0000 3.0000 4.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f16  order: C  own data: True
+        ```
     """
 
     var len = Int(len(data.shape))
@@ -2757,18 +3433,7 @@ def array[
     real: PythonObject, imag: PythonObject, order: String = "C"
 ) raises -> ComplexNDArray[cdtype]:
     """
-    Array creation with given real and imaginary data, shape and order.
-
-    Example:
-    ```mojo
-    import numojo as nm
-    from numojo.prelude import *
-    from python import Python
-
-    var np = Python.import_module("numpy")
-    var np_arr = np.array(Python.list(1, 2, 3, 4))
-    A = nm.array[cf32](real=np_arr, imag=np_arr, order="C")
-    ```
+    Array creation from given real and imaginary Numpy arrays.
 
     Parameters:
         cdtype: Complex datatype of the NDArray elements.
@@ -2780,6 +3445,27 @@ def array[
 
     Returns:
         A ComplexNDArray constructed from real and imaginary data, shape and order.
+
+    Raises:
+        NumojoError: If `real` and `imag` have different shapes.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.python import Python
+
+        def main() raises:
+            var np = Python.import_module("numpy")
+            var np_arr = np.array(Python.list(1, 2, 3, 4))
+            var arr = nm.array[cf32](real=np_arr, imag=np_arr, order="C")
+            print(arr)
+        ```
+        Output:
+        ```
+        [(1.00 + 1.00j) (2.00 + 2.00j) (3.00 + 3.00j) (4.00 + 4.00j)]
+        1D-array  ShapeShape: (4)  ndim: 1  StridesStrides: (1)  ndim: 1  DType: cf32  C-cont: True  F-cont: True  own data: True
+        ```
     """
     comptime dtype: DType = cdtype.dtype
     var len = Int(len(real.shape))
@@ -2865,6 +3551,9 @@ def meshgrid[
 
     Returns:
         A list of N-D coordinate arrays for evaluating expressions on an N-D grid.
+
+    Raises:
+        NumojoError: If fewer than two arrays are given or any array is not one-dimensional.
 
     Examples:
         ```mojo
@@ -2998,7 +3687,7 @@ def _0darray[
             c_contiguous=True, f_contiguous=True, owndata=True, writeable=False
         ),
     )
-    # TODO: initialize the values of buffers directly without going through copy, this also removes the need for MutExternalOrigin.
+    # TODO: Initialize the values of buffers directly without going through copy, this also removes the need for MutExternalOrigin.
     b._re._buf = DataContainer[cdtype.dtype](1)
     b._im._buf = DataContainer[cdtype.dtype](1)
     b._re.unsafe_set(0, val.re)

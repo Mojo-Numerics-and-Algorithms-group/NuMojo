@@ -63,7 +63,9 @@ def seed():
     Examples:
         ```mojo
         import numojo as nm
-        nm.random.seed()
+
+        def main() raises:
+            nm.random.seed()
         ```
     """
     builtin_random.seed()
@@ -81,11 +83,17 @@ def seed(a: Int):
     Examples:
         ```mojo
         import numojo as nm
-        nm.random.seed(42)
-        var arr1 = nm.random.rand[nm.f64](nm.Shape(3))
-        nm.random.seed(42)
-        var arr2 = nm.random.rand[nm.f64](nm.Shape(3))
-        # `arr1` and `arr2` contain identical values.
+
+        def main() raises:
+            nm.random.seed(42)
+            var arr1 = nm.random.rand[nm.f64](nm.Shape(3))
+            nm.random.seed(42)
+            var arr2 = nm.random.rand[nm.f64](nm.Shape(3))
+            print(arr1.sum() == arr2.sum())
+        ```
+        Output:
+        ```
+        True
         ```
     """
     builtin_random.seed(a)
@@ -100,8 +108,8 @@ def rand[
     dtype: DType = DType.float64
 ](shape: NDArrayShape) raises -> NDArray[dtype] where dtype.is_floating_point():
     """
-    Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [0, 1).
+    Creates an array of the given shape and populates it with random samples
+    from a uniform distribution over [0, 1).
 
     Parameters:
         dtype: The data type of the NDArray elements.
@@ -112,11 +120,19 @@ def rand[
     Returns:
         The generated NDArray of type `dtype` filled with random values.
 
-    Example:
+    Examples:
         ```mojo
-        from numojo import Shape
-        var arr = numojo.core.random.rand[numojo.i16](Shape(3,2,4))
-        print(arr)
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.rand[nm.f64](nm.Shape(3, 2))
+            print(arr.shape)
+            print(arr.min() >= 0.0 and arr.max() < 1.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
         ```
     """
     var result: NDArray[dtype] = NDArray[dtype](shape)
@@ -134,23 +150,32 @@ def rand[
     dtype: DType = DType.float64
 ](*shape: Int) raises -> NDArray[dtype] where dtype.is_floating_point():
     """
-    Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [0, 1). Overloads the function `rand(shape: NDArrayShape)`.
+    Creates an array of the given shape and populates it with random samples
+    from a uniform distribution over [0, 1). Overloads the `NDArrayShape`
+    version of `rand`.
 
     Parameters:
         dtype: The data type of the NDArray elements.
 
     Args:
-        shape: The shape of the NDArray as a variadic of integers.
+        shape: The shape of the NDArray as variadic integers.
 
     Returns:
         The generated NDArray of type `dtype` filled with random values.
 
-    Example:
+    Examples:
         ```mojo
-        from numojo import Shape, i16
-        var arr = numojo.core.random.rand[i16](3,2,4)
-        print(arr)
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.rand[nm.f64](3, 2)
+            print(arr.shape)
+            print(arr.min() >= 0.0 and arr.max() < 1.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
         ```
     """
     return rand[dtype](NDArrayShape(shape))
@@ -160,8 +185,9 @@ def rand[
     dtype: DType = DType.float64
 ](shape: List[Int]) raises -> NDArray[dtype] where dtype.is_floating_point():
     """
-    Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [0, 1). Overloads the function `rand(shape: NDArrayShape)`.
+    Creates an array of the given shape and populates it with random samples
+    from a uniform distribution over [0, 1). Overloads the `NDArrayShape`
+    version of `rand`.
 
     Parameters:
         dtype: The data type of the NDArray elements.
@@ -171,6 +197,21 @@ def rand[
 
     Returns:
         The generated NDArray of type `dtype` filled with random values.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.rand[nm.f64]([3, 2])
+            print(arr.shape)
+            print(arr.min() >= 0.0 and arr.max() < 1.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return rand[dtype](NDArrayShape(shape))
 
@@ -181,8 +222,9 @@ def rand[
     dtype
 ] where dtype.is_floating_point():
     """
-    Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [0, 1). Overloads the function `rand(shape: NDArrayShape)`
+    Creates an array of the given shape and populates it with random samples
+    from a uniform distribution over [0, 1). Overloads the `NDArrayShape`
+    version of `rand`.
 
     Parameters:
         dtype: The data type of the NDArray elements.
@@ -192,6 +234,23 @@ def rand[
 
     Returns:
         The generated NDArray of type `dtype` filled with random values.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def make_rand(*dims: Int) raises -> nm.NDArray[nm.f64]:
+            return nm.random.rand[nm.f64](dims)
+
+
+        def main() raises:
+            var arr = make_rand(3, 2)
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        ```
     """
     return rand[dtype](NDArrayShape(shape))
 
@@ -202,28 +261,35 @@ def rand[
     shape: NDArrayShape, min: Scalar[dtype], max: Scalar[dtype]
 ) raises -> NDArray[dtype] where dtype.is_floating_point():
     """
-    Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [min, max). This is equivalent to
+    Creates an array of the given shape and populates it with random samples
+    from a uniform distribution over [min, max). This is equivalent to
     `min + rand() * (max - min)`.
-
-    Example:
-    ```mojo
-    from numojo import Shape
-    var arr = numojo.core.random.rand[numojo.i16](Shape(3,2,4), min=0, max=100)
-    print(arr)
-    ```
 
     Parameters:
         dtype: The data type of the NDArray elements.
 
     Args:
         shape: The shape of the NDArray.
-        min: The minimum value of the random values.
-        max: The maximum value of the random values.
+        min: The inclusive lower bound of the random values.
+        max: The exclusive upper bound of the random values.
 
     Returns:
-        The generated NDArray of type `dtype` filled with random values
-        between `min` and `max`.
+        The generated NDArray of type `dtype` with values in [min, max).
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.rand[nm.f64](nm.Shape(3, 2), min=2.0, max=5.0)
+            print(arr.shape)
+            print(arr.min() >= 2.0 and arr.max() < 5.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
 
     var result: NDArray[dtype] = NDArray[dtype](shape)
@@ -245,10 +311,35 @@ def rand[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `rand(shape: NDArrayShape, min, max)`.
-    Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [min, max). This is equivalent to
-    `min + rand() * (max - min)`.
+    Creates an array of the given shape and populates it with random samples
+    from a uniform distribution over [min, max). This is equivalent to
+    `min + rand() * (max - min)`. Overloads the `NDArrayShape` version.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        min: The inclusive lower bound of the random values.
+        max: The exclusive upper bound of the random values.
+
+    Returns:
+        The generated NDArray of type `dtype` with values in [min, max).
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.rand[nm.f64](3, 2, min=2.0, max=5.0)
+            print(arr.shape)
+            print(arr.min() >= 2.0 and arr.max() < 5.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return rand[dtype](NDArrayShape(shape), min=min, max=max)
 
@@ -259,10 +350,35 @@ def rand[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `rand(shape: NDArrayShape, min, max)`.
-    Creates an array of the given shape and populate it with random samples from
-    a uniform distribution over [min, max). This is equivalent to
-    `min + rand() * (max - min)`.
+    Creates an array of the given shape and populates it with random samples
+    from a uniform distribution over [min, max). This is equivalent to
+    `min + rand() * (max - min)`. Overloads the `NDArrayShape` version.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        min: The inclusive lower bound of the random values.
+        max: The exclusive upper bound of the random values.
+
+    Returns:
+        The generated NDArray of type `dtype` with values in [min, max).
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.rand[nm.f64]([3, 2], min=2.0, max=5.0)
+            print(arr.shape)
+            print(arr.min() >= 2.0 and arr.max() < 5.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return rand[dtype](NDArrayShape(shape), min=min, max=max)
 
@@ -295,8 +411,16 @@ def uniform[
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.random.uniform[nm.f64](nm.Shape(3, 2), low=-1.0, high=1.0)
-        print(arr)
+
+        def main() raises:
+            var arr = nm.random.uniform[nm.f64](nm.Shape(3, 2), low=-1.0, high=1.0)
+            print(arr.shape)
+            print(arr.min() >= -1.0 and arr.max() < 1.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
         ```
     """
     return rand[dtype](shape, min=low, max=high)
@@ -308,7 +432,35 @@ def uniform[
     *shape: Int, low: Scalar[dtype] = 0, high: Scalar[dtype] = 1
 ) raises -> NDArray[dtype] where dtype.is_floating_point():
     """
-    Overloads the function `uniform(shape: NDArrayShape, low, high)`.
+    Creates an array of the given shape and populates it with random samples
+    from a uniform distribution over [low, high). Overloads the `NDArrayShape`
+    version of `uniform`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        low: The lower bound of the range (inclusive). Defaults to 0.
+        high: The upper bound of the range (exclusive). Defaults to 1.
+
+    Returns:
+        The generated NDArray of type `dtype` with values in [low, high).
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.uniform[nm.f64](3, 2, low=-1.0, high=1.0)
+            print(arr.shape)
+            print(arr.min() >= -1.0 and arr.max() < 1.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return uniform[dtype](NDArrayShape(shape), low=low, high=high)
 
@@ -319,7 +471,35 @@ def uniform[
     shape: List[Int], low: Scalar[dtype] = 0, high: Scalar[dtype] = 1
 ) raises -> NDArray[dtype] where dtype.is_floating_point():
     """
-    Overloads the function `uniform(shape: NDArrayShape, low, high)`.
+    Creates an array of the given shape and populates it with random samples
+    from a uniform distribution over [low, high). Overloads the `NDArrayShape`
+    version of `uniform`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        low: The lower bound of the range (inclusive). Defaults to 0.
+        high: The upper bound of the range (exclusive). Defaults to 1.
+
+    Returns:
+        The generated NDArray of type `dtype` with values in [low, high).
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.uniform[nm.f64]([3, 2], low=-1.0, high=1.0)
+            print(arr.shape)
+            print(arr.min() >= -1.0 and arr.max() < 1.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return uniform[dtype](NDArrayShape(shape), low=low, high=high)
 
@@ -335,23 +515,39 @@ def randint[
     dtype
 ] where dtype.is_integral():
     """
-    Return an array of random integers from low (inclusive) to high (exclusive).
-    Note that it is different from the built-in `random.randint()` function
-    which returns integer in range low (inclusive) to high (inclusive).
-
-    Raises:
-        NumojoError: If high is not greater than low.
+    Return an array of random integers from `low` (inclusive) to `high`
+    (exclusive). Note that it is different from the built-in
+    `random.randint()` function which returns integers in the range `low`
+    (inclusive) to `high` (inclusive).
 
     Parameters:
         dtype: The data type of the NDArray elements.
 
     Args:
         shape: The shape of the NDArray.
-        low: The minimum value of the random values.
-        high: The maximum value of the random values.
+        low: The minimum value of the random values (inclusive).
+        high: The maximum value of the random values (exclusive).
 
     Returns:
-        An array of random integers from low (inclusive) to high (exclusive).
+        An array of random integers from `low` (inclusive) to `high` (exclusive).
+
+    Raises:
+        NumojoError: If `high` is not greater than `low`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randint[nm.i64](nm.Shape(3, 2), low=1, high=7)
+            print(arr.shape)
+            print(arr.min() >= 1 and arr.max() < 7)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
 
     if high <= low:
@@ -378,10 +574,39 @@ def randint[
     dtype
 ] where dtype.is_integral():
     """
-    Overloads the function `randint(shape: NDArrayShape, low, high)`.
-    Return an array of random integers from low (inclusive) to high (exclusive).
-    Note that it is different from the built-in `random.randint()` function
-    which returns integer in range low (inclusive) to high (inclusive).
+    Return an array of random integers from `low` (inclusive) to `high`
+    (exclusive). Overloads the `NDArrayShape` version of `randint`. Note that
+    it is different from the built-in `random.randint()` function which
+    returns integers in the range `low` (inclusive) to `high` (inclusive).
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        low: The minimum value of the random values (inclusive).
+        high: The maximum value of the random values (exclusive).
+
+    Returns:
+        An array of random integers from `low` (inclusive) to `high` (exclusive).
+
+    Raises:
+        NumojoError: If `high` is not greater than `low`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randint[nm.i64](3, 2, low=1, high=7)
+            print(arr.shape)
+            print(arr.min() >= 1 and arr.max() < 7)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
 
     return randint[dtype](NDArrayShape(shape), low=low, high=high)
@@ -393,21 +618,39 @@ def randint[
     dtype
 ] where dtype.is_integral():
     """
-    Return an array of random integers from 0 (inclusive) to high (exclusive).
-
-    Raises:
-        NumojoError: If the dtype is not a integer type.
-        NumojoError: If high <= 0.
+    Return an array of random integers from 0 (inclusive) to `high`
+    (exclusive).
 
     Parameters:
         dtype: The data type of the NDArray elements.
 
     Args:
         shape: The shape of the NDArray.
-        high: The maximum value of the random values.
+        high: The maximum value of the random values (exclusive).
 
     Returns:
         An array of random integers from [0, high).
+
+    Raises:
+        NumojoError: If `high` is less than or equal to 0.
+
+    Constraints:
+        `dtype` must be an integral type.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randint[nm.i64](nm.Shape(3, 2), high=5)
+            print(arr.shape)
+            print(arr.min() >= 0 and arr.max() < 5)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
 
     if high <= 0:
@@ -432,8 +675,39 @@ def randint[
     dtype: DType = DType.int64
 ](*shape: Int, high: Int) raises -> NDArray[dtype] where dtype.is_integral():
     """
-    Overloads the function `randint(shape: NDArrayShape, high)`.
-    Return an array of random integers from 0 (inclusive) to high (exclusive).
+    Return an array of random integers from 0 (inclusive) to `high`
+    (exclusive). Overloads the `NDArrayShape` version of `randint`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        high: The maximum value of the random values (exclusive).
+
+    Returns:
+        An array of random integers from [0, high).
+
+    Raises:
+        NumojoError: If `high` is less than or equal to 0.
+
+    Constraints:
+        `dtype` must be an integral type.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randint[nm.i64](3, 2, high=5)
+            print(arr.shape)
+            print(arr.min() >= 0 and arr.max() < 5)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
 
     return randint[dtype](NDArrayShape(shape), high=high)
@@ -448,8 +722,8 @@ def randn[
     dtype: DType = DType.float64
 ](shape: NDArrayShape) raises -> NDArray[dtype]:
     """
-    Creates an array of the given shape and populate it with random samples from
-    a standard normal distribution.
+    Creates an array of the given shape and populates it with random samples
+    from a standard normal distribution.
 
     Parameters:
         dtype: The data type of the NDArray elements.
@@ -458,8 +732,22 @@ def randn[
         shape: The shape of the NDArray.
 
     Returns:
-        An array of the given shape and populate it with random samples from
-        a standard normal distribution.
+        An array of the given shape filled with samples from a standard normal distribution.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randn[nm.f64](nm.Shape(3, 2))
+            print(arr.shape)
+            print(arr.size)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        6
+        ```
     """
 
     var result: NDArray[dtype] = NDArray[dtype](shape)
@@ -474,9 +762,33 @@ def randn[
 
 def randn[dtype: DType = DType.float64](*shape: Int) raises -> NDArray[dtype]:
     """
-    Overloads the function `randn(shape: NDArrayShape)`.
-    Creates an array of the given shape and populate it with random samples from
-    a standard normal distribution.
+    Creates an array of the given shape and populates it with random samples
+    from a standard normal distribution. Overloads the `NDArrayShape` version
+    of `randn`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+
+    Returns:
+        An array of the given shape filled with samples from a standard normal distribution.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randn[nm.f64](3, 2)
+            print(arr.shape)
+            print(arr.size)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        6
+        ```
     """
     return randn[dtype](NDArrayShape(shape))
 
@@ -487,8 +799,8 @@ def randn[
     shape: NDArrayShape, mean: Scalar[dtype], variance: Scalar[dtype]
 ) raises -> NDArray[dtype]:
     """
-    Creates an array of the given shape and populate it with random samples from
-    a normal distribution with given mean and variance.
+    Creates an array of the given shape and populates it with random samples
+    from a normal distribution with given mean and variance.
 
     Parameters:
         dtype: The data type of the NDArray elements.
@@ -499,8 +811,22 @@ def randn[
         variance: The variance of the random values.
 
     Returns:
-        An array of the given shape and populate it with random samples from
-        a normal distribution with given mean and variance.
+        An array of the given shape filled with samples from a normal distribution with the given mean and variance.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randn[nm.f64](nm.Shape(3, 2), mean=1.0, variance=4.0)
+            print(arr.shape)
+            print(arr.size)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        6
+        ```
     """
 
     return randn[dtype](shape) * mt.sqrt(variance) + mean
@@ -512,9 +838,35 @@ def randn[
     dtype
 ]:
     """
-    Overloads the function `randn(shape: NDArrayShape, mean, variance)`.
-    Creates an array of the given shape and populate it with random samples from
-    a normal distribution with given mean and variance.
+    Creates an array of the given shape and populates it with random samples
+    from a normal distribution with given mean and variance. Overloads the
+    `NDArrayShape` version of `randn`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        mean: The mean value of the random values.
+        variance: The variance of the random values.
+
+    Returns:
+        An array of the given shape filled with samples from a normal distribution with the given mean and variance.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randn[nm.f64](3, 2, mean=1.0, variance=4.0)
+            print(arr.shape)
+            print(arr.size)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        6
+        ```
     """
     return randn[dtype](NDArrayShape(shape), mean=mean, variance=variance)
 
@@ -525,9 +877,35 @@ def randn[
     shape: List[Int], mean: Scalar[dtype], variance: Scalar[dtype]
 ) raises -> NDArray[dtype]:
     """
-    Overloads the function `randn(shape: NDArrayShape, mean, variance)`.
-    Creates an array of the given shape and populate it with random samples from
-    a normal distribution with given mean and variance.
+    Creates an array of the given shape and populates it with random samples
+    from a normal distribution with given mean and variance. Overloads the
+    `NDArrayShape` version of `randn`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        mean: The mean value of the random values.
+        variance: The variance of the random values.
+
+    Returns:
+        An array of the given shape filled with samples from a normal distribution with the given mean and variance.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randn[nm.f64]([3, 2], mean=1.0, variance=4.0)
+            print(arr.shape)
+            print(arr.size)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        6
+        ```
     """
     return randn[dtype](NDArrayShape(shape), mean=mean, variance=variance)
 
@@ -561,8 +939,16 @@ def normal[
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.random.normal[nm.f64](nm.Shape(3, 2), loc=1.0, scale=2.0)
-        print(arr)
+
+        def main() raises:
+            var arr = nm.random.normal[nm.f64](nm.Shape(3, 2), loc=1.0, scale=2.0)
+            print(arr.shape)
+            print(arr.size)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        6
         ```
     """
     return randn[dtype](shape, mean=loc, variance=scale * scale)
@@ -574,7 +960,35 @@ def normal[
     *shape: Int, loc: Scalar[dtype] = 0, scale: Scalar[dtype] = 1
 ) raises -> NDArray[dtype]:
     """
-    Overloads the function `normal(shape: NDArrayShape, loc, scale)`.
+    Creates an array of the given shape and populates it with random samples
+    from a normal distribution with mean `loc` and standard deviation `scale`.
+    Overloads the `NDArrayShape` version of `normal`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        loc: The mean of the distribution. Defaults to 0.
+        scale: The standard deviation of the distribution. Defaults to 1.
+
+    Returns:
+        The generated NDArray of type `dtype` filled with random values from `Normal(loc, scale)`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.normal[nm.f64](3, 2, loc=1.0, scale=2.0)
+            print(arr.shape)
+            print(arr.size)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        6
+        ```
     """
     return normal[dtype](NDArrayShape(shape), loc=loc, scale=scale)
 
@@ -585,7 +999,35 @@ def normal[
     shape: List[Int], loc: Scalar[dtype] = 0, scale: Scalar[dtype] = 1
 ) raises -> NDArray[dtype]:
     """
-    Overloads the function `normal(shape: NDArrayShape, loc, scale)`.
+    Creates an array of the given shape and populates it with random samples
+    from a normal distribution with mean `loc` and standard deviation `scale`.
+    Overloads the `NDArrayShape` version of `normal`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        loc: The mean of the distribution. Defaults to 0.
+        scale: The standard deviation of the distribution. Defaults to 1.
+
+    Returns:
+        The generated NDArray of type `dtype` filled with random values from `Normal(loc, scale)`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.normal[nm.f64]([3, 2], loc=1.0, scale=2.0)
+            print(arr.shape)
+            print(arr.size)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        6
+        ```
     """
     return normal[dtype](NDArrayShape(shape), loc=loc, scale=scale)
 
@@ -601,14 +1043,8 @@ def exponential[
     dtype
 ] where dtype.is_floating_point():
     """
-    Creates an array of the given shape and populate it with random samples from
-    an exponential distribution with given scale parameter.
-
-    Example:
-        ```py
-        var arr = numojo.random.exponential(Shape(3, 2, 4), 2.0)
-        print(arr)
-        ```
+    Creates an array of the given shape and populates it with random samples
+    from an exponential distribution with the given scale parameter.
 
     Parameters:
         dtype: The data type of the NDArray elements.
@@ -618,8 +1054,22 @@ def exponential[
         scale: The scale parameter of the exponential distribution (lambda).
 
     Returns:
-        An array of the given shape and populate it with random samples from
-        an exponential distribution with given scale parameter.
+        An array of the given shape filled with samples from an exponential distribution with the given scale parameter.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.exponential[nm.f64](nm.Shape(3, 2), scale=2.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
 
     var result = NDArray[dtype](NDArrayShape(shape))
@@ -637,9 +1087,34 @@ def exponential[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `exponential(shape: NDArrayShape, rate)`.
-    Creates an array of the given shape and populate it with random samples from
-    an exponential distribution with given scale parameter.
+    Creates an array of the given shape and populates it with random samples
+    from an exponential distribution with the given scale parameter.
+    Overloads the `NDArrayShape` version of `exponential`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        scale: The scale parameter of the exponential distribution (lambda).
+
+    Returns:
+        An array of the given shape filled with samples from an exponential distribution with the given scale parameter.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.exponential[nm.f64](3, 2, scale=2.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
 
     return exponential[dtype](NDArrayShape(shape), scale=scale)
@@ -651,9 +1126,34 @@ def exponential[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `exponential(shape: NDArrayShape, rate)`.
-    Creates an array of the given shape and populate it with random samples from
-    an exponential distribution with given scale parameter.
+    Creates an array of the given shape and populates it with random samples
+    from an exponential distribution with the given scale parameter.
+    Overloads the `NDArrayShape` version of `exponential`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        scale: The scale parameter of the exponential distribution (lambda).
+
+    Returns:
+        An array of the given shape filled with samples from an exponential distribution with the given scale parameter.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.exponential[nm.f64]([3, 2], scale=2.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
 
     return exponential[dtype](NDArrayShape(shape), scale=scale)
@@ -672,22 +1172,28 @@ def randbool(
     values where each element is `True` with probability `p` and `False`
     with probability `1 - p`.
 
-    Example:
-        ```py
-        var arr = numojo.random.randbool(Shape(3, 4))
-        var biased = numojo.random.randbool(Shape(10, 10), p=0.8)
-        ```
-
     Args:
         shape: The shape of the NDArray.
-        p: Probability of `True` for each element. Must be in [0.0, 1.0].
-           Defaults to 0.5.
+        p: Probability of `True` for each element. Must be in [0.0, 1.0]. Defaults to 0.5.
 
     Returns:
         An NDArray of dtype `bool` filled with random boolean values.
 
     Raises:
         NumojoError: If `p` is not in the range [0.0, 1.0].
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randbool(nm.Shape(3, 2), p=0.8)
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        ```
     """
 
     if p < 0.0 or p > 1.0:
@@ -710,18 +1216,64 @@ def randbool(
 
 def randbool(*shape: Int, p: Float64 = 0.5) raises -> NDArray[DType.bool]:
     """
-    Overloads the function `randbool(shape: NDArrayShape, p)`.
     Creates an array of the given shape and populates it with random boolean
-    values where each element is `True` with probability `p`.
+    values where each element is `True` with probability `p`. Overloads the
+    `NDArrayShape` version of `randbool`.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        p: Probability of `True` for each element. Must be in [0.0, 1.0]. Defaults to 0.5.
+
+    Returns:
+        An NDArray of dtype `bool` filled with random boolean values.
+
+    Raises:
+        NumojoError: If `p` is not in the range [0.0, 1.0].
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randbool(3, 2, p=0.8)
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        ```
     """
     return randbool(NDArrayShape(shape), p=p)
 
 
 def randbool(shape: List[Int], p: Float64 = 0.5) raises -> NDArray[DType.bool]:
     """
-    Overloads the function `randbool(shape: NDArrayShape, p)`.
     Creates an array of the given shape and populates it with random boolean
-    values where each element is `True` with probability `p`.
+    values where each element is `True` with probability `p`. Overloads the
+    `NDArrayShape` version of `randbool`.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        p: Probability of `True` for each element. Must be in [0.0, 1.0]. Defaults to 0.5.
+
+    Returns:
+        An NDArray of dtype `bool` filled with random boolean values.
+
+    Raises:
+        NumojoError: If `p` is not in the range [0.0, 1.0].
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.randbool([3, 2], p=0.8)
+            print(arr.shape)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        ```
     """
     return randbool(NDArrayShape(shape), p=p)
 
@@ -759,8 +1311,16 @@ def binomial[
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.random.binomial(nm.Shape(3, 2), n=10, p=0.5)
-        print(arr)
+
+        def main() raises:
+            var arr = nm.random.binomial(nm.Shape(3, 2), n=10, p=0.5)
+            print(arr.shape)
+            print(arr.min() >= 0 and arr.max() <= 10)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
         ```
     """
     if n < 0:
@@ -797,7 +1357,38 @@ def binomial[
     dtype
 ] where dtype.is_integral():
     """
-    Overloads the function `binomial(shape: NDArrayShape, n, p)`.
+    Creates an array of the given shape and populates it with random samples
+    from a binomial distribution. Overloads the `NDArrayShape` version of
+    `binomial`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        n: The number of trials.
+        p: The probability of success of each trial.
+
+    Returns:
+        An array of the given shape filled with samples from `Binomial(n, p)`.
+
+    Raises:
+        NumojoError: If `n` is negative or `p` is not in [0.0, 1.0].
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.binomial(3, 2, n=10, p=0.5)
+            print(arr.shape)
+            print(arr.min() >= 0 and arr.max() <= 10)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return binomial[dtype](NDArrayShape(shape), n=n, p=p)
 
@@ -808,7 +1399,38 @@ def binomial[
     dtype
 ] where dtype.is_integral():
     """
-    Overloads the function `binomial(shape: NDArrayShape, n, p)`.
+    Creates an array of the given shape and populates it with random samples
+    from a binomial distribution. Overloads the `NDArrayShape` version of
+    `binomial`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        n: The number of trials.
+        p: The probability of success of each trial.
+
+    Returns:
+        An array of the given shape filled with samples from `Binomial(n, p)`.
+
+    Raises:
+        NumojoError: If `n` is negative or `p` is not in [0.0, 1.0].
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.binomial([3, 2], n=10, p=0.5)
+            print(arr.shape)
+            print(arr.min() >= 0 and arr.max() <= 10)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return binomial[dtype](NDArrayShape(shape), n=n, p=p)
 
@@ -845,8 +1467,16 @@ def poisson[
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.random.poisson(nm.Shape(3, 2), lam=4.0)
-        print(arr)
+
+        def main() raises:
+            var arr = nm.random.poisson(nm.Shape(3, 2), lam=4.0)
+            print(arr.shape)
+            print(arr.min() >= 0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
         ```
     """
     if lam < 0.0:
@@ -879,7 +1509,37 @@ def poisson[
     dtype
 ] where dtype.is_integral():
     """
-    Overloads the function `poisson(shape: NDArrayShape, lam)`.
+    Creates an array of the given shape and populates it with random samples
+    from a Poisson distribution with rate parameter `lam`. Overloads the
+    `NDArrayShape` version of `poisson`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        lam: The rate (expected number of occurrences). Defaults to 1.0.
+
+    Returns:
+        An array of the given shape filled with samples from `Poisson(lam)`.
+
+    Raises:
+        NumojoError: If `lam` is negative.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.poisson(3, 2, lam=4.0)
+            print(arr.shape)
+            print(arr.min() >= 0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return poisson[dtype](NDArrayShape(shape), lam=lam)
 
@@ -890,7 +1550,37 @@ def poisson[
     dtype
 ] where dtype.is_integral():
     """
-    Overloads the function `poisson(shape: NDArrayShape, lam)`.
+    Creates an array of the given shape and populates it with random samples
+    from a Poisson distribution with rate parameter `lam`. Overloads the
+    `NDArrayShape` version of `poisson`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        lam: The rate (expected number of occurrences). Defaults to 1.0.
+
+    Returns:
+        An array of the given shape filled with samples from `Poisson(lam)`.
+
+    Raises:
+        NumojoError: If `lam` is negative.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.poisson([3, 2], lam=4.0)
+            print(arr.shape)
+            print(arr.min() >= 0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return poisson[dtype](NDArrayShape(shape), lam=lam)
 
@@ -966,8 +1656,16 @@ def gamma[
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.random.gamma[nm.f64](nm.Shape(3, 2), k=2.0, scale=2.0)
-        print(arr)
+
+        def main() raises:
+            var arr = nm.random.gamma[nm.f64](nm.Shape(3, 2), k=2.0, scale=2.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
         ```
     """
     if k <= 0:
@@ -1000,7 +1698,37 @@ def gamma[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `gamma(shape: NDArrayShape, k, scale)`.
+    Creates an array of the given shape and populates it with random samples
+    from a gamma distribution. Overloads the `NDArrayShape` version of `gamma`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        k: The shape parameter of the distribution. Must be positive.
+        scale: The scale parameter of the distribution. Defaults to 1.
+
+    Returns:
+        An array of the given shape filled with samples from `Gamma(k, scale)`.
+
+    Raises:
+        NumojoError: If `k` or `scale` is not positive.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.gamma[nm.f64](3, 2, k=2.0, scale=2.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return gamma[dtype](NDArrayShape(shape), k=k, scale=scale)
 
@@ -1011,7 +1739,37 @@ def gamma[
     shape: List[Int], k: Scalar[dtype], scale: Scalar[dtype] = 1
 ) raises -> NDArray[dtype] where dtype.is_floating_point():
     """
-    Overloads the function `gamma(shape: NDArrayShape, k, scale)`.
+    Creates an array of the given shape and populates it with random samples
+    from a gamma distribution. Overloads the `NDArrayShape` version of `gamma`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        k: The shape parameter of the distribution. Must be positive.
+        scale: The scale parameter of the distribution. Defaults to 1.
+
+    Returns:
+        An array of the given shape filled with samples from `Gamma(k, scale)`.
+
+    Raises:
+        NumojoError: If `k` or `scale` is not positive.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.gamma[nm.f64]([3, 2], k=2.0, scale=2.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return gamma[dtype](NDArrayShape(shape), k=k, scale=scale)
 
@@ -1050,8 +1808,16 @@ def beta[
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.random.beta[nm.f64](nm.Shape(3, 2), a=2.0, b=5.0)
-        print(arr)
+
+        def main() raises:
+            var arr = nm.random.beta[nm.f64](nm.Shape(3, 2), a=2.0, b=5.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0 and arr.max() <= 1.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
         ```
     """
     if a <= 0:
@@ -1086,7 +1852,37 @@ def beta[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `beta(shape: NDArrayShape, a, b)`.
+    Creates an array of the given shape and populates it with random samples
+    from a beta distribution. Overloads the `NDArrayShape` version of `beta`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        a: The first shape parameter. Must be positive.
+        b: The second shape parameter. Must be positive.
+
+    Returns:
+        An array of the given shape filled with samples from `Beta(a, b)`.
+
+    Raises:
+        NumojoError: If `a` or `b` is not positive.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.beta[nm.f64](3, 2, a=2.0, b=5.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0 and arr.max() <= 1.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return beta[dtype](NDArrayShape(shape), a=a, b=b)
 
@@ -1097,7 +1893,37 @@ def beta[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `beta(shape: NDArrayShape, a, b)`.
+    Creates an array of the given shape and populates it with random samples
+    from a beta distribution. Overloads the `NDArrayShape` version of `beta`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        a: The first shape parameter. Must be positive.
+        b: The second shape parameter. Must be positive.
+
+    Returns:
+        An array of the given shape filled with samples from `Beta(a, b)`.
+
+    Raises:
+        NumojoError: If `a` or `b` is not positive.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.beta[nm.f64]([3, 2], a=2.0, b=5.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0 and arr.max() <= 1.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return beta[dtype](NDArrayShape(shape), a=a, b=b)
 
@@ -1134,8 +1960,16 @@ def chisquare[
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.random.chisquare[nm.f64](nm.Shape(3, 2), df=4.0)
-        print(arr)
+
+        def main() raises:
+            var arr = nm.random.chisquare[nm.f64](nm.Shape(3, 2), df=4.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
         ```
     """
     if df <= 0:
@@ -1156,7 +1990,37 @@ def chisquare[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `chisquare(shape: NDArrayShape, df)`.
+    Creates an array of the given shape and populates it with random samples
+    from a chi-square distribution. Overloads the `NDArrayShape` version of
+    `chisquare`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as variadic integers.
+        df: The degrees of freedom. Must be positive.
+
+    Returns:
+        An array of the given shape filled with samples from `ChiSquare(df)`.
+
+    Raises:
+        NumojoError: If `df` is not positive.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.chisquare[nm.f64](3, 2, df=4.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return chisquare[dtype](NDArrayShape(shape), df=df)
 
@@ -1167,7 +2031,37 @@ def chisquare[
     dtype
 ] where dtype.is_floating_point():
     """
-    Overloads the function `chisquare(shape: NDArrayShape, df)`.
+    Creates an array of the given shape and populates it with random samples
+    from a chi-square distribution. Overloads the `NDArrayShape` version of
+    `chisquare`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the NDArray as a list of integers.
+        df: The degrees of freedom. Must be positive.
+
+    Returns:
+        An array of the given shape filled with samples from `ChiSquare(df)`.
+
+    Raises:
+        NumojoError: If `df` is not positive.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var arr = nm.random.chisquare[nm.f64]([3, 2], df=4.0)
+            print(arr.shape)
+            print(arr.min() >= 0.0)
+        ```
+        Output:
+        ```
+        Shape: (3, 2)  ndim: 2
+        True
+        ```
     """
     return chisquare[dtype](NDArrayShape(shape), df=df)
 
@@ -1200,9 +2094,15 @@ def shuffle[dtype: DType](mut A: NDArray[dtype]) raises:
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.arange[nm.f64](6)
-        nm.random.shuffle(arr)
-        print(arr)
+
+        def main() raises:
+            var arr = nm.arange[nm.f64](6)
+            nm.random.shuffle(arr)
+            print(arr.sum() == 15.0)
+        ```
+        Output:
+        ```
+        True
         ```
     """
     if A.ndim == 0:
@@ -1262,8 +2162,16 @@ def permutation[
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.random.permutation(5)
-        print(arr)
+
+        def main() raises:
+            var arr = nm.random.permutation(5)
+            print(arr.shape)
+            print(arr.sum() == 10)
+        ```
+        Output:
+        ```
+        Shape: (5)  ndim: 1
+        True
         ```
     """
     var result = NDArray[dtype](NDArrayShape(n))
@@ -1294,9 +2202,17 @@ def permutation[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:
     Examples:
         ```mojo
         import numojo as nm
-        var arr = nm.arange[nm.f64](6)
-        var permuted = nm.random.permutation(arr)
-        print(permuted)
+
+        def main() raises:
+            var arr = nm.arange[nm.f64](6)
+            var permuted = nm.random.permutation(arr)
+            print(permuted.shape)
+            print(permuted.sum() == arr.sum())
+        ```
+        Output:
+        ```
+        Shape: (6)  ndim: 1
+        True
         ```
     """
     var result = A.copy() if A.is_c_contiguous() else A.contiguous()
@@ -1337,9 +2253,15 @@ def choice[
     Examples:
         ```mojo
         import numojo as nm
-        var pool = nm.arange[nm.f64](10)
-        var sample = nm.random.choice(nm.Shape(5), pool, replace=False)
-        print(sample)
+
+        def main() raises:
+            var pool = nm.arange[nm.f64](10)
+            var sample = nm.random.choice(nm.Shape(5), pool, replace=False)
+            print(sample.shape)
+        ```
+        Output:
+        ```
+        Shape: (5)  ndim: 1
         ```
     """
     if A.size == 0:
@@ -1383,7 +2305,37 @@ def choice[
     dtype
 ]:
     """
-    Overloads the function `choice(shape: NDArrayShape, A, replace)`.
+    Randomly samples elements from `A` (treated as flattened) into an array
+    of the given shape. Overloads the `NDArrayShape` version of `choice`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the output array as variadic integers.
+        A: The array to sample from.
+        replace: Whether sampling is with replacement. Defaults to `True`.
+
+    Returns:
+        An array of the given shape filled with elements sampled from `A`.
+
+    Raises:
+        NumojoError: If `A` is empty, or if `replace` is `False` and the requested
+            sample size exceeds `A.size`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var pool = nm.arange[nm.f64](10)
+            var sample = nm.random.choice[nm.f64](2, 3, A=pool, replace=False)
+            print(sample.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 3)  ndim: 2
+        ```
     """
     return choice[dtype](NDArrayShape(shape), A, replace=replace)
 
@@ -1394,7 +2346,37 @@ def choice[
     dtype
 ]:
     """
-    Overloads the function `choice(shape: NDArrayShape, A, replace)`.
+    Randomly samples elements from `A` (treated as flattened) into an array
+    of the given shape. Overloads the `NDArrayShape` version of `choice`.
+
+    Parameters:
+        dtype: The data type of the NDArray elements.
+
+    Args:
+        shape: The shape of the output array as a list of integers.
+        A: The array to sample from.
+        replace: Whether sampling is with replacement. Defaults to `True`.
+
+    Returns:
+        An array of the given shape filled with elements sampled from `A`.
+
+    Raises:
+        NumojoError: If `A` is empty, or if `replace` is `False` and the requested
+            sample size exceeds `A.size`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var pool = nm.arange[nm.f64](10)
+            var sample = nm.random.choice[nm.f64]([2, 3], A=pool, replace=False)
+            print(sample.shape)
+        ```
+        Output:
+        ```
+        Shape: (2, 3)  ndim: 2
+        ```
     """
     return choice[dtype](NDArrayShape(shape), A, replace=replace)
 

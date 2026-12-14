@@ -4,7 +4,7 @@
 # See LICENSE and the LLVM License for more information.
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
-#  ===----------------------------------------------------------------------=== #
+# ===----------------------------------------------------------------------=== #
 """
 Formatting (numojo.routines.io.formatting).
 ===========================================
@@ -17,6 +17,25 @@ Exports
 -------
 - `format_array`: Format array for display.
 - `format_value`: Format scalar value.
+- `format_floating_precision`: Format a float or complex value with fixed decimal places.
+- `format_floating_scientific`: Format a float in scientific notation.
+- `set_printoptions`: Set array print options.
+- `DEFAULT_COMPLEX_FORMAT`: Default complex display style (`"parentheses"`).
+- `DEFAULT_EDGE_ITEMS`: Default number of items shown at each edge of a summarized dimension.
+- `DEFAULT_EXPONENT_THRESHOLD`: Default exponent magnitude up to which fixed notation is kept when scientific notation is suppressed.
+- `DEFAULT_FLOAT_FORMAT`: Default floating-point display style (`"fixed"`).
+- `DEFAULT_FORMATTED_WIDTH`: Default width each formatted element is right-justified to.
+- `DEFAULT_INF_STRING`: Default display string for infinity.
+- `DEFAULT_LINE_WIDTH`: Default maximum number of characters per printed line.
+- `DEFAULT_NAN_STRING`: Default display string for NaN.
+- `DEFAULT_PRECISION`: Default number of decimal places for floating-point values.
+- `DEFAULT_PADDING`: Default padding between the brackets and the edge elements.
+- `DEFAULT_SEPARATOR`: Default separator between adjacent array elements.
+- `DEFAULT_SIGN`: Default for prefixing non-negative numbers with `+`.
+- `DEFAULT_SUPPRESS_SCIENTIFIC`: Default for suppressing scientific notation.
+- `DEFAULT_SUPPRESS_SMALL`: Default for displaying tiny values as zero.
+- `DEFAULT_THRESHOLD`: Default element count above which arrays are summarized.
+- `GLOBAL_PRINT_OPTIONS`: Placeholder `PrintOptions` holding the default settings.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -29,9 +48,9 @@ from std.utils.numerics import (
     isnan,
 )
 
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # numojo
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 from numojo.core.complex.complex_simd import ComplexSIMD
 from numojo.core.dtype.complex_dtype import ComplexDType
 from numojo.core.dtype.utility import (
@@ -130,6 +149,39 @@ struct PrintOptions(Copyable, ImplicitlyCopyable, Movable):
         exponent_threshold: Int = DEFAULT_EXPONENT_THRESHOLD,
         suppress_scientific: Bool = DEFAULT_SUPPRESS_SCIENTIFIC,
     ):
+        """
+            Initializes a PrintOptions with the given formatting settings.
+
+        Args:
+                precision: Number of decimal places for floating-point values.
+                suppress_small: Whether to display values with magnitude below 1e-10 as zero.
+                separator: String placed between adjacent array elements.
+                padding: String placed between the brackets and the edge elements.
+                threshold: Element count above which an array is summarized instead of printed in full.
+                line_width: Maximum number of characters per printed line.
+                edge_items: Number of items shown at each end of a summarized dimension.
+                sign: Whether to prefix non-negative numbers with `+`.
+                float_format: Floating-point style, either `"fixed"` or `"scientific"`.
+                complex_format: Complex style, `"parentheses"` for `(a + bj)`, or any other value for `a + bj`.
+                nan_string: String used to display NaN.
+                inf_string: String used to display infinity.
+                formatted_width: Width each formatted element is right-justified to.
+                exponent_threshold: Exponent magnitude up to which fixed notation is used when `suppress_scientific` is True.
+                suppress_scientific: Whether to display values whose exponent magnitude is within `exponent_threshold` in fixed notation instead of scientific notation.
+
+            Examples:
+                ```mojo
+                from numojo.routines.io.formatting import PrintOptions
+
+                def main():
+                    var options = PrintOptions(precision=2, sign=True)
+                    print(options.precision, options.sign, options.float_format)
+                ```
+                Output:
+                ```
+                2 True fixed
+                ```
+        """
         self.precision = precision
         self.suppress_small = suppress_small
         self.separator = separator
@@ -164,6 +216,43 @@ struct PrintOptions(Copyable, ImplicitlyCopyable, Movable):
         exponent_threshold: Int = DEFAULT_EXPONENT_THRESHOLD,
         suppress_scientific: Bool = DEFAULT_SUPPRESS_SCIENTIFIC,
     ):
+        """
+        Sets every formatting setting of this PrintOptions in place.
+
+        Settings not passed explicitly take their default values, so any
+        previously set value is reset.
+
+        Args:
+            precision: Number of decimal places for floating-point values.
+            suppress_small: Whether to display values with magnitude below 1e-10 as zero.
+            separator: String placed between adjacent array elements.
+            padding: String placed between the brackets and the edge elements.
+            threshold: Element count above which an array is summarized instead of printed in full.
+            line_width: Maximum number of characters per printed line.
+            edge_items: Number of items shown at each end of a summarized dimension.
+            sign: Whether to prefix non-negative numbers with `+`.
+            float_format: Floating-point style, either `"fixed"` or `"scientific"`.
+            complex_format: Complex style, `"parentheses"` for `(a + bj)`, or any other value for `a + bj`.
+            nan_string: String used to display NaN.
+            inf_string: String used to display infinity.
+            formatted_width: Width each formatted element is right-justified to.
+            exponent_threshold: Exponent magnitude up to which fixed notation is used when `suppress_scientific` is True.
+            suppress_scientific: Whether to display values whose exponent magnitude is within `exponent_threshold` in fixed notation instead of scientific notation.
+
+        Examples:
+            ```mojo
+            from numojo.routines.io.formatting import PrintOptions
+
+            def main():
+                var options = PrintOptions()
+                options.set_options(precision=6)
+                print(options.precision, options.edge_items)
+            ```
+            Output:
+            ```
+            6 2
+            ```
+        """
         self.precision = precision
         self.suppress_small = suppress_small
         self.separator = separator
@@ -229,6 +318,33 @@ def set_printoptions(
     padding: String = DEFAULT_PADDING,
     edge_items: Int = DEFAULT_EDGE_ITEMS,
 ):
+    """
+    Sets the array print options.
+
+    Currently has no effect. The options are written to a local
+    `PrintOptions` that is discarded, because Mojo does not yet provide a
+    global option store.
+
+    Args:
+        precision: Number of decimal places for floating-point values.
+        suppress_small: Whether to display values with magnitude below 1e-10 as zero.
+        separator: String placed between adjacent array elements.
+        padding: String placed between the brackets and the edge elements.
+        edge_items: Number of items shown at each end of a summarized dimension.
+
+    Examples:
+        ```mojo
+        from numojo.routines.io.formatting import PrintOptions, format_value, set_printoptions
+
+        def main() raises:
+            set_printoptions(precision=2)
+            print(format_value(Float64(0.5), PrintOptions()))
+        ```
+        Output:
+        ```
+        0.5000
+        ```
+    """
     var default_print_options = PrintOptions()
     default_print_options.set_options(
         precision,
@@ -239,7 +355,7 @@ def set_printoptions(
     )
 
 
-# FIXME: fix the problem where precision > number of digits in the mantissa results in a not so exact value.
+# TODO: Fix the problem where precision > number of digits in the mantissa results in a not so exact value.
 def format_floating_scientific[
     dtype: DType = DType.float64
 ](
@@ -274,6 +390,18 @@ def format_floating_scientific[
 
     Raises:
         NumojoError: If the dtype is not a floating-point type or if precision is negative.
+
+    Examples:
+        ```mojo
+        from numojo.routines.io.formatting import format_floating_scientific
+
+        def main() raises:
+            print("[" + format_floating_scientific(Float64(1234.0), precision=1) + "]")
+        ```
+        Output:
+        ```
+        [ 1.2e+03]
+        ```
     """
 
     if precision < 0:
@@ -379,6 +507,9 @@ def format_floating_precision[
     """
     Format a floating-point value to the specified precision.
 
+    Parameters:
+        dtype: The floating-point data type of `value`.
+
     Args:
         value: The value to format.
         precision: The number of decimal places to include.
@@ -391,6 +522,20 @@ def format_floating_precision[
 
     Raises:
         NumojoError: If precision is negative or if the value cannot be formatted.
+
+    Examples:
+        ```mojo
+        from numojo.routines.io.formatting import format_floating_precision
+
+        def main() raises:
+            print(format_floating_precision(Float64(3.14159), 2))
+            print(format_floating_precision(Float64(2.5), 1, sign=True))
+        ```
+        Output:
+        ```
+        3.14
+        +2.5
+        ```
     """
 
     comptime if is_inttype[dtype]():
@@ -457,6 +602,9 @@ def format_floating_precision[
     """
     Format a complex floating-point value to the specified precision.
 
+    Parameters:
+        cdtype: The complex data type of `value`.
+
     Args:
         value: The complex value to format.
         precision: The number of decimal places to include.
@@ -468,6 +616,21 @@ def format_floating_precision[
 
     Raises:
         NumojoError: If the complex value cannot be formatted.
+
+    Examples:
+        ```mojo
+        from numojo.core.complex.complex_simd import ComplexSIMD
+        from numojo.core.dtype.complex_dtype import ComplexDType
+        from numojo.routines.io.formatting import format_floating_precision
+
+        def main() raises:
+            var z = ComplexSIMD[ComplexDType.float64](re=1.5, im=2.25)
+            print(format_floating_precision(z, 2))
+        ```
+        Output:
+        ```
+        (1.50 + 2.25 j)
+        ```
     """
     try:
         return (
@@ -493,12 +656,30 @@ def format_value[
     """
     Format a single value based on the print options.
 
+    Parameters:
+        dtype: The data type of `value`.
+
     Args:
         value: The value to format.
         print_options: The print options.
 
     Returns:
         The formatted value as a string.
+
+    Examples:
+        ```mojo
+        from numojo.routines.io.formatting import PrintOptions, format_value
+
+        def main() raises:
+            var options = PrintOptions(precision=2)
+            print("[" + format_value(Float64(3.14159), options) + "]")
+            print("[" + format_value(Int32(42), PrintOptions(sign=True)) + "]")
+        ```
+        Output:
+        ```
+        [  3.14]
+        [   +42]
+        ```
     """
     var sign = print_options.sign
     var float_format = print_options.float_format
@@ -543,12 +724,30 @@ def format_value[
     """
     Format a complex value based on the print options.
 
+    Parameters:
+        cdtype: The complex data type of `value`.
+
     Args:
         value: The complex value to format.
         print_options: The print options.
 
     Returns:
         The formatted value as a string.
+
+    Examples:
+        ```mojo
+        from numojo.core.complex.complex_simd import ComplexSIMD
+        from numojo.core.dtype.complex_dtype import ComplexDType
+        from numojo.routines.io.formatting import PrintOptions, format_value
+
+        def main() raises:
+            var z = ComplexSIMD[ComplexDType.float64](re=1.5, im=-2.25)
+            print(format_value(z, PrintOptions(precision=2)))
+        ```
+        Output:
+        ```
+        (1.50 - 2.25j)
+        ```
     """
 
     var sign = print_options.sign

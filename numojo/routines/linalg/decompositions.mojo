@@ -16,6 +16,7 @@ decomposition with partial pivoting).
 Exports
 -------
 - `lu_decomposition`: LU factorization.
+- `partial_pivoting`: Row partial pivoting of a square matrix.
 - `qr`: QR factorization (Householder reflections).
 - `cholesky`: Cholesky factorization.
 - `eigh`: Eigenvalues/eigenvectors of a real symmetric matrix.
@@ -60,43 +61,46 @@ def lu_decomposition[
         A: Input matrix for decomposition. It should be a row-major matrix.
 
     Returns:
-        A tuple of the upper and lower triangular matrices.
+        A tuple `(L, U)` of the lower and upper triangular matrices.
 
-    For efficiency, `dtype` of the output arrays will be the same as the input
-    array. Thus, use `astype()` before passing the array to this function.
+    Raises:
+        NumojoError: If the array is not 2-dimensional or is not square.
 
-    Example:
-    ```
-    import numojo as nm
-    def main() raises:
-        var arr = nm.NDArray[nm.f64]("[[1,2,3], [4,5,6], [7,8,9]]")
-        var U: nm.NDArray
-        var L: nm.NDArray
-        L, U = nm.linalg.lu_decomposition(arr)
-        print(arr)
-        print(L)
-        print(U)
-    ```
-    ```console
-    [[      1.0     2.0     3.0     ]
-     [      4.0     5.0     6.0     ]
-     [      7.0     8.0     9.0     ]]
-    2-D array  Shape: [3, 3]  DType: float64
-    [[      1.0     0.0     0.0     ]
-     [      4.0     1.0     0.0     ]
-     [      7.0     2.0     1.0     ]]
-    2-D array  Shape: [3, 3]  DType: float64
-    [[      1.0     2.0     3.0     ]
-     [      0.0     -3.0    -6.0    ]
-     [      0.0     0.0     0.0     ]]
-    2-D array  Shape: [3, 3]  DType: float64
-    ```
+    Notes:
+        For efficiency, `dtype` of the output arrays will be the same as the
+        input array. Thus, use `astype()` before passing the array to this
+        function.
 
-    Further readings:
-    - Linear Algebra And Its Applications, fourth edition, Gilbert Strang
-    - https://en.wikipedia.org/wiki/LU_decomposition
-    - https://www.scicoding.com/how-to-calculate-lu-decomposition-in-python/
-    - https://courses.physics.illinois.edu/cs357/sp2020/notes/ref-9-linsys.html.
+    References:
+        - Linear Algebra And Its Applications, fourth edition, Gilbert Strang.
+        - https://en.wikipedia.org/wiki/LU_decomposition
+        - https://www.scicoding.com/how-to-calculate-lu-decomposition-in-python/
+        - https://courses.physics.illinois.edu/cs357/sp2020/notes/ref-9-linsys.html
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        def main() raises:
+            var arr = nm.fromstring[nm.f64]("[[1,2,3], [4,5,6], [7,8,9]]")
+            var L_U = nm.linalg.lu_decomposition(arr)
+            print(arr)
+            print(L_U[0])  # L
+            print(L_U[1])  # U
+        ```
+        ```console
+        [[1.0000 2.0000 3.0000]
+        [4.0000 5.0000 6.0000]
+        [7.0000 8.0000 9.0000]]
+        2D-array  Shape: (3, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        [[1.0000 0.0000 0.0000]
+        [4.0000 1.0000 0.0000]
+        [7.0000 2.0000 1.0000]]
+        2D-array  Shape: (3, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        [[1.0000 2.0000 3.0000]
+        [0.0000 -3.0000 -6.0000]
+        [0.0000 0.0000 0.0000]]
+        2D-array  Shape: (3, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        ```
     """
 
     # Check whether the dimension is 2
@@ -174,13 +178,41 @@ def partial_pivoting[
     """
     Perform partial pivoting for a square matrix.
 
+    Parameters:
+        dtype: Data type of the elements of the input and output arrays.
+
     Args:
         A: 2-d square array.
 
     Returns:
-        Pivoted array.
-        The permutation matrix.
-        The number of exchanges.
+        A tuple `(pivoted, P, s)` of the row-pivoted array, the permutation
+        matrix, and the number of row exchanges.
+
+    Raises:
+        NumojoError: If the array is not 2-dimensional or is not square.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.routines.linalg.decompositions import partial_pivoting
+        def main() raises:
+            var A = nm.fromstring[nm.f64]("[[1,2,3], [4,5,6], [7,8,9]]")
+            var result = partial_pivoting(A.copy())
+            print(result[0])  # pivoted array
+            print(result[1])  # permutation matrix
+            print(result[2])  # number of exchanges
+        ```
+        ```console
+        [[7.0000 8.0000 9.0000]
+        [4.0000 5.0000 6.0000]
+        [1.0000 2.0000 3.0000]]
+        2D-array  Shape: (3, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        [[0.0000 0.0000 1.0000]
+        [0.0000 1.0000 0.0000]
+        [1.0000 0.0000 0.0000]]
+        2D-array  Shape: (3, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+        1
+        ```
     """
 
     if A.ndim != 2:

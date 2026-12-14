@@ -15,12 +15,22 @@ using multiple backend algorithms (binary sort, bubble sort, quick sort).
 
 Exports
 -------
-- `sort`: Sort array elements in-place.
+- `sort`: Return a sorted copy of an array.
+- `sort_inplace`: Sort an array in-place along an axis.
 - `argsort`: Return indices that would sort array.
 - `partition`: Partially sort an array so the k-th element is in its
   sorted position.
 - `argpartition`: Return indices that would partition an array.
 - `lexsort`: Return indices that would sort an array using several keys.
+- `binary_sort`: Return a sorted copy using adjacent-element exchanges.
+- `binary_sort_1d`: 1-d variant of `binary_sort` without dtype casting.
+- `bubble_sort`: Return a sorted copy using bubble sort.
+- `quick_sort_1d`: Return a sorted, flattened copy using quick sort.
+- `quick_sort_stable_1d`: Stable variant of `quick_sort_1d`.
+- `quick_sort_inplace_1d`: Sort a 1-d array in-place using quick sort.
+- `quick_sort_stable_inplace_1d`: Stable in-place variant of
+  `quick_sort_inplace_1d`.
+- `argsort_quick_sort_1d`: Return indices that would sort a flattened array.
 
 Notes:
     - Multiple sorting methods available: binary sort, bubble sort, quick sort.
@@ -61,8 +71,8 @@ def sort[
 ](a: NDArray[dtype], stable: Bool = False) raises -> NDArray[dtype]:
     """
     Sort NDArray using quick sort method.
-    It is not guaranteed to be unstable.
-    When no axis is given, the output array is flattened to 1d.
+    It is not guaranteed to be stable unless `stable` is True.
+    The output array is flattened to 1-d.
 
     Parameters:
         dtype: The input element type.
@@ -70,6 +80,24 @@ def sort[
     Args:
         a: NDArray.
         stable: If True, the sorting is stable. Default is False.
+
+    Returns:
+        A new sorted 1-d NDArray of the same `dtype`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[3, 1, 2]")
+            print(nm.sort(a))
+        ```
+        Output:
+        ```
+        [     1      2      3]
+        1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
     if stable:
         return quick_sort_stable_1d(a)
@@ -82,16 +110,38 @@ def sort[
 ](a: NDArray[dtype], axis: Int, stable: Bool = False) raises -> NDArray[dtype]:
     """
     Sort NDArray along the given axis using quick sort method.
-    It is not guaranteed to be unstable.
-    When no axis is given, the array is flattened before sorting.
+    It is not guaranteed to be stable unless `stable` is True.
 
     Parameters:
         dtype: The input element type.
 
     Args:
         a: NDArray to sort.
-        axis: The axis along which the array is sorted.
+        axis: The axis along which the array is sorted. Negative values
+            count from the last axis.
         stable: If True, the sorting is stable. Default is False.
+
+    Returns:
+        A new sorted NDArray of the same `dtype` and shape as `a`.
+
+    Raises:
+        NumojoError: If `axis` is out of bounds for the array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[3, 1, 2], [9, 7, 8]]")
+            print(nm.sort(a, axis=1))
+        ```
+        Output:
+        ```
+        [[     1      2      3]
+        [     7      8      9]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: i64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -129,15 +179,38 @@ def sort_inplace[
 ](mut a: NDArray[dtype], axis: Int, stable: Bool = False) raises:
     """
     Sort NDArray in-place along the given axis using quick sort method.
-    It is not guaranteed to be unstable.
+    It is not guaranteed to be stable unless `stable` is True.
 
     Parameters:
         dtype: The input element type.
 
     Args:
-        a: NDArray to sort.
-        axis: The axis along which the array is sorted.
+        a: NDArray to sort. It is modified in-place.
+        axis: The axis along which the array is sorted. Negative values
+            count from the last axis.
         stable: If True, the sorting is stable. Default is False.
+
+    Raises:
+        NumojoError: If `axis` is out of bounds for the array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.sorting import sort_inplace
+
+        def main() raises:
+            var a = nm.array[i64]("[[3, 9], [1, 7], [2, 8]]")
+            sort_inplace(a, axis=0)
+            print(a)
+        ```
+        Output:
+        ```
+        [[     1      7]
+        [     2      8]
+        [     3      9]]
+        2D-array  Shape: (3, 2)  Strides: (2, 1)  DType: i64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -174,8 +247,8 @@ def sort_inplace[
 def argsort[dtype: DType](a: NDArray[dtype]) raises -> NDArray[DType.int]:
     """
     Returns the indices that would sort an array.
-    It is not guaranteed to be unstable.
-    When no axis is given, the array is flattened before sorting.
+    It is not guaranteed to be stable.
+    The array is flattened to 1-d before sorting if it is not already 1-d.
 
     Parameters:
         dtype: The input element type.
@@ -184,7 +257,22 @@ def argsort[dtype: DType](a: NDArray[dtype]) raises -> NDArray[DType.int]:
         a: NDArray.
 
     Returns:
-        Indices that would sort an array.
+        A 1-d NDArray of indices that would sort the flattened array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[5, 2, 4, 1]")
+            print(nm.argsort(a))
+        ```
+        Output:
+        ```
+        [     3      1      2      0]
+        1D-array  Shape: (4)  Strides: (1)  DType: int  order: C  own data: True
+        ```
     """
 
     var a_flattened: NDArray[dtype]
@@ -204,23 +292,38 @@ def argsort[
     dtype: DType
 ](mut a: NDArray[dtype], axis: Int) raises -> NDArray[DType.int]:
     """
-    Returns the indices that would sort an array.
-    It is not guaranteed to be unstable.
-    When no axis is given, the array is flattened before sorting.
-
-    Raises:
-        NumojoError: If the axis is out of bound.
+    Returns the indices that would sort an array along the given axis.
+    It is not guaranteed to be stable.
 
     Parameters:
         dtype: The input element type.
 
     Args:
         a: NDArray to sort.
-        axis: The axis along which the array is sorted.
+        axis: The axis along which the array is sorted. Negative values
+            count from the last axis.
 
     Returns:
-        Indices that would sort an array.
+        An NDArray of indices with the same shape as `a`.
 
+    Raises:
+        NumojoError: If `axis` is out of bounds for the array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[3, 1, 2], [9, 7, 8]]")
+            print(nm.argsort(a, axis=1))
+        ```
+        Output:
+        ```
+        [[     1      2      0]
+        [     1      2      0]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: int  order: C  own data: True
+        ```
     """
 
     var normalized_axis: Int = axis
@@ -277,9 +380,16 @@ def partition[
     Examples:
         ```mojo
         import numojo as nm
+        from numojo.prelude import *
 
-        var a = nm.fromstring[nm.i32]("[3, 1, 4, 1, 5, 9, 2, 6]")
-        print(nm.partition(a, kth=3))  # 4-th smallest value is at index 3
+        def main() raises:
+            var a = nm.fromstring[i64]("[3, 1, 4, 1, 5, 9, 2, 6]")
+            print(nm.partition(a, kth=3))
+        ```
+        Output:
+        ```
+        [     1      1      2      3      4      5      6      9]
+        1D-array  Shape: (8)  Strides: (1)  DType: i64  order: C  own data: True
         ```
     """
     var flat: NDArray[dtype]
@@ -333,9 +443,16 @@ def argpartition[
     Examples:
         ```mojo
         import numojo as nm
+        from numojo.prelude import *
 
-        var a = nm.fromstring[nm.i32]("[3, 1, 4, 1, 5, 9, 2, 6]")
-        print(nm.argpartition(a, kth=3))
+        def main() raises:
+            var a = nm.fromstring[i64]("[3, 1, 4, 1, 5, 9, 2, 6]")
+            print(nm.argpartition(a, kth=3))
+        ```
+        Output:
+        ```
+        [     3      1      6      0      2      4      7      5]
+        1D-array  Shape: (8)  Strides: (1)  DType: int  order: C  own data: True
         ```
     """
     var flat: NDArray[dtype]
@@ -394,11 +511,21 @@ def lexsort[
     Examples:
         ```mojo
         import numojo as nm
+        from numojo.prelude import *
 
-        var surnames = nm.fromstring[nm.i32]("[1, 2, 1, 2]")
-        var ages = nm.fromstring[nm.i32]("[30, 25, 20, 25]")
-        # Sort by surname, breaking ties by age.
-        print(nm.lexsort(List(ages, surnames)))
+        def main() raises:
+            var surnames = nm.fromstring[i64]("[1, 2, 1, 2]")
+            var ages = nm.fromstring[i64]("[30, 25, 20, 25]")
+            var keys = List[nm.NDArray[i64]]()
+            keys.append(ages.copy())
+            keys.append(surnames.copy())
+            # Sort by surname (last key), breaking ties by age.
+            print(nm.lexsort(keys))
+        ```
+        Output:
+        ```
+        [     2      0      1      3]
+        1D-array  Shape: (4)  Strides: (1)  DType: int  order: C  own data: True
         ```
     """
     if len(keys) == 0:
@@ -464,6 +591,36 @@ def _lexsort_compare[
 
 
 def binary_sort_1d[dtype: DType](a: NDArray[dtype]) raises -> NDArray[dtype]:
+    """
+    Sorts a copy of an array in ascending order using adjacent-element
+    exchanges. The input is not modified.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        a: NDArray to sort. Its elements are sorted in flat (row-major)
+            order and the result keeps the shape of `a`.
+
+    Returns:
+        A new sorted NDArray of the same `dtype`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.sorting import binary_sort_1d
+
+        def main() raises:
+            var a = nm.array[i64]("[5, 2, 4, 1]")
+            print(binary_sort_1d(a))
+        ```
+        Output:
+        ```
+        [     1      2      4      5]
+        1D-array  Shape: (4)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
+    """
     var result: NDArray[dtype] = a.contiguous()
     for end in range(result.size, 1, -1):
         for i in range(1, end):
@@ -478,23 +635,33 @@ def binary_sort[
     dtype: DType = DType.float64
 ](array: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Binary sorting of NDArray.
-
-    Example:
-        ```py
-        var arr = numojo.core.random.rand[numojo.i16](100)
-        var sorted_arr = numojo.core.sort.binary_sort(arr)
-        print(sorted_arr)
-        ```
+    Sorts a copy of an NDArray in ascending order using adjacent-element
+    exchanges. The input is not modified.
 
     Parameters:
-         dtype: The element type.
+        dtype: The element type of `array`.
 
     Args:
-        array: A NDArray.
+        array: NDArray to sort.
 
     Returns:
-        The sorted NDArray of type `dtype`.
+        A new sorted NDArray of type `dtype`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.sorting import binary_sort
+
+        def main() raises:
+            var a = nm.array[i64]("[5, 2, 4, 1]")
+            print(binary_sort(a))
+        ```
+        Output:
+        ```
+        [     1      2      4      5]
+        1D-array  Shape: (4)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
 
     comptime if dtype != array.dtype:
@@ -526,13 +693,6 @@ def bubble_sort[dtype: DType](ndarray: NDArray[dtype]) raises -> NDArray[dtype]:
     Worst-case complexity: O(n^2) comparisons, O(n^2) swaps.
     Worst-case space complexity: O(n).
 
-    Example:
-        ```py
-        var arr = numojo.core.random.rand[numojo.i16](100)
-        var sorted_arr = numojo.core.sort.bubble_sort(arr)
-        print(sorted_arr)
-        ```
-
     Parameters:
         dtype: The input element type.
 
@@ -541,6 +701,22 @@ def bubble_sort[dtype: DType](ndarray: NDArray[dtype]) raises -> NDArray[dtype]:
 
     Returns:
         The sorted NDArray.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.sorting import bubble_sort
+
+        def main() raises:
+            var a = nm.array[i64]("[5, 2, 4, 1]")
+            print(bubble_sort(a))
+        ```
+        Output:
+        ```
+        [     1      2      4      5]
+        1D-array  Shape: (4)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
     # * We can make it into a in place operation to avoid copy.
     var result: NDArray[dtype] = ndarray.contiguous()
@@ -569,13 +745,32 @@ def quick_sort_1d[dtype: DType](a: NDArray[dtype]) raises -> NDArray[dtype]:
     """
     Sort array using quick sort method.
     Regardless of the shape of input, it is treated as a 1-d array.
-    It is not guaranteed to be unstable.
+    It is not guaranteed to be stable.
 
     Parameters:
         dtype: The input element type.
 
     Args:
         a: An 1-d array.
+
+    Returns:
+        A new sorted 1-d NDArray of the same `dtype`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.sorting import quick_sort_1d
+
+        def main() raises:
+            var a = nm.array[i64]("[[3, 1, 2], [9, 7, 8]]")
+            print(quick_sort_1d(a))
+        ```
+        Output:
+        ```
+        [     1      2      3      7      8      9]
+        1D-array  Shape: (6)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
     # * copies are temporary solution for now.
     var result: NDArray[dtype]
@@ -602,6 +797,25 @@ def quick_sort_stable_1d[
 
     Args:
         a: An 1-d array.
+
+    Returns:
+        A new sorted 1-d NDArray of the same `dtype`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.sorting import quick_sort_stable_1d
+
+        def main() raises:
+            var a = nm.array[i64]("[5, 2, 4, 1]")
+            print(quick_sort_stable_1d(a))
+        ```
+        Output:
+        ```
+        [     1      2      4      5]
+        1D-array  Shape: (4)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
     var result: NDArray[dtype]
     if a.ndim == 1:
@@ -617,14 +831,33 @@ def quick_sort_stable_1d[
 def quick_sort_inplace_1d[dtype: DType](mut a: NDArray[dtype]) raises:
     """
     Sort array in-place using quick sort method.
-    Regardless of the shape of input, it is treated as a 1-d array.
-    It is not guaranteed to be unstable.
+    The input must be 1-d. It is not guaranteed to be stable.
 
     Parameters:
         dtype: The input element type.
 
     Args:
-        a: An 1-d array.
+        a: An 1-d array, modified in-place.
+
+    Raises:
+        NumojoError: If the input array is not 1-d.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.sorting import quick_sort_inplace_1d
+
+        def main() raises:
+            var a = nm.array[i64]("[5, 2, 4, 1]")
+            quick_sort_inplace_1d(a)
+            print(a)
+        ```
+        Output:
+        ```
+        [     1      2      4      5]
+        1D-array  Shape: (4)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
     if a.ndim != 1:
         raise Error(
@@ -644,14 +877,33 @@ def quick_sort_inplace_1d[dtype: DType](mut a: NDArray[dtype]) raises:
 def quick_sort_stable_inplace_1d[dtype: DType](mut a: NDArray[dtype]) raises:
     """
     Sort array in-place using quick sort method.
-    Regardless of the shape of input, it is treated as a 1-d array.
-    The sorting is stable.
+    The input must be 1-d. The sorting is stable.
 
     Parameters:
         dtype: The input element type.
 
     Args:
-        a: An 1-d array.
+        a: An 1-d array, modified in-place.
+
+    Raises:
+        NumojoError: If the input array is not 1-d.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.sorting import quick_sort_stable_inplace_1d
+
+        def main() raises:
+            var a = nm.array[i64]("[5, 2, 4, 1]")
+            quick_sort_stable_inplace_1d(a)
+            print(a)
+        ```
+        Output:
+        ```
+        [     1      2      4      5]
+        1D-array  Shape: (4)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
     if a.ndim != 1:
         raise Error(
@@ -674,7 +926,7 @@ def argsort_quick_sort_1d[
     """
     Returns the indices that would sort the buffer of an array.
     Regardless of the shape of input, it is treated as a 1-d array.
-    It is not guaranteed to be unstable.
+    It is not guaranteed to be stable.
 
     Parameters:
         dtype: The input element type.
@@ -683,7 +935,23 @@ def argsort_quick_sort_1d[
         a: NDArray.
 
     Returns:
-        Indices that would sort an array.
+        A 1-d NDArray of indices that would sort the flattened array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.sorting import argsort_quick_sort_1d
+
+        def main() raises:
+            var a = nm.array[i64]("[5, 2, 4, 1]")
+            print(argsort_quick_sort_1d(a))
+        ```
+        Output:
+        ```
+        [     3      1      2      0]
+        1D-array  Shape: (4)  Strides: (1)  DType: int  order: C  own data: True
+        ```
     """
 
     var result: NDArray[dtype] = a.contiguous()
@@ -874,17 +1142,17 @@ def _quick_sort_in_range(
 def _quick_sort_inplace[dtype: DType](mut A: NDArray[dtype]) raises:
     """
     Sort in-place array's buffer using quick sort method.
-    It is not guaranteed to be unstable.
+    It is not guaranteed to be stable.
     The data buffer must be contiguous.
-
-    Raises:
-        NumojoError: If the array is not contiguous.
 
     Parameters:
         dtype: The input element type.
 
     Args:
         A: NDArray to sort.
+
+    Raises:
+        NumojoError: If the array is not contiguous.
     """
 
     if not A.flags.FORC:
@@ -912,11 +1180,8 @@ def _quick_sort_inplace[
     """
     Sort in-place array's buffer using quick sort method.
     The indices are also sorted.
-    It is not guaranteed to be unstable.
+    It is not guaranteed to be stable.
     The data buffer must be contiguous.
-
-    Raises:
-        NumojoError: If the array is not contiguous.
 
     Parameters:
         dtype: The input element type.
@@ -924,6 +1189,9 @@ def _quick_sort_inplace[
     Args:
         A: NDArray to sort.
         I: NDArray that stores the indices.
+
+    Raises:
+        NumojoError: If the array is not contiguous.
     """
 
     if not A.flags.FORC:
@@ -952,10 +1220,7 @@ def _quick_sort_stable_inplace[
     """
     Sort in-place array's buffer using quick sort method.
     The data buffer must be contiguous.
-    The sorting is stable
-
-    Raises:
-        NumojoError: If the array is not contiguous.
+    The sorting is stable.
 
     Parameters:
         dtype: The input element type.
@@ -963,6 +1228,9 @@ def _quick_sort_stable_inplace[
     Args:
         a: NDArray to sort.
         size: The size of the array.
+
+    Raises:
+        NumojoError: If the array is not contiguous.
     """
 
     if size <= 1:

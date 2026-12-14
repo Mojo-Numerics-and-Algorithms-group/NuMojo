@@ -4,7 +4,7 @@
 # See LICENSE and the LLVM License for more information.
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
-#  ===----------------------------------------------------------------------=== #
+# ===----------------------------------------------------------------------=== #
 """
 Operations Backend (numojo.routines.operations.backend).
 ========================================================
@@ -15,6 +15,8 @@ Defines backend structures and SIMD primitives for math operations.
 Exports
 -------
 - `HostExecutor`: CPU backend executor.
+- `MIN_SIMD_WIDTHS_PER_TASK`: Minimum SIMD widths of work per parallel task.
+- `bool_simd_store`: Workaround for storing bools from a SIMD vector.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -23,14 +25,14 @@ Exports
 from std.sys import simd_width_of
 from std.sys.info import num_performance_cores
 
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # External
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 from max.algorithm import parallelize
 
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # numojo
-# ===----------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 from numojo.core.error import NumojoError
 from numojo.core.layout import NDArrayShape, NDArrayStrides
 from numojo.core.ndarray import NDArray
@@ -760,6 +762,17 @@ struct HostExecutor:
     """
 
     def __init__(out self):
+        """
+        Construct a stateless HostExecutor.
+
+        Examples:
+            ```mojo
+            from numojo.routines import HostExecutor
+
+            def main():
+                _ = HostExecutor()
+            ```
+        """
         pass
 
     @staticmethod
@@ -783,6 +796,26 @@ struct HostExecutor:
 
         Returns:
             A new SIMD value containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+
+            def main() raises:
+                def double[
+                    type: DType, simd_w: Int
+                ](x: SIMD[type, simd_w]) capturing -> SIMD[type, simd_w]:
+                    return x + x
+
+                var v = SIMD[DType.int64, 4](1, 2, 3, 4)
+                print(HostExecutor.apply_unary[DType.int64, 4, double](v))
+            ```
+        Output:
+            ```
+            [2, 4, 6, 8]
+            ```
         """
         return kernel[dtype, simd_width](scalar)
 
@@ -810,6 +843,26 @@ struct HostExecutor:
 
         Returns:
             A new SIMD value containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+
+            def main() raises:
+                def sqrt_kernel[
+                    type: DType, simd_w: Int
+                ](x: SIMD[type, simd_w]) -> SIMD[type, simd_w] where type.is_floating_point():
+                    return math.sqrt(x)
+
+                var v = SIMD[DType.float64, 4](1.0, 4.0, 9.0, 16.0)
+                print(HostExecutor.apply_unary_float[DType.float64, 4, sqrt_kernel](v))
+            ```
+        Output:
+            ```
+            [1.0, 2.0, 3.0, 4.0]
+            ```
         """
         return kernel[dtype, simd_width](scalar)
 
@@ -837,6 +890,27 @@ struct HostExecutor:
 
         Returns:
             A new SIMD value containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+
+            def main() raises:
+                def add[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[type, simd_w]:
+                    return a + b
+
+                var a = SIMD[DType.int32, 4](1, 2, 3, 4)
+                var b = SIMD[DType.int32, 4](10, 20, 30, 40)
+                print(HostExecutor.apply_binary[DType.int32, 4, add](a, b))
+            ```
+        Output:
+            ```
+            [11, 22, 33, 44]
+            ```
         """
         return kernel[dtype, simd_width](simd1, simd2)
 
@@ -865,6 +939,27 @@ struct HostExecutor:
 
         Returns:
             A new SIMD value containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+
+            def main() raises:
+                def mul[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[type, simd_w] where type.is_floating_point():
+                    return a * b
+
+                var a = SIMD[DType.float32, 4](1.5, 2.0, 3.0, 4.0)
+                var b = SIMD[DType.float32, 4](2.0, 2.0, 2.0, 0.5)
+                print(HostExecutor.apply_binary_float[DType.float32, 4, mul](a, b))
+            ```
+        Output:
+            ```
+            [3.0, 4.0, 6.0, 2.0]
+            ```
         """
         return kernel[dtype, simd_width](simd1, simd2)
 
@@ -889,6 +984,26 @@ struct HostExecutor:
 
         Returns:
             A SIMD boolean value containing the predicate result.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+
+            def main() raises:
+                def is_positive[
+                    type: DType, simd_w: Int
+                ](x: SIMD[type, simd_w]) capturing -> SIMD[DType.bool, simd_w]:
+                    return x.gt(SIMD[type, simd_w](0))
+
+                var v = SIMD[DType.float64, 4](-1.0, 0.0, 2.0, 3.5)
+                print(HostExecutor.apply_unary_predicate[DType.float64, 4, is_positive](v))
+            ```
+        Output:
+            ```
+            [False, False, True, True]
+            ```
         """
         return kernel[dtype, simd_width](simd)
 
@@ -916,6 +1031,27 @@ struct HostExecutor:
 
         Returns:
             A SIMD boolean value containing the predicate result.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+
+            def main() raises:
+                def greater[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[DType.bool, simd_w]:
+                    return a.gt(b)
+
+                var a = SIMD[DType.int64, 4](1, 5, 3, 7)
+                var b = SIMD[DType.int64, 4](2, 2, 3, 6)
+                print(HostExecutor.apply_binary_predicate[DType.int64, 4, greater](a, b))
+            ```
+        Output:
+            ```
+            [False, True, False, True]
+            ```
         """
         return kernel[dtype, simd_width](simd1, simd2)
 
@@ -938,6 +1074,28 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def double[
+                    type: DType, simd_w: Int
+                ](x: SIMD[type, simd_w]) capturing -> SIMD[type, simd_w]:
+                    return x + x
+
+                var arr = nm.array[nm.i64]("[1, 2, 3]")
+                print(HostExecutor.apply_unary[DType.int64, double](arr))
+            ```
+        Output:
+            ```
+            [     2      4      6]
+            1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+            ```
         """
         # View safety guard: ensure input is C-contiguous before SIMD access.
         if not array.is_c_contiguous():
@@ -998,6 +1156,28 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def sqrt_kernel[
+                    type: DType, simd_w: Int
+                ](x: SIMD[type, simd_w]) -> SIMD[type, simd_w] where type.is_floating_point():
+                    return math.sqrt(x)
+
+                var arr = nm.array[nm.f64]("[1.0, 4.0, 9.0]")
+                print(HostExecutor.apply_unary_float[DType.float64, sqrt_kernel](arr))
+            ```
+        Output:
+            ```
+            [1.0000 2.0000 3.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         # View safety guard: ensure input is C-contiguous before SIMD access.
         if not array.is_c_contiguous():
@@ -1058,6 +1238,29 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def add[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[type, simd_w]:
+                    return a + b
+
+                var a = nm.array[nm.i64]("[1, 2, 3]")
+                var b = nm.array[nm.i64]("[10, 20, 30]")
+                print(HostExecutor.apply_binary[DType.int64, add](a, b))
+            ```
+        Output:
+            ```
+            [    11     22     33]
+            1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+            ```
         """
         if not array1.is_c_contiguous() and not array2.is_c_contiguous():
             if (
@@ -1149,6 +1352,29 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def mul[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[type, simd_w] where type.is_floating_point():
+                    return a * b
+
+                var a = nm.array[nm.f64]("[1.0, 2.0, 3.0]")
+                var b = nm.array[nm.f64]("[4.0, 5.0, 6.0]")
+                print(HostExecutor.apply_binary_float[DType.float64, mul](a, b))
+            ```
+        Output:
+            ```
+            [4.0000 10.0000 18.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         if not array1.is_c_contiguous() and not array2.is_c_contiguous():
             if (
@@ -1250,6 +1476,28 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def mul[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[type, simd_w] where type.is_floating_point():
+                    return a * b
+
+                var arr = nm.array[nm.f64]("[1.0, 2.0, 3.0]")
+                print(HostExecutor.apply_binary_float[DType.float64, mul](arr, 2.5))
+            ```
+        Output:
+            ```
+            [2.5000 5.0000 7.5000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         # View safety guard: ensure input is C-contiguous before SIMD access.
         if not array.is_c_contiguous():
@@ -1311,6 +1559,28 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def add[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[type, simd_w]:
+                    return a + b
+
+                var arr = nm.array[nm.i64]("[1, 2, 3]")
+                print(HostExecutor.apply_binary[DType.int64, add](arr, 10))
+            ```
+        Output:
+            ```
+            [    11     12     13]
+            1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+            ```
         """
         # View safety guard: ensure input is C-contiguous before SIMD access.
         if not array.is_c_contiguous():
@@ -1370,6 +1640,28 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def sub[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[type, simd_w]:
+                    return a - b
+
+                var arr = nm.array[nm.i64]("[1, 2, 3]")
+                print(HostExecutor.apply_binary[DType.int64, sub](100, arr))
+            ```
+        Output:
+            ```
+            [    99     98     97]
+            1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+            ```
         """
 
         # View safety guard: ensure input is C-contiguous before SIMD access.
@@ -1433,6 +1725,28 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def sub_f[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) -> SIMD[type, simd_w] where type.is_floating_point():
+                    return a - b
+
+                var arr = nm.array[nm.f64]("[1.0, 2.0, 3.0]")
+                print(HostExecutor.apply_binary_float[DType.float64, sub_f](10.0, arr))
+            ```
+        Output:
+            ```
+            [9.0000 8.0000 7.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
 
         # View safety guard: ensure input is C-contiguous before SIMD access.
@@ -1495,6 +1809,28 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def add_int[
+                    type: DType, simd_w: Int
+                ](x: SIMD[type, simd_w], n: Int) capturing -> SIMD[type, simd_w]:
+                    return x + SIMD[type, simd_w](n)
+
+                var arr = nm.array[nm.i64]("[1, 2, 3]")
+                print(HostExecutor.apply_binary[DType.int64, add_int](arr, 5))
+            ```
+        Output:
+            ```
+            [     6      7      8]
+            1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+            ```
         """
         # View safety guard: ensure input is C-contiguous before SIMD access.
         if not array.is_c_contiguous():
@@ -1548,6 +1884,29 @@ struct HostExecutor:
 
         Returns:
             A new boolean NDArray containing the result of the predicate.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def greater[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[DType.bool, simd_w]:
+                    return a.gt(b)
+
+                var a = nm.array[nm.i64]("[1, 5, 3]")
+                var b = nm.array[nm.i64]("[2, 2, 3]")
+                print(HostExecutor.apply_binary_predicate[DType.int64, greater](a, b))
+            ```
+        Output:
+            ```
+            [ False   True  False]
+            1D-array  Shape: (3)  Strides: (1)  DType: boolean  order: C  own data: True
+            ```
         """
         if not array1.is_c_contiguous() and not array2.is_c_contiguous():
             return Self.apply_binary_predicate[dtype, kernel](
@@ -1629,6 +1988,28 @@ struct HostExecutor:
 
         Returns:
             A new boolean NDArray containing the result of the predicate.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def greater[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w]) capturing -> SIMD[DType.bool, simd_w]:
+                    return a.gt(b)
+
+                var arr = nm.array[nm.i64]("[1, 5, 3]")
+                print(HostExecutor.apply_binary_predicate[DType.int64, greater](arr, 2))
+            ```
+        Output:
+            ```
+            [ False   True   True]
+            1D-array  Shape: (3)  Strides: (1)  DType: boolean  order: C  own data: True
+            ```
         """
         # View safety guard: ensure input is C-contiguous before SIMD access.
         if not array1.is_c_contiguous():
@@ -1689,6 +2070,28 @@ struct HostExecutor:
 
         Returns:
             A new boolean NDArray containing the result of the predicate.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def is_positive[
+                    type: DType, simd_w: Int
+                ](x: SIMD[type, simd_w]) capturing -> SIMD[DType.bool, simd_w]:
+                    return x.gt(SIMD[type, simd_w](0))
+
+                var arr = nm.array[nm.f64]("[-1.0, 0.0, 2.0, 3.5]")
+                print(HostExecutor.apply_unary_predicate[DType.float64, is_positive](arr))
+            ```
+        Output:
+            ```
+            [ False  False   True   True]
+            1D-array  Shape: (4)  Strides: (1)  DType: boolean  order: C  own data: True
+            ```
         """
         # View safety guard: ensure input is C-contiguous before SIMD access.
         if not array.is_c_contiguous():
@@ -1743,6 +2146,33 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Raises:
+            NumojoError: If the input arrays do not all have the same shape.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def fma[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w], c: SIMD[type, simd_w]) capturing -> SIMD[type, simd_w]:
+                    return a * b + c
+
+                var a = nm.array[nm.f64]("[1.0, 2.0, 3.0]")
+                var b = nm.array[nm.f64]("[4.0, 5.0, 6.0]")
+                var c = nm.array[nm.f64]("[7.0, 8.0, 9.0]")
+                print(HostExecutor.apply_ternary[DType.float64, fma](a, b, c))
+            ```
+        Output:
+            ```
+            [11.0000 18.0000 27.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         if (
             not array1.is_c_contiguous()
@@ -1831,6 +2261,32 @@ struct HostExecutor:
 
         Returns:
             A new NDArray containing the result of applying the function.
+
+        Raises:
+            NumojoError: If the input arrays do not all have the same shape.
+
+        Examples:
+            ```mojo
+            from std import math
+            from numojo.prelude import *
+            from numojo.routines import HostExecutor
+            import numojo as nm
+
+            def main() raises:
+                def fma[
+                    type: DType, simd_w: Int
+                ](a: SIMD[type, simd_w], b: SIMD[type, simd_w], c: SIMD[type, simd_w]) capturing -> SIMD[type, simd_w]:
+                    return a * b + c
+
+                var a = nm.array[nm.f64]("[1.0, 2.0, 3.0]")
+                var b = nm.array[nm.f64]("[4.0, 5.0, 6.0]")
+                print(HostExecutor.apply_ternary[DType.float64, fma](a, b, SIMD[DType.float64, 1](0.5)))
+            ```
+        Output:
+            ```
+            [4.5000 10.5000 18.5000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         if not array1.is_c_contiguous() and not array2.is_c_contiguous():
             return Self.apply_ternary[dtype, kernel](
@@ -1909,6 +2365,26 @@ def bool_simd_store[
         ptr: Pointer to be written to.
         start: Start position in the pointer.
         val: SIMD boolean value to store.
+
+    Examples:
+        ```mojo
+        from std import math
+        from numojo.prelude import *
+        from numojo.routines import HostExecutor
+        import numojo as nm
+        from numojo.routines.operations.backend import bool_simd_store
+
+
+        def main() raises:
+            var out = nm.zeros[nm.boolean](Shape(4))
+            bool_simd_store[4](out.unsafe_ptr(), 0, SIMD[DType.bool, 4](True, False, True, False))
+            print(out)
+        ```
+    Output:
+        ```
+        [  True  False   True  False]
+        1D-array  Shape: (4)  Strides: (1)  DType: boolean  order: C  own data: True
+        ```
     """
     (ptr.unsafe_offset(start)).unsafe_strided_store[width=simd_width](
         val=val, stride=1

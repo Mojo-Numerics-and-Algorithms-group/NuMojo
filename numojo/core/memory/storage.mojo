@@ -79,14 +79,30 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
     var size: Int
     """Number of elements in the data array."""
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Constructors and Destructor
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     # TODO: Replace UnsafePointer with Optional[UnsafePointer] for ptr.
     @always_inline
     def __init__(out self):
-        """Create an empty managed container with size 0 and refcount 1."""
+        """Create an empty managed container with size 0 and refcount 1.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var s = HostStorage[DType.float32]()
+                print(s)
+                print(len(s))
+            ```
+            Output:
+            ```
+            HostStorage(managed, size=0, refcount=1)
+            0
+            ```
+        """
         self.ptr = Pointer[Scalar[Self.dtype], Self.origin].unsafe_dangling()
         self._refcount = unsafe_alloc[Atomic[UInt64]](1)
         self._refcount[] = Atomic[UInt64](1)
@@ -102,6 +118,23 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Args:
             size: Number of elements to allocate (must be non-negative).
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var s = HostStorage[DType.float32](4)
+                for i in range(4):
+                    s[i] = Float32(i) * 2.0
+                print(s)
+                print(s[3])
+            ```
+            Output:
+            ```
+            HostStorage(managed, size=4, refcount=1)
+            6.0
+            ```
         """
         if size < 0:
             abort("HostStorage: __init__() size must be non-negative")
@@ -136,6 +169,30 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
             size: Number of elements in the buffer (must be non-negative).
             copy: If True, deep-copy into owned storage; otherwise create
                   a non-owning external view.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var buf = unsafe_alloc[Float32](4)
+                for i in range(4):
+                    buf[unsafe_offset=i] = Float32(i)
+                var view = HostStorage[DType.float32](buf, 4)
+                var owned = HostStorage[DType.float32](buf, 4, copy=True)
+                buf[unsafe_offset=2] = 99.0
+                print(view)
+                print(owned)
+                print(view[2], owned[2])
+                buf.unsafe_free()
+            ```
+            Output:
+            ```
+            HostStorage(external, size=4)
+            HostStorage(managed, size=4, refcount=1)
+            99.0 2.0
+            ```
         """
         if size < 0:
             abort("HostStorage: __init__() size must be non-negative")
@@ -174,6 +231,26 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
             size: Number of elements in the buffer.
             refcount: Pointer to the shared atomic reference count.
             ownership: Ownership mode (should be Managed for shared handles).
+
+        Examples:
+            The count is incremented by hand, as `share()` does, so that the two handles stay balanced. This example reads the private `_refcount` field of `a`, an implementation detail; prefer `share()` in user code.
+            ```mojo
+            from std.atomic import Ordering
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var a = HostStorage[DType.float32](4)
+                var refcount = a._refcount
+                _ = refcount[].fetch_add[ordering=Ordering.RELAXED](1)
+                var b = HostStorage[DType.float32](
+                    ptr=a.ptr, size=a.size, refcount=refcount, ownership=a.ownership
+                )
+                print(a.ref_count(), b.ref_count(), a.size)
+            ```
+            Output:
+            ```
+            2 2 4
+            ```
         """
         self.ptr = ptr
         self.size = size
@@ -189,6 +266,22 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Args:
             copy: The source container.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var a = HostStorage[DType.float32](3)
+                a[0] = 1.5
+                var b = HostStorage[DType.float32](copy=a)
+                a[0] = 9.0
+                print(b[0], a[0], b.ref_count())
+            ```
+            Output:
+            ```
+            1.5 9.0 1
+            ```
         """
         self.size = copy.size
         self.ownership = Ownership.Managed
@@ -210,6 +303,21 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Args:
             move: The source container (consumed).
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var a = HostStorage[DType.float32](3)
+                a[1] = 4.0
+                var b = HostStorage[DType.float32](move=a^)
+                print(b.size, b[1], b.ref_count())
+            ```
+            Output:
+            ```
+            3 4.0 1
+            ```
         """
         self.ptr = move.ptr
         self._refcount = move._refcount
@@ -240,9 +348,9 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
             self.ptr.unsafe_free()
         self._refcount.unsafe_free()
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Data Access
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline
     def unsafe_ptr(
@@ -252,6 +360,21 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Returns:
             A reference to `self.ptr`.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var s = HostStorage[DType.float32](4)
+                var p = s.unsafe_ptr()
+                p[unsafe_offset=1] = 7.0
+                print(s[1])
+            ```
+            Output:
+            ```
+            7.0
+            ```
         """
         return self.ptr
 
@@ -262,6 +385,24 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
         """Return a reference to the raw data pointer.
 
         This mirrors `DataContainer.get_ptr()`.
+
+        Returns:
+            A reference to `self.ptr`.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var s = HostStorage[DType.float32](4)
+                var p = s.get_ptr()
+                p[unsafe_offset=2] = 5.5
+                print(s[2])
+            ```
+            Output:
+            ```
+            5.5
+            ```
         """
         return self.ptr
 
@@ -274,6 +415,21 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Returns:
             `self.ptr + offset`.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var s = HostStorage[DType.float32](4)
+                s[2] = 5.5
+                var p = s.offset(2)
+                print(p[unsafe_offset=0])
+            ```
+            Output:
+            ```
+            5.5
+            ```
         """
         return self.ptr.unsafe_offset(offset)
 
@@ -317,6 +473,21 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Returns:
             A SIMD vector of the requested width.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var s = HostStorage[DType.float32](4)
+                for i in range(4):
+                    s[i] = Float32(i + 1)
+                print(s.load[width=2](1))
+            ```
+            Output:
+            ```
+            [2.0, 3.0]
+            ```
         """
         return self.ptr.unsafe_load[width=width](offset)
 
@@ -334,12 +505,26 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
         Args:
             offset: Element index of the first lane.
             value: The SIMD vector to write.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var s = HostStorage[DType.float32](4)
+                s.store[width=2](0, SIMD[DType.float32, 2](9.0, 8.0))
+                print(s[0], s[1])
+            ```
+            Output:
+            ```
+            9.0 8.0
+            ```
         """
         self.ptr.unsafe_store[width=width](offset, value)
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Trait Implementations
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline
     def __len__(self) -> Int:
@@ -378,6 +563,21 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Args:
             writer: Destination writer.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var s = HostStorage[DType.float32](4)
+                var out = String()
+                s.write_to(out)
+                print(out)
+            ```
+            Output:
+            ```
+            HostStorage(managed, size=4, refcount=1)
+            ```
         """
         if self.ownership == Ownership.External:
             writer.write("HostStorage(external, size=")
@@ -390,9 +590,9 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
             writer.write(String(self.ref_count()))
             writer.write(")")
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Reference Counting and Sharing
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline
     def is_refcounted(ref self) -> Bool:
@@ -403,6 +603,23 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Returns:
             Whether reference counting is active.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.storage import HostStorage
+
+            def main():
+                var managed = HostStorage[DType.float32](4)
+                var buf = unsafe_alloc[Float32](4)
+                var external = HostStorage[DType.float32](buf, 4)
+                print(managed.is_refcounted(), external.is_refcounted())
+                buf.unsafe_free()
+            ```
+            Output:
+            ```
+            True False
+            ```
         """
         return self.ownership == Ownership.Managed
 
@@ -412,6 +629,22 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Returns:
             The atomic refcount value.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main() raises:
+                var s = HostStorage[DType.float32](4)
+                print(s.ref_count())
+                var t = s.share()
+                print(s.ref_count(), t.ref_count(), s.size)
+            ```
+            Output:
+            ```
+            1
+            2 2 4
+            ```
         """
         if not self.is_refcounted():
             return 0
@@ -428,6 +661,22 @@ struct HostStorage[dtype: DType](Copyable & Sized & Writable):
 
         Raises:
             NumojoError: If the container is externally managed (no refcount).
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import HostStorage
+
+            def main() raises:
+                var a = HostStorage[DType.float32](4)
+                a[0] = 3.0
+                var b = a.share()
+                b[0] = 6.0
+                print(a[0], a.ref_count(), b.ref_count())
+            ```
+            Output:
+            ```
+            6.0 2 2
+            ```
         """
         if self.ownership == Ownership.External or not self.is_refcounted():
             raise Error(
@@ -477,9 +726,9 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
     var size: Int
     """Number of elements in the buffer."""
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Constructors
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     def __init__(out self, size: Int) raises:
         """Allocate a new GPU buffer for `size` elements.
@@ -489,6 +738,20 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
 
         Raises:
             NumojoError: If no GPU accelerator is available.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import DeviceStorage
+
+            def main() raises:
+                var s = DeviceStorage[DType.float32, Device.MPS](4)
+                print(s.size)
+            ```
+            Output:
+            ```
+            4
+            ```
         """
         comptime assert is_accelerator_available[
             Self.device
@@ -512,6 +775,23 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
             context: The device context that owns `buffer`. `DeviceBuffer`
                 no longer exposes a way to recover its owning context, so
                 the caller must supply it.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import DeviceStorage
+            from numojo.core.accelerator import shared_device_context
+
+            def main() raises:
+                var ctx = shared_device_context[Device.MPS]()
+                var buf = ctx.enqueue_create_buffer[DType.float32](4)
+                var s = DeviceStorage[DType.float32, Device.MPS](buf, 4)
+                print(s.size)
+            ```
+            Output:
+            ```
+            4
+            ```
         """
         self.handle = DeviceHandle[Self.device](context^)
         self.buffer = buffer
@@ -525,6 +805,21 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
 
         Args:
             copy: The source storage.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import DeviceStorage
+
+            def main() raises:
+                var a = DeviceStorage[DType.float32, Device.MPS](4)
+                var b = DeviceStorage[DType.float32, Device.MPS](copy=a)
+                print(b.size, a.size)
+            ```
+            Output:
+            ```
+            4 4
+            ```
         """
         self.handle = copy.handle.copy()
         try:
@@ -543,14 +838,29 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
 
         Args:
             move: The source storage (consumed).
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import DeviceStorage
+
+            def main() raises:
+                var a = DeviceStorage[DType.float32, Device.MPS](4)
+                var b = DeviceStorage[DType.float32, Device.MPS](move=a^)
+                print(b.size)
+            ```
+            Output:
+            ```
+            4
+            ```
         """
         self.handle = move.handle^
         self.buffer = move.buffer^
         self.size = move.size
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Trait Implementations
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline
     def __len__(self) -> Int:
@@ -586,18 +896,49 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
 
         Args:
             writer: Destination writer.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import DeviceStorage
+
+            def main() raises:
+                var s = DeviceStorage[DType.float32, Device.MPS](4)
+                var out = String()
+                s.write_to(out)
+                print(out)
+            ```
+            Output:
+            ```
+            DeviceStorage(Device(type='gpu', name='mps', id=0), size=4)
+            ```
         """
         writer.write(self.__str__())
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Access
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     def get_buffer(ref self) -> ref[self.buffer] DeviceBuffer[Self.dtype]:
         """Return a reference to the underlying `DeviceBuffer`.
 
         Returns:
             A reference to `self.buffer`.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import DeviceStorage
+
+            def main() raises:
+                var s = DeviceStorage[DType.float32, Device.MPS](4)
+                var buf = s.get_buffer()
+                print(len(buf))
+            ```
+            Output:
+            ```
+            4
+            ```
         """
         return self.buffer
 
@@ -606,6 +947,20 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
 
         Returns:
             An `UnsafePointer` to the first element on the device.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import DeviceStorage
+
+            def main() raises:
+                var s = DeviceStorage[DType.float32, Device.MPS](4)
+                print(Int(s.unsafe_ptr()) != 0)
+            ```
+            Output:
+            ```
+            True
+            ```
         """
         return (
             self.buffer.unsafe_ptr()
@@ -614,7 +969,26 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
         )
 
     def share(self) raises -> DeviceStorage[Self.dtype, Self.device]:
-        """Create a shallow handle sharing this device buffer."""
+        """Create a shallow handle sharing this device buffer.
+
+        Returns:
+            A new `DeviceStorage` sharing this device buffer.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import DeviceStorage
+
+            def main() raises:
+                var a = DeviceStorage[DType.float32, Device.MPS](4)
+                var b = a.share()
+                print(a.size, b.size)
+            ```
+            Output:
+            ```
+            4 4
+            ```
+        """
         var shared_buffer = self.buffer.copy()
         return DeviceStorage[Self.dtype, Self.device](
             shared_buffer, self.size, self.handle.device_context()
@@ -659,9 +1033,9 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
     var size: Int
     """Number of elements in the container."""
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Constructors and Destructor
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline
     def __init__(out self, size: Int) raises:
@@ -673,6 +1047,21 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
         Raises:
             NumojoError: If the requested GPU backend is unavailable, or the
                    device type is unrecognised.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32](4)
+                print(c)
+                print(len(c))
+            ```
+            Output:
+            ```
+            AcceleratorDataContainer(cpu, HostStorage(managed, size=4, refcount=1))
+            4
+            ```
         """
         if size < 0:
             abort(
@@ -710,7 +1099,23 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
     @always_inline
     def __init__(out self):
-        """Create an empty container with no storage allocated."""
+        """Create an empty container with no storage allocated.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main():
+                var c = AcceleratorDataContainer[DType.float32]()
+                print(c)
+                print(len(c))
+            ```
+            Output:
+            ```
+            AcceleratorDataContainer(cpu, empty)
+            0
+            ```
+        """
         self.host_storage = None
         self.device_storage = None
         self.size = 0
@@ -735,6 +1140,30 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
         Constraints:
             Only valid for CPU devices.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var buf = unsafe_alloc[Float32](4)
+                for i in range(4):
+                    buf[unsafe_offset=i] = Float32(i)
+                var view = AcceleratorDataContainer[DType.float32](
+                buf.unsafe_origin_cast[MutAnyOrigin](), 4
+            )
+                var owned = AcceleratorDataContainer[DType.float32](
+                buf.unsafe_origin_cast[MutAnyOrigin](), 4, copy=True
+            )
+                buf[unsafe_offset=2] = 99.0
+                print(view.host_storage.unsafe_value()[2], owned.host_storage.unsafe_value()[2])
+                buf.unsafe_free()
+            ```
+            Output:
+            ```
+            99.0 2.0
+            ```
         """
         comptime assert (
             Self.device.type == "cpu"
@@ -756,7 +1185,25 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
     def __init__(
         out self, var host_storage: HostStorage[Self.dtype]
     ) where Self.device.type == "cpu":
-        """Create a CPU container from an existing `HostStorage` handle."""
+        """Create a CPU container from an existing `HostStorage` handle.
+
+        Args:
+            host_storage: The host storage handle to take ownership of.
+
+        Examples:
+            This overload takes a `HostStorage` handle; the size-based constructor above builds the same kind of CPU container from a new allocation.
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32](4)
+                print(c)
+            ```
+            Output:
+            ```
+            AcceleratorDataContainer(cpu, HostStorage(managed, size=4, refcount=1))
+            ```
+        """
         self.size = host_storage.size
         self.host_storage = host_storage^
         self.device_storage = None
@@ -765,7 +1212,28 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
     def __init__(
         out self, var device_storage: DeviceStorage[Self.dtype, Self.device]
     ) where Self.device.type == "gpu":
-        """Create a GPU container from an existing `DeviceStorage` handle."""
+        """Create a GPU container from an existing `DeviceStorage` handle.
+
+        Args:
+            device_storage: The device storage handle to take ownership of.
+
+        Examples:
+            This overload takes a `DeviceStorage` handle; the size-based constructor above builds the same kind of GPU container from a new allocation.
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32, Device.MPS](4)
+                print(c)
+                print(c.size, c.is_gpu())
+            ```
+            Output:
+            ```
+            AcceleratorDataContainer(gpu, size=4)
+            4 True
+            ```
+        """
         self.size = device_storage.size
         self.host_storage = None
         self.device_storage = device_storage^
@@ -779,6 +1247,22 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
         Args:
             copy: The source container.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var a = AcceleratorDataContainer[DType.float32](3)
+                a.host_storage.unsafe_value()[0] = 1.5
+                var b = AcceleratorDataContainer[DType.float32](copy=a)
+                a.host_storage.unsafe_value()[0] = 9.0
+                print(b.host_storage.unsafe_value()[0], a.host_storage.unsafe_value()[0], b.host_storage.unsafe_value().ref_count())
+            ```
+            Output:
+            ```
+            1.5 9.0 1
+            ```
         """
         self.host_storage = copy.host_storage.copy()
         self.device_storage = copy.device_storage.copy()
@@ -792,14 +1276,29 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
         Args:
             move: The source container (consumed).
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var a = AcceleratorDataContainer[DType.float32](3)
+                a.host_storage.unsafe_value()[1] = 4.0
+                var b = AcceleratorDataContainer[DType.float32](move=a^)
+                print(b.size, b.host_storage.unsafe_value()[1])
+            ```
+            Output:
+            ```
+            3 4.0
+            ```
         """
         self.host_storage = move.host_storage^
         self.device_storage = move.device_storage^
         self.size = move.size
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Data Access (CPU)
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline
     def offset(
@@ -817,6 +1316,22 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
         Constraints:
             CPU containers only.
+
+        Examples:
+            The example reads through the underlying `HostStorage`, which holds the CPU buffer.
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32](4)
+                c.host_storage.unsafe_value()[2] = 5.5
+                var p = c.host_storage.unsafe_value().offset(2)
+                print(p[unsafe_offset=0])
+            ```
+            Output:
+            ```
+            5.5
+            ```
         """
         return self.host_storage.unsafe_value().ptr.unsafe_offset(offset)
 
@@ -877,6 +1392,22 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
         Constraints:
             CPU containers only.
+
+        Examples:
+            The example reads through the underlying `HostStorage`, which holds the CPU buffer.
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32](4)
+                for i in range(4):
+                    c.host_storage.unsafe_value()[i] = Float32(i + 1)
+                print(c.host_storage.unsafe_value().load[width=2](1))
+            ```
+            Output:
+            ```
+            [2.0, 3.0]
+            ```
         """
         return self.host_storage.unsafe_value().ptr.unsafe_load[width=width](
             offset
@@ -901,14 +1432,29 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
         Constraints:
             CPU containers only.
+
+        Examples:
+            The example writes through the underlying `HostStorage`, which holds the CPU buffer.
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32](4)
+                c.host_storage.unsafe_value().store[width=2](0, SIMD[DType.float32, 2](9.0, 8.0))
+                print(c.host_storage.unsafe_value()[0], c.host_storage.unsafe_value()[1])
+            ```
+            Output:
+            ```
+            9.0 8.0
+            ```
         """
         self.host_storage.unsafe_value().ptr.unsafe_store[width=width](
             offset, value
         )
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Trait Implementations
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline
     def __len__(self) -> Int:
@@ -950,12 +1496,27 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
         Args:
             writer: Destination writer.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32](4)
+                var out = String()
+                c.write_to(out)
+                print(out)
+            ```
+            Output:
+            ```
+            AcceleratorDataContainer(cpu, HostStorage(managed, size=4, refcount=1))
+            ```
         """
         writer.write(self.__str__())
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Reference Counting and Sharing
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     def share(self) raises -> AcceleratorDataContainer[Self.dtype, Self.device]:
         """Create a new handle that shares this container's storage.
@@ -969,6 +1530,22 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
         Raises:
             NumojoError: If the active storage is missing or cannot be shared.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var a = AcceleratorDataContainer[DType.float32](4)
+                a.host_storage.unsafe_value()[0] = 3.0
+                var b = a.share()
+                b.host_storage.unsafe_value()[0] = 6.0
+                print(a.host_storage.unsafe_value()[0], b.host_storage.unsafe_value().ref_count())
+            ```
+            Output:
+            ```
+            6.0 2
+            ```
         """
         comptime if Self.device.type == "cpu":
             var shared = self.host_storage.unsafe_value().share()
@@ -985,28 +1562,117 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
                 )
             )
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Device-Specific Access
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     def is_cpu(self) -> Bool:
-        """Return True if this container targets a CPU device."""
+        """Return True if this container targets a CPU device.
+
+        Returns:
+            True if this container targets a CPU device, False otherwise.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main():
+                var c = AcceleratorDataContainer[DType.float32]()
+                print(c.is_cpu(), c.is_gpu())
+            ```
+            Output:
+            ```
+            True False
+            ```
+        """
         return Self.device.type == "cpu"
 
     def is_gpu(self) -> Bool:
-        """Return True if this container targets a GPU device."""
+        """Return True if this container targets a GPU device.
+
+        Returns:
+            True if this container targets a GPU device, False otherwise.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main():
+                var c = AcceleratorDataContainer[DType.float32, Device.MPS]()
+                print(c.is_gpu(), c.is_cpu())
+            ```
+            Output:
+            ```
+            True False
+            ```
+        """
         return Self.device.type == "gpu"
 
     def is_cuda(self) -> Bool:
-        """Return True if this container targets an NVIDIA CUDA device."""
+        """Return True if this container targets an NVIDIA CUDA device.
+
+        Returns:
+            True if this container targets an NVIDIA CUDA device, False otherwise.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main():
+                var c = AcceleratorDataContainer[DType.float32, Device.CUDA]()
+                print(c.is_cuda(), c.is_rocm())
+            ```
+            Output:
+            ```
+            True False
+            ```
+        """
         return Self.device == Device.CUDA
 
     def is_rocm(self) -> Bool:
-        """Return True if this container targets an AMD ROCm device."""
+        """Return True if this container targets an AMD ROCm device.
+
+        Returns:
+            True if this container targets an AMD ROCm device, False otherwise.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main():
+                var c = AcceleratorDataContainer[DType.float32, Device.ROCM]()
+                print(c.is_rocm(), c.is_cuda())
+            ```
+            Output:
+            ```
+            True False
+            ```
+        """
         return Self.device == Device.ROCM
 
     def is_mps(self) -> Bool:
-        """Return True if this container targets an Apple Metal device."""
+        """Return True if this container targets an Apple Metal device.
+
+        Returns:
+            True if this container targets an Apple Metal device, False otherwise.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main():
+                var c = AcceleratorDataContainer[DType.float32, Device.MPS]()
+                print(c.is_mps(), c.is_gpu())
+            ```
+            Output:
+            ```
+            True True
+            ```
+        """
         return Self.device == Device.MPS
 
     def host_ptr(
@@ -1016,11 +1682,27 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
     ):
         """Return the raw host pointer to the CPU allocation.
 
+        Returns:
+            An `UnsafePointer` to the first element on the host.
+
         Constraints:
             Only valid when `device` is `Device.CPU`.
 
-        Returns:
-            An `UnsafePointer` to the first element on the host.
+        Examples:
+            The example reads the raw pointer of the underlying `HostStorage`, which holds the CPU buffer.
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32](4)
+                c.host_storage.unsafe_value()[2] = 5.5
+                var p = c.host_storage.unsafe_value().unsafe_ptr()
+                print(p[unsafe_offset=2])
+            ```
+            Output:
+            ```
+            5.5
+            ```
         """
         return (
             self.host_storage.unsafe_value().unsafe_ptr().as_unsafe_any_origin()
@@ -1035,27 +1717,58 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
     ):
         """Return the raw device pointer to the GPU allocation.
 
+        Returns:
+            An `UnsafePointer` to the first element on the device.
+
         Constraints:
             Only valid for GPU devices (CUDA / ROCm / MPS).
 
-        Returns:
-            An `UnsafePointer` to the first element on the device.
+        Examples:
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32, Device.MPS](4)
+                print(Int(c.device_storage.unsafe_value().unsafe_ptr()) != 0)
+            ```
+            Output:
+            ```
+            True
+            ```
         """
         return self.device_storage.unsafe_value().unsafe_ptr()
 
     def host_buffer(
         self,
     ) -> HostStorage[Self.dtype] where Self.device == Device.CPU:
-        """Return a shallow copy of the underlying `HostStorage`.
+        """Return a deep copy of the underlying `HostStorage`.
 
-        The returned copy shares the same data pointer and refcount
-        (the refcount is incremented).
+        The copy owns a new buffer and refcount. Use `share()` on the
+        container for a shared handle.
+
+        Returns:
+            A deep copy of the `HostStorage`.
 
         Constraints:
             Only valid for CPU containers.
 
-        Returns:
-            A copy of the `HostStorage`.
+        Examples:
+            The example makes the copy through the underlying `HostStorage`, which holds the CPU buffer.
+            ```mojo
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32](4)
+                c.host_storage.unsafe_value()[0] = 1.5
+                var h = c.host_storage.unsafe_value().copy()
+                h[0] = 7.0
+                print(c.host_storage.unsafe_value()[0], h[0], h.ref_count())
+            ```
+            Output:
+            ```
+            1.5 7.0 1
+            ```
         """
         return self.host_storage.unsafe_value().copy()
 
@@ -1066,12 +1779,30 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
         or Self.device == Device.ROCM
         or Self.device == Device.MPS
     ):
-        """Return a shallow copy of the underlying `DeviceStorage`.
+        """Return a deep copy of the underlying `DeviceStorage`.
+
+        The copy allocates a new device buffer and copies the data.
+
+        Returns:
+            A deep copy of the `DeviceStorage`.
 
         Constraints:
             Only valid for GPU devices (CUDA / ROCm / MPS).
 
-        Returns:
-            A copy of the `DeviceStorage`.
+        Examples:
+            The example makes the copy through the underlying `DeviceStorage`, which holds the GPU buffer.
+            ```mojo
+            from numojo.core.accelerator import Device
+            from numojo.core.memory.storage import AcceleratorDataContainer
+
+            def main() raises:
+                var c = AcceleratorDataContainer[DType.float32, Device.MPS](4)
+                var d = c.device_storage.unsafe_value().copy()
+                print(d.size)
+            ```
+            Output:
+            ```
+            4
+            ```
         """
         return self.device_storage.unsafe_value().copy()

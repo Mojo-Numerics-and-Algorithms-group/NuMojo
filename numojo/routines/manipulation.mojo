@@ -106,24 +106,58 @@ def ndim[dtype: DType](array: NDArray[dtype]) -> Int:
     """
     Returns the number of dimensions of the NDArray.
 
+    Parameters:
+        dtype: The element type of the NDArray.
+
     Args:
         array: A NDArray.
 
     Returns:
         The number of dimensions of the NDArray.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+            print(nm.ndim(a))
+        ```
+        Output:
+        ```
+        2
+        ```
     """
     return array.ndim
 
 
 def ndim[cdtype: ComplexDType](array: ComplexNDArray[cdtype]) -> Int:
     """
-    Returns the number of dimensions of the NDArray.
+    Returns the number of dimensions of the ComplexNDArray.
+
+    Parameters:
+        cdtype: The complex element type of the ComplexNDArray.
 
     Args:
-        array: A NDArray.
+        array: A ComplexNDArray.
 
     Returns:
-        The number of dimensions of the NDArray.
+        The number of dimensions of the ComplexNDArray.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var c = ComplexNDArray[cf64](Shape(2, 3))
+            print(nm.ndim(c))
+        ```
+        Output:
+        ```
+        2
+        ```
     """
     return array.ndim
 
@@ -132,37 +166,89 @@ def shape[dtype: DType](array: NDArray[dtype]) -> NDArrayShape:
     """
     Returns the shape of the NDArray.
 
+    Parameters:
+        dtype: The element type of the NDArray.
+
     Args:
         array: A NDArray.
 
     Returns:
         The shape of the NDArray.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+            print(nm.shape(a))
+        ```
+        Output:
+        ```
+        Shape: (2, 3)  ndim: 2
+        ```
     """
     return array.shape
 
 
 def shape[cdtype: ComplexDType](array: ComplexNDArray[cdtype]) -> NDArrayShape:
     """
-    Returns the shape of the NDArray.
+    Returns the shape of the ComplexNDArray.
+
+    Parameters:
+        cdtype: The complex element type of the ComplexNDArray.
 
     Args:
-        array: A NDArray.
+        array: A ComplexNDArray.
 
-    Returns: The shape of the NDArray.
+    Returns:
+        The shape of the ComplexNDArray.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var c = ComplexNDArray[cf64](Shape(2, 3))
+            print(nm.shape(c))
+        ```
+        Output:
+        ```
+        Shape: (2, 3)  ndim: 2
+        ```
     """
     return array.shape
 
 
 def size[dtype: DType](array: NDArray[dtype], axis: Int) raises -> Int:
     """
-    Returns the size of the NDArray.
+    Returns the length of the NDArray along the given axis.
+
+    Parameters:
+        dtype: The element type of the NDArray.
 
     Args:
         array: A NDArray.
         axis: The axis to get the size of.
 
     Returns:
-        The size of the NDArray.
+        The length of the NDArray along `axis`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]")
+            print(nm.size(a, axis=1))
+        ```
+        Output:
+        ```
+        3
+        ```
     """
     return array.shape[axis]
 
@@ -171,14 +257,31 @@ def size[
     cdtype: ComplexDType
 ](array: ComplexNDArray[cdtype], axis: Int) raises -> Int:
     """
-    Returns the size of the NDArray.
+    Returns the length of the ComplexNDArray along the given axis.
+
+    Parameters:
+        cdtype: The complex element type of the ComplexNDArray.
 
     Args:
-        array: A NDArray.
+        array: A ComplexNDArray.
         axis: The axis to get the size of.
 
     Returns:
-        The size of the NDArray.
+        The length of the ComplexNDArray along `axis`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var c = ComplexNDArray[cf64](Shape(2, 3))
+            print(nm.size(c, axis=0))
+        ```
+        Output:
+        ```
+        2
+        ```
     """
     return array.shape[axis]
 
@@ -196,8 +299,8 @@ def reshape[
     """
     Returns an array of the same data with a new shape.
 
-    Raises:
-        NumojoError: If the number of elements do not match.
+    Parameters:
+        dtype: The element type of the array.
 
     Args:
         A: A NDArray.
@@ -207,6 +310,25 @@ def reshape[
 
     Returns:
         Array of the same data with a new shape.
+
+    Raises:
+        NumojoError: If the number of elements do not match.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.arange[i64](0, 6, 1)
+            print(nm.reshape(a, Shape(2, 3)))
+        ```
+        Output:
+        ```
+        [[     0      1      2]
+        [     3      4      5]]
+        2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: i64  order: C  own data: True
+        ```
     """
     if A.size != shape.size():
         raise Error(
@@ -244,12 +366,33 @@ def ravel[
     """
     Returns the raveled version of the NDArray.
 
+    Parameters:
+        dtype: The element type of the array.
+
     Args:
         a: NDArray.
         order: The order to flatten the array.
 
-    Return:
+    Returns:
         A contiguous flattened array.
+
+    Raises:
+        NumojoError: If `order` is neither "C" nor "F".
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2, 3], [4, 5, 6]]")
+            print(nm.ravel(a))
+        ```
+        Output:
+        ```
+        [     1      2      3      4      5      6]
+        1D-array  Shape: (6)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
 
     # View safety guard: ensure input is C-contiguous before memcpy.
@@ -481,25 +624,44 @@ def transpose[
     dtype: DType
 ](A: NDArray[dtype], axes: List[Int]) raises -> NDArray[dtype]:
     """
-    Transpose array of any number of dimensions according to
-    arbitrary permutation of the axes.
+    Transpose an array of any number of dimensions by permuting its axes.
 
-    If `axes` is not given, it is equal to flipping the axes.
-    ```mojo
-    import numojo as nm
-    var A = nm.random.rand(2,3,4,5)
-    print(nm.transpose(A))  # A is a 4darray.
-    print(nm.transpose(A, axes=[3,2,1,0]))
-    ```
+    If `axes` is not given, see the overload of `transpose` without `axes`.
 
-    Examples.
-    ```mojo
-    import numojo as nm
-    var arr2d = nm.random.rand(2,3)
-    print(nm.transpose(arr2d, axes=[0, 1]))  # equal to transpose of matrix
-    var arr3d = nm.random.rand(2,3,4)
-    print(nm.transpose(arr3d, axes=[2, 1, 0]))  # transpose 0-th and 2-th dimensions
-    ```
+    Parameters:
+        dtype: The element type of the array.
+
+    Args:
+        A: The array to transpose.
+        axes: A permutation of `range(A.ndim)`. Axis `i` of the result is
+            axis `axes[i]` of `A`.
+
+    Returns:
+        A new array with its axes permuted according to `axes`.
+
+    Raises:
+        NumojoError: If the length of `axes` differs from `A.ndim`, or if
+            `axes` does not contain every index in `range(A.ndim)`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[[1, 2, 3], [4, 5, 6]]]")
+            print(nm.transpose(a, axes=[2, 1, 0]))
+        ```
+        Output:
+        ```
+        [[[     1]
+         [     4]]
+        [[     2]
+         [     5]]
+        [[     3]
+         [     6]]]
+        3D-array  Shape: (3, 2, 1)  Strides: (2, 1, 1)  DType: i64  order: C  own data: True
+        ```
     """
     if len(axes) != A.ndim:
         raise Error(
@@ -556,6 +718,32 @@ def transpose[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:
     (overload) Transpose the array when `axes` is not given.
     If `axes` is not given, it is equal to flipping the axes.
     See docstring of `transpose`.
+
+    Parameters:
+        dtype: The element type of the array.
+
+    Args:
+        A: The array to transpose.
+
+    Returns:
+        A new array with the axes reversed.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2, 3], [4, 5, 6]]")
+            print(nm.transpose(a))
+        ```
+        Output:
+        ```
+        [[     1      4]
+        [     2      5]
+        [     3      6]]
+        2D-array  Shape: (3, 2)  Strides: (2, 1)  DType: i64  order: C  own data: True
+        ```
     """
     if A.ndim == 1:
         return A.copy()
@@ -1043,6 +1231,9 @@ def broadcast_to[
     Returns a non-owning view of `a` broadcast to `shape`, following NumPy
     broadcasting rules (trailing-dimension alignment, size-1 dims stretch).
 
+    Parameters:
+        dtype: The element type of the array.
+
     Args:
         a: The array to broadcast.
         shape: The target shape.
@@ -1059,6 +1250,22 @@ def broadcast_to[
         allocated. Because stride-0 dimensions are never C-contiguous, any
         operation that needs a flat contiguous buffer (e.g. SIMD elementwise
         kernels) will materialize the view via `.contiguous()` on demand.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[1, 2, 3]")
+            print(nm.broadcast_to(a, Shape(2, 3)))
+        ```
+        Output:
+        ```
+        [[     1      2      3]
+        [     1      2      3]]
+        2D-array  Shape: (2, 3)  Strides: (0, 1)  DType: i64  order: non-contiguous  own data: False
+        ```
     """
     if a.shape.ndim > shape.ndim:
         raise Error(
@@ -1173,7 +1380,7 @@ def _broadcast_back_to[
 
 def flip[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Returns flipped array and keep the shape.
+    Reverses the array along all axes, keeping its shape.
 
     Parameters:
         dtype: DType.
@@ -1183,6 +1390,22 @@ def flip[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
     Returns:
         Flipped array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2], [3, 4]]")
+            print(nm.flip(a))
+        ```
+        Output:
+        ```
+        [[     4      3]
+        [     2      1]]
+        2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: i64  order: C  own data: True
+        ```
     """
     var A = array.contiguous()  # Owned, C-contiguous copy
     for i in range(A.size // 2):
@@ -1208,6 +1431,25 @@ def flip[
 
     Returns:
         Flipped array along the given axis.
+
+    Raises:
+        NumojoError: If `axis` is out of bounds for the array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2], [3, 4]]")
+            print(nm.flip(a, axis=0))
+        ```
+        Output:
+        ```
+        [[     3      4]
+        [     1      2]]
+        2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: i64  order: C  own data: True
+        ```
     """
     var A = array.contiguous()  # Owned, C-contiguous copy
     if axis < 0:
@@ -1745,6 +1987,35 @@ def tile[dtype: DType](A: NDArray[dtype], reps: Int) raises -> NDArray[dtype]:
     """
     (overload) Tiles `A` with a single repeat count applied to the last
     axis. See docstring of `tile`.
+
+    Parameters:
+        dtype: The element type of the array.
+
+    Args:
+        A: A NDArray.
+        reps: The number of repetitions along the last axis.
+
+    Returns:
+        The tiled array.
+
+    Raises:
+        NumojoError: If `reps` is negative.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2], [3, 4]]")
+            print(nm.tile(a, 2))
+        ```
+        Output:
+        ```
+        [[     1      2      1      2]
+        [     3      4      3      4]]
+        2D-array  Shape: (2, 4)  Strides: (4, 1)  DType: i64  order: C  own data: True
+        ```
     """
     var reps_list: List[Int] = [reps]
     return tile(A, reps_list)
@@ -2423,8 +2694,43 @@ def array_split[
     NDArray[dtype]
 ]:
     """
-    (overload) Same as `split` with explicit boundary indices. See
-    docstring of `split`.
+    Splits an array into sub-arrays at the given boundary indices along
+    `axis`.
+
+    Parameters:
+        dtype: The element type of the array.
+
+    Args:
+        A: A NDArray.
+        indices: Boundary indices along `axis`. Each index starts a new
+            sub-array. Negative values count from the end of the axis, and
+            out-of-range values are clamped, as with Python slice bounds.
+        axis: The axis along which to split. Defaults to 0.
+
+    Returns:
+        A list of `len(indices) + 1` sub-arrays. Some may be empty.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.arange[i64](0, 6, 1)
+            var indices: List[Int] = [2, 4]
+            var parts = nm.array_split(a, indices)
+            for part in parts:
+                print(part)
+        ```
+        Output:
+        ```
+        [     0      1]
+        1D-array  Shape: (2)  Strides: (1)  DType: i64  order: C  own data: True
+        [     2      3]
+        1D-array  Shape: (2)  Strides: (1)  DType: i64  order: C  own data: True
+        [     4      5]
+        1D-array  Shape: (2)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
     return split(A, indices, axis)
 
@@ -3230,6 +3536,35 @@ def delete[
     """
     (overload) Removes a single slice at index `obj` along `axis`. See
     docstring of `delete`.
+
+    Parameters:
+        dtype: The element type of the array.
+
+    Args:
+        A: A NDArray.
+        obj: The index of the slice to remove along `axis`. Supports negative
+            indices.
+        axis: The axis along which to remove the slice. Supports negative
+            indices. If not given, `A` is flattened before removing the
+            element.
+
+    Returns:
+        A copy of `A` with the slice at `obj` removed.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[1, 2, 3, 4]")
+            print(nm.delete(a, 1))
+        ```
+        Output:
+        ```
+        [     1      3      4]
+        1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
     var indices: List[Int] = [obj]
     return delete(A, indices, axis)

@@ -93,6 +93,21 @@ struct Item(
     def __init__(out self):
         """
         Initializes an empty Item.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var empty = Item()
+                print(empty.rank(), len(empty))
+                print(empty.tolist())
+            ```
+            Output:
+            ```
+            0 0
+            []
+            ```
         """
         self.ndim = 0
         self._buf = IndexBuffer()
@@ -104,6 +119,23 @@ struct Item(
 
         Args:
             buf: The IndexBuffer to initialize from.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var buf = IndexBuffer(size=2)
+                buf.init_value(0, 4)
+                buf.init_value(1, 5)
+                var item = Item(buf)
+                print(item.tolist())
+            ```
+            Output:
+            ```
+            [4, 5]
+            ```
         """
         self.ndim = buf.ndim
         self._buf = buf
@@ -117,6 +149,22 @@ struct Item(
 
         Args:
             args: Initial values.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var item = Item(1, 2, 3)
+                var small = Item(UInt8(4), UInt8(5))
+                print(item.tolist())
+                print(small.tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3]
+            [4, 5]
+            ```
         """
         self.ndim = len(args)
         self._buf = IndexBuffer(size=self.ndim)
@@ -134,6 +182,22 @@ struct Item(
 
         Args:
             args: Initial values.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var values = List[Int32]()
+                values.append(7)
+                values.append(8)
+                var item = Item(values)
+                print(item.tolist())
+            ```
+            Output:
+            ```
+            [7, 8]
+            ```
         """
         self.ndim = len(args)
         self._buf = IndexBuffer(size=self.ndim)
@@ -148,6 +212,20 @@ struct Item(
 
         Args:
             args: Initial values.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var values: List[Int] = [4, 5, 6]
+                var item = Item(values)
+                print(item.tolist())
+            ```
+            Output:
+            ```
+            [4, 5, 6]
+            ```
         """
         self.ndim = len(args)
         self._buf = IndexBuffer(size=self.ndim)
@@ -160,6 +238,22 @@ struct Item(
 
         Args:
             args: Initial values.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def make_item(*values: Int) -> Item:
+                return Item(values)
+
+            def main():
+                var item = make_item(3, 1, 4)
+                print(item.tolist())
+            ```
+            Output:
+            ```
+            [3, 1, 4]
+            ```
         """
         self.ndim = len(args)
         self._buf = IndexBuffer(size=self.ndim)
@@ -172,6 +266,19 @@ struct Item(
 
         Args:
             ndim: The length of the Item.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var zeros = Item(ndim=3)
+                print(zeros.tolist())
+            ```
+            Output:
+            ```
+            [0, 0, 0]
+            ```
         """
         self.ndim = ndim
         self._buf = IndexBuffer(size=ndim)
@@ -183,6 +290,23 @@ struct Item(
 
         Args:
             copy: The Item to copy.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main() raises:
+                var a = Item(1, 2, 3)
+                var b = Item(copy=a)
+                b[0] = 9
+                print(a.tolist())
+                print(b.tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3]
+            [9, 2, 3]
+            ```
         """
         self.ndim = copy.ndim
         self._buf = IndexBuffer(size=self.ndim)
@@ -250,6 +374,19 @@ struct Item(
 
         Raises:
             NumojoError: If the load exceeds the bounds of the Item.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main() raises:
+                var item = Item(1, 2, 3, 4)
+                print(item.load[width=2](1))
+            ```
+            Output:
+            ```
+            [2, 3]
+            ```
         """
         if idx < 0 or idx + width > self.ndim:
             raise Error(
@@ -279,6 +416,20 @@ struct Item(
 
         Raises:
             NumojoError: If the store exceeds the bounds of the Item.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main() raises:
+                var item = Item(0, 0, 0)
+                item.store[width=2](1, SIMD[DType.int, 2](7, 8))
+                print(item.tolist())
+            ```
+            Output:
+            ```
+            [0, 7, 8]
+            ```
         """
         if idx < 0 or idx + width > self.ndim:
             raise Error(
@@ -308,6 +459,19 @@ struct Item(
 
         Returns:
             A SIMD vector containing the loaded values.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var item = Item(1, 2, 3)
+                print(item.unsafe_load[width=2](0))
+            ```
+            Output:
+            ```
+            [1, 2]
+            ```
         """
         return self._buf.unsafe_load[width=width](idx)
 
@@ -323,15 +487,78 @@ struct Item(
         Args:
             idx: The starting index to store to.
             value: The SIMD vector to store.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var item = Item(1, 2, 3)
+                item.unsafe_store[width=2](1, SIMD[DType.int, 2](8, 9))
+                print(item.tolist())
+            ```
+            Output:
+            ```
+            [1, 8, 9]
+            ```
         """
         self._buf.unsafe_store[width=width](idx, value)
 
     @always_inline
     def unsafe_get(self, idx: Int) -> Scalar[Self.element_type]:
+        """
+        Get the element at the specified index without bounds checking.
+
+        Args:
+            idx: The index of the element to get.
+
+        Returns:
+            The element at the specified index.
+
+        Notes:
+            No bounds checking is performed. Caller must ensure `idx` is in [0, ndim).
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var item = Item(5, 6, 7)
+                print(item.unsafe_get(2))
+            ```
+            Output:
+            ```
+            7
+            ```
+        """
         return self.unsafe_load[width=1](idx)
 
     @always_inline
     def unsafe_set(mut self, idx: Int, value: Scalar[Self.element_type]):
+        """
+        Set the element at the specified index without bounds checking.
+
+        Args:
+            idx: The index of the element to set.
+            value: The value to store at the specified index.
+
+        Notes:
+            No bounds checking is performed. Caller must ensure `idx` is in [0, ndim).
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var item = Item(5, 6, 7)
+                item.unsafe_set(0, 9)
+                print(item.tolist())
+            ```
+            Output:
+            ```
+            [9, 6, 7]
+            ```
+        """
         self.unsafe_store[width=1](idx, value)
 
     # ===----------------------------------------------------------------------=== #
@@ -348,6 +575,18 @@ struct Item(
 
         Returns:
             A new item with the given axes swapped.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main() raises:
+                print(Item(1, 2, 3).swapaxes(0, 2).tolist())
+            ```
+            Output:
+            ```
+            [3, 2, 1]
+            ```
         """
         var res = self
         var val1 = res[axis1]
@@ -365,6 +604,18 @@ struct Item(
 
         Returns:
             A new Item object with all values concatenated.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                print(Item(1, 2).join(Item(3), Item(4, 5)).tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3, 4, 5]
+            ```
         """
         var bufs = List[IndexBuffer]()
         for i in range(len(others)):
@@ -373,13 +624,25 @@ struct Item(
 
     def extend(self, *values: Int) -> Self:
         """
-        Extend the shape by sizes of extended dimensions.
+        Extend the Item by appending the given values.
 
         Args:
-            values: Sizes of extended dimensions.
+            values: Values to append to the Item.
 
         Returns:
-            A new NDArrayShape object.
+            A new Item with the given values appended.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                print(Item(1, 2).extend(3, 4).tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3, 4]
+            ```
         """
         var new_vals = List[Int]()
         for i in range(self.ndim):
@@ -389,6 +652,20 @@ struct Item(
     def flip(mut self):
         """
         Flip the items in-place.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var item = Item(1, 2, 3)
+                item.flip()
+                print(item.tolist())
+            ```
+            Output:
+            ```
+            [3, 2, 1]
+            ```
         """
         self._buf.flip()
 
@@ -398,6 +675,18 @@ struct Item(
 
         Returns:
             A new item with the items flipped.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                print(Item(1, 2, 3).flipped().tolist())
+            ```
+            Output:
+            ```
+            [3, 2, 1]
+            ```
         """
         return Self(self._buf.flipped())
 
@@ -410,6 +699,18 @@ struct Item(
 
         Returns:
             A new item with the specified axis moved to the end.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                print(Item(1, 2, 3).move_axis_to_end(0).tolist())
+            ```
+            Output:
+            ```
+            [2, 3, 1]
+            ```
         """
         return Self(self._buf.move_axis_to_end(axis))
 
@@ -422,6 +723,18 @@ struct Item(
 
         Returns:
             A new item with the item at the given axis (index) dropped.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main() raises:
+                print(Item(1, 2, 3).pop(1).tolist())
+            ```
+            Output:
+            ```
+            [1, 3]
+            ```
         """
         return Self(self._buf.pop(axis))
 
@@ -435,6 +748,18 @@ struct Item(
 
         Returns:
             The rank (ndim) of the Item.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                print(Item(1, 2, 3).rank())
+            ```
+            Output:
+            ```
+            3
+            ```
         """
         return self.ndim
 
@@ -444,6 +769,18 @@ struct Item(
 
         Returns:
             Sum of all elements in the Item.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                print(Item(1, 2, 3).sum())
+            ```
+            Output:
+            ```
+            6
+            ```
         """
         return self._buf.sum()
 
@@ -453,6 +790,18 @@ struct Item(
 
         Returns:
             Product of all elements in the Item.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                print(Item(2, 3, 4).product())
+            ```
+            Output:
+            ```
+            24
+            ```
         """
         return self._buf.product()
 
@@ -484,6 +833,24 @@ struct Item(
 
         Parameters:
             W: The writer type.
+
+        Args:
+            writer: The writer that receives the string representation.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var item = Item(1, 2, 3)
+                var s = String()
+                item.write_repr_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            numojo.Item(1, 2, 3)
+            ```
         """
         # TODO: Deprecate `__repr__` and move its body directly into this method.
         writer.write(self.__repr__())
@@ -507,6 +874,27 @@ struct Item(
     def write_to[W: Writer](self, mut writer: W):
         """
         Writes the Item representation to a writer.
+
+        Parameters:
+            W: The writer type.
+
+        Args:
+            writer: The writer that receives the Item representation.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var item = Item(1, 2, 3)
+                var s = String()
+                item.write_to(s)
+                print(s.strip())
+            ```
+            Output:
+            ```
+            Coordinates: (1, 2, 3)
+            ```
         """
         writer.write("Coordinates: " + self.__str__() + "  ")
 
@@ -559,6 +947,18 @@ struct Item(
 
         Returns:
             A list containing the Item values.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                print(Item(3, 1, 4).tolist())
+            ```
+            Output:
+            ```
+            [3, 1, 4]
+            ```
         """
         var res = List[Int]()
         for i in range(self.ndim):
@@ -575,6 +975,21 @@ struct Item(
 
         Returns:
             The normalized index.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main():
+                var item = Item(1, 2, 3)
+                print(item.normalize_index(-1))
+                print(item.normalize_index(0))
+            ```
+            Output:
+            ```
+            2
+            0
+            ```
         """
         var norm_idx: Int = index
         if norm_idx < 0:
@@ -627,6 +1042,29 @@ struct _ItemIter[
         item: Pointer[Item, Self.origin],
         length: Int,
     ):
+        """
+        Initialize the iterator over an Item.
+
+        Args:
+            item: Pointer to the Item being iterated over.
+            length: Number of elements in the Item.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.item import Item
+
+            def main() raises:
+                var item = Item(1, 2, 3)
+                for value in item:
+                    print(value)
+            ```
+            Output:
+            ```
+            1
+            2
+            3
+            ```
+        """
         self.index = 0 if Self.forward else length - 1
         self.length = length
         self.item = item

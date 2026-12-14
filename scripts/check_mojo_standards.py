@@ -765,9 +765,7 @@ def split_top_level(block: str) -> list[str]:
         if not p:
             continue
         # Strip leading modifiers.
-        p = re.sub(
-            r"^(var|mut|ref|out|owned|read|deinit|\*\*|\*)\b\s*", "", p
-        ).strip()
+        p = re.sub(r"^(var|mut|ref|out|owned|read|deinit|\*\*|\*)\b\s*", "", p).strip()
         if not p or p in ("self", "*"):
             continue
         if p in ("self",):

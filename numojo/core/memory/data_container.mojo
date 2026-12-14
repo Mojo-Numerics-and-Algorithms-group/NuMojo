@@ -57,6 +57,25 @@ struct Ownership(ImplicitlyCopyable):
     def __init__(out self, value: Bool):
         """
         Initialize Ownership with the given status.
+
+        Args:
+            value: True for managed ownership, False for external ownership.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import Ownership
+
+            def main():
+                var managed = Ownership(True)
+                var external = Ownership(False)
+                print(managed.value, external.value)
+                print(managed == Ownership.Managed, external == Ownership.External)
+            ```
+            Output:
+            ```
+            True False
+            True True
+            ```
         """
         self.value = value
 
@@ -90,6 +109,28 @@ struct Ownership(ImplicitlyCopyable):
     def write_to[W: Writer](self, mut writer: W):
         """
         Write the ownership status as a string to the writer.
+
+        Parameters:
+            W: The type of the writer.
+
+        Args:
+            writer: The writer that receives "Managed" or "External".
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import Ownership
+
+            def main():
+                var s = String()
+                Ownership.Managed.write_to(s)
+                s.write(" / ")
+                Ownership.External.write_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            Managed / External
+            ```
         """
         writer.write(self.__str__())
 
@@ -126,13 +167,26 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
     var size: Int
     """Number of elements in the data array."""
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Constructors and Destructor
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     @always_inline
     def __init__(out self):
         """
         Create an empty, managed DataContainer.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var c = DataContainer[DType.float32]()
+                print(c)
+            ```
+            Output:
+            ```
+            DataContainer(managed, size=0, refcount=1)
+            ```
         """
         self.ptr = Pointer[Scalar[Self.dtype], Self.origin].unsafe_dangling()
         self._refcount = unsafe_alloc[Atomic[UInt64]](1)
@@ -147,6 +201,21 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Args:
             size: Number of elements to allocate (must be non-negative).
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var c = DataContainer[DType.float32](4)
+                print(c)
+                print(len(c))
+            ```
+            Output:
+            ```
+            DataContainer(managed, size=4, refcount=1)
+            4
+            ```
         """
         if size < 0:
             abort("DataContainer: __init__() size must be non-negative")
@@ -181,6 +250,30 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
             ptr: Pointer to an existing data buffer (must be non-null).
             size: Number of elements in the buffer (must be non-negative).
             copy: If True, deep-copy into owned storage.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var buf = unsafe_alloc[Float32](4)
+                for i in range(4):
+                    buf[unsafe_offset=i] = Float32(i)
+                var view = DataContainer[DType.float32](buf, 4)
+                var owned = DataContainer[DType.float32](buf, 4, copy=True)
+                buf[unsafe_offset=2] = 99.0
+                print(view)
+                print(owned)
+                print(view[2], owned[2])
+                buf.unsafe_free()
+            ```
+            Output:
+            ```
+            DataContainer(external, size=4)
+            DataContainer(managed, size=4, refcount=1)
+            99.0 2.0
+            ```
         """
         if size < 0:
             abort("DataContainer: __init__() size must be non-negative")
@@ -218,6 +311,29 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
             size: Number of elements in the buffer.
             refcount: Pointer to the shared atomic reference count.
             ownership: Ownership mode (should be Managed for shared handles).
+
+        Examples:
+            The count is incremented by hand here, as `share()` does, so that
+            the two handles stay balanced. This example reads the private
+            `_refcount` field of `a`, which is an implementation detail; prefer
+            `share()` in user code.
+            ```mojo
+            from std.atomic import Ordering
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var a = DataContainer[DType.float32](4)
+                var refcount = a._refcount
+                _ = refcount[].fetch_add[ordering=Ordering.RELAXED](1)
+                var b = DataContainer[DType.float32](
+                    ptr=a.ptr, size=a.size, refcount=refcount, ownership=a.ownership
+                )
+                print(a.ref_count(), b.ref_count(), a.size)
+            ```
+            Output:
+            ```
+            2 2 4
+            ```
         """
         self.ptr = ptr
         self.size = size
@@ -231,6 +347,22 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Args:
             copy: DataContainer to copy from.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var a = DataContainer[DType.float32](3)
+                a[0] = 1.5
+                var b = DataContainer[DType.float32](copy=a)
+                a[0] = 9.0
+                print(b[0], a[0], b.ref_count())
+            ```
+            Output:
+            ```
+            1.5 9.0 1
+            ```
         """
         self.size = copy.size
         self.ownership = Ownership.Managed
@@ -253,6 +385,21 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Args:
             move: DataContainer to move from.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var a = DataContainer[DType.float32](3)
+                a[1] = 4.0
+                var b = DataContainer[DType.float32](move=a^)
+                print(b.size, b[1], b.ref_count())
+            ```
+            Output:
+            ```
+            3 4.0 1
+            ```
         """
         self.ptr = move.ptr
         self._refcount = move._refcount
@@ -280,9 +427,9 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
             self.ptr.unsafe_free()
         self._refcount.unsafe_free()
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Data Access Methods
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     @always_inline
     def get_ptr(
         ref self,
@@ -292,6 +439,21 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Returns:
             Reference to the data pointer.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var c = DataContainer[DType.float32](4)
+                var p = c.get_ptr()
+                p[unsafe_offset=1] = 7.0
+                print(c[1])
+            ```
+            Output:
+            ```
+            7.0
+            ```
         """
         return self.ptr
 
@@ -305,6 +467,21 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Returns:
             Pointer to the element at the given offset.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var c = DataContainer[DType.float32](4)
+                c[2] = 5.5
+                var p = c.offset(2)
+                print(p[unsafe_offset=0])
+            ```
+            Output:
+            ```
+            5.5
+            ```
         """
         return self.ptr.unsafe_offset(offset)
 
@@ -354,6 +531,21 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Notes:
             No bounds checking is performed. Caller must ensure there are enough elements from `offset`.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var c = DataContainer[DType.float32](4)
+                for i in range(4):
+                    c[i] = Float32(i + 1)
+                print(c.load[width=2](1))
+            ```
+            Output:
+            ```
+            [2.0, 3.0]
+            ```
         """
         return self.ptr.unsafe_load[width=width](offset)
 
@@ -373,12 +565,26 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Notes:
             No bounds checking is performed. Caller must ensure there are enough elements from `offset`.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var c = DataContainer[DType.float32](4)
+                c.store[width=2](0, SIMD[DType.float32, 2](9.0, 8.0))
+                print(c[0], c[1])
+            ```
+            Output:
+            ```
+            9.0 8.0
+            ```
         """
         self.ptr.unsafe_store[width=width](offset, value)
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Trait Implementations
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     @always_inline
     def __len__(self) -> Int:
         """
@@ -403,6 +609,32 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
     @always_inline
     def write_to[W: Writer](self, mut writer: W):
+        """
+        Write a description of the container to the writer.
+
+        The description has the same form as `__str__`.
+
+        Parameters:
+            W: The type of the writer.
+
+        Args:
+            writer: The writer that receives the description.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var c = DataContainer[DType.float32](4)
+                var s = String()
+                c.write_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            DataContainer(managed, size=4, refcount=1)
+            ```
+        """
         if self.ownership == Ownership.External:
             writer.write("DataContainer(external, size=")
             writer.write(String(self.size))
@@ -414,9 +646,9 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
             writer.write(String(self.ref_count()))
             writer.write(")")
 
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Reference Counting and Sharing
-    # ===----------------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     @always_inline
     def is_refcounted(ref self) -> Bool:
         """
@@ -424,6 +656,23 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Returns:
             True if refcounting is enabled, False otherwise.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.data_container import DataContainer
+
+            def main():
+                var managed = DataContainer[DType.float32](4)
+                var buf = unsafe_alloc[Float32](4)
+                var external = DataContainer[DType.float32](buf, 4)
+                print(managed.is_refcounted(), external.is_refcounted())
+                buf.unsafe_free()
+            ```
+            Output:
+            ```
+            True False
+            ```
         """
         return self.ownership == Ownership.Managed
 
@@ -434,6 +683,22 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Returns:
             The current reference count if refcounting is enabled, or 0 if not.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.data_container import DataContainer
+
+            def main() raises:
+                var a = DataContainer[DType.float32](4)
+                print(a.ref_count())
+                var b = a.share()
+                print(a.ref_count(), b.ref_count(), a.size)
+            ```
+            Output:
+            ```
+            1
+            2 2 4
+            ```
         """
         if not self.is_refcounted():
             return 0
@@ -449,6 +714,29 @@ struct DataContainer[dtype: DType](Copyable & Sized & Writable):
 
         Raises:
             NumojoError: If the container is externally managed.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.data_container import DataContainer
+
+            def main() raises:
+                var a = DataContainer[DType.float32](4)
+                var b = a.share()
+                print(a.ref_count(), b.ref_count(), a.size)
+                var buf = unsafe_alloc[Float32](4)
+                var ext = DataContainer[DType.float32](buf, 4)
+                try:
+                    var _c = ext.share()
+                except:
+                    print("share() raised for external data")
+                buf.unsafe_free()
+            ```
+            Output:
+            ```
+            2 2 4
+            share() raised for external data
+            ```
         """
         if self.ownership == Ownership.External or not self.is_refcounted():
             raise Error(

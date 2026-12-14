@@ -176,10 +176,55 @@ struct DeviceSpec(
     """Zero-based device index. CPU always uses id 0."""
 
     def __init__(out self):
+        """Initialize a CPU device spec.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import DeviceSpec
+
+            def main():
+                var spec = DeviceSpec()
+                print(spec.name(), spec.is_cpu(), spec.id)
+            ```
+            Output:
+            ```
+            cpu True 0
+            ```
+        """
         self.backend = "cpu"
         self.id = 0
 
     def __init__(out self, backend: String, id: Int) raises:
+        """Initialize a device spec from a backend name and device index.
+
+        Only "cpu", "cuda", "rocm", and "mps" are accepted. A CPU spec requires index 0.
+        This constructor does not check that the hardware is present.
+
+        Args:
+            backend: Canonical backend name: "cpu", "cuda", "rocm", or "mps".
+            id: Zero-based device index.
+
+        Raises:
+            NumojoError: If the backend is unsupported, the index is negative, or a CPU spec has a nonzero index.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import DeviceSpec
+
+            def main() raises:
+                var gpu = DeviceSpec("cuda", 1)
+                print(gpu.name(), gpu.backend_id())
+                try:
+                    _ = DeviceSpec("cpu", 2)
+                except:
+                    print("rejected cpu id 2")
+            ```
+            Output:
+            ```
+            cuda:1 1
+            rejected cpu id 2
+            ```
+        """
         if backend == "cpu":
             if id != 0:
                 raise Error(
@@ -221,12 +266,69 @@ struct DeviceSpec(
         spec.id = id
 
     def is_cpu(self) -> Bool:
+        """Check whether this spec refers to the CPU backend.
+
+        Returns:
+            True if the backend is "cpu".
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import DeviceSpec
+
+            def main() raises:
+                print(DeviceSpec().is_cpu())
+                print(DeviceSpec("mps", 0).is_cpu())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
+        """
         return self.backend == "cpu"
 
     def is_gpu(self) -> Bool:
+        """Check whether this spec refers to a GPU backend.
+
+        Returns:
+            True if the backend is not "cpu".
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import DeviceSpec
+
+            def main() raises:
+                print(DeviceSpec().is_gpu())
+                print(DeviceSpec("mps", 0).is_gpu())
+            ```
+            Output:
+            ```
+            False
+            True
+            ```
+        """
         return not self.is_cpu()
 
     def backend_id(self) -> Int:
+        """Return the numeric identifier of this spec's backend.
+
+        Returns:
+            0 for CPU, 1 for CUDA, 2 for ROCm, 3 for MPS, and -1 for an unknown backend.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import DeviceSpec
+
+            def main() raises:
+                print(DeviceSpec().backend_id(), DeviceSpec("cuda", 0).backend_id())
+                print(DeviceSpec("rocm", 0).backend_id(), DeviceSpec("mps", 0).backend_id())
+            ```
+            Output:
+            ```
+            0 1
+            2 3
+            ```
+        """
         if self.backend == "cpu":
             return 0
         if self.backend == "cuda":
@@ -238,6 +340,25 @@ struct DeviceSpec(
         return -1
 
     def name(self) -> String:
+        """Return the device name of this spec.
+
+        Returns:
+            "cpu" for the CPU backend, or "<backend>:<id>" for a GPU backend.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import DeviceSpec
+
+            def main() raises:
+                print(DeviceSpec().name())
+                print(DeviceSpec("cuda", 2).name())
+            ```
+            Output:
+            ```
+            cpu
+            cuda:2
+            ```
+        """
         if self.backend == "cpu":
             return "cpu"
         return self.backend + ":" + String(self.id)
@@ -249,6 +370,28 @@ struct DeviceSpec(
         return self.__str__()
 
     def write_to[W: Writer](self, mut writer: W):
+        """Write the device name of this spec to a writer.
+
+        Parameters:
+            W: The writer type.
+
+        Args:
+            writer: The writer to write to.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import DeviceSpec
+
+            def main() raises:
+                var text = String()
+                DeviceSpec("cuda", 2).write_to(text)
+                print(text)
+            ```
+            Output:
+            ```
+            cuda:2
+            ```
+        """
         writer.write(self.__str__())
 
     def __eq__(self, other: Self) -> Bool:
@@ -269,6 +412,30 @@ struct DeviceHandle[device: Device](Copyable, Movable, Writable):
     var context: DeviceContext[]
 
     def __init__(out self) raises:
+        """Create a handle for the shared context of the GPU `device`.
+
+        Raises:
+            NumojoError: If `device` is not available on the current system.
+
+        Constraints:
+            `device` must be a GPU device.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device, DeviceHandle
+
+            def main():
+                try:
+                    var handle = DeviceHandle[Device.CUDA]()
+                    print(handle.is_gpu())
+                except:
+                    print("no CUDA device")
+            ```
+            Output:
+            ```
+            no CUDA device
+            ```
+        """
         comptime assert (
             Self._requires_gpu
         ), "DeviceHandle is only for GPU devices."
@@ -286,33 +453,217 @@ struct DeviceHandle[device: Device](Copyable, Movable, Writable):
         self.context = shared_device_context[Self.device]()
 
     def __init__(out self, var context: DeviceContext[]):
+        """Create a handle that takes ownership of an existing `DeviceContext`.
+
+        Args:
+            context: The runtime context to own.
+
+        Constraints:
+            `device` must be a GPU device.
+
+        Examples:
+            ```mojo
+            from max.gpu.host import DeviceContext
+            from numojo.core.accelerator.device import Device, DeviceHandle
+
+            def wrap(var context: DeviceContext) -> DeviceHandle[Device.CUDA]:
+                return DeviceHandle[Device.CUDA](context^)
+
+            def main() raises:
+                if not Device.CUDA.is_available():
+                    print("no CUDA device")
+                else:
+                    var handle = wrap(DeviceContext(0))
+                    print(handle.is_gpu())
+            ```
+            Output:
+            ```
+            no CUDA device
+            ```
+        """
         comptime assert (
             Self._requires_gpu
         ), "DeviceHandle is only for GPU devices."
         self.context = context^
 
     def __init__(out self, *, copy: Self):
+        """Create a handle that shares the context of another handle.
+
+        Args:
+            copy: The handle to copy.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device, DeviceHandle
+
+            def main():
+                try:
+                    var handle = DeviceHandle[Device.CUDA]()
+                    var copied = DeviceHandle[Device.CUDA](copy=handle)
+                    print(copied.is_gpu())
+                except:
+                    print("no CUDA device")
+            ```
+            Output:
+            ```
+            no CUDA device
+            ```
+        """
         self.context = copy.context.copy()
 
     def __init__(out self, *, deinit move: Self):
+        """Create a handle by moving the context out of another handle.
+
+        Args:
+            move: The handle to move from. It is consumed by the move.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device, DeviceHandle
+
+            def main():
+                try:
+                    var handle = DeviceHandle[Device.CUDA]()
+                    var moved = handle^
+                    print(moved.is_gpu())
+                except:
+                    print("no CUDA device")
+            ```
+            Output:
+            ```
+            no CUDA device
+            ```
+        """
         self.context = move.context^
 
     def __str__(self) -> String:
         return "DeviceHandle(" + Self.device.device_name() + ", context=True)"
 
     def write_to[W: Writer](self, mut writer: W):
+        """Write a text description of this handle to a writer.
+
+        Parameters:
+            W: The writer type.
+
+        Args:
+            writer: The writer to write to.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device, DeviceHandle
+
+            def main():
+                try:
+                    var handle = DeviceHandle[Device.CUDA]()
+                    var text = String()
+                    handle.write_to(text)
+                    print(text)
+                except:
+                    print("no CUDA device")
+            ```
+            Output:
+            ```
+            no CUDA device
+            ```
+        """
         writer.write(self.__str__())
 
     def is_cpu(self) -> Bool:
+        """Check whether this handle refers to the CPU.
+
+        Returns:
+            Always False, since a `DeviceHandle` always refers to a GPU.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device, DeviceHandle
+
+            def main():
+                try:
+                    var handle = DeviceHandle[Device.CUDA]()
+                    print(handle.is_cpu())
+                except:
+                    print("no CUDA device")
+            ```
+            Output:
+            ```
+            no CUDA device
+            ```
+        """
         return False
 
     def is_gpu(self) -> Bool:
+        """Check whether this handle refers to a GPU.
+
+        Returns:
+            Always True, since a `DeviceHandle` always refers to a GPU.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device, DeviceHandle
+
+            def main():
+                try:
+                    var handle = DeviceHandle[Device.CUDA]()
+                    print(handle.is_gpu())
+                except:
+                    print("no CUDA device")
+            ```
+            Output:
+            ```
+            no CUDA device
+            ```
+        """
         return True
 
     def device_context(self) -> DeviceContext[]:
+        """Return a copy of the runtime context owned by this handle.
+
+        Returns:
+            A `DeviceContext` sharing the same underlying device context.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device, DeviceHandle
+
+            def main():
+                try:
+                    var handle = DeviceHandle[Device.CUDA]()
+                    _ = handle.device_context()
+                    print("context obtained")
+                except:
+                    print("no CUDA device")
+            ```
+            Output:
+            ```
+            no CUDA device
+            ```
+        """
         return self.context.copy()
 
     def synchronize(self) raises:
+        """Block until all work queued on the device has completed.
+
+        Raises:
+            NumojoError: If synchronization with the underlying device context fails.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device, DeviceHandle
+
+            def main():
+                try:
+                    var handle = DeviceHandle[Device.CUDA]()
+                    handle.synchronize()
+                    print("synchronized")
+                except:
+                    print("no CUDA device")
+            ```
+            Output:
+            ```
+            no CUDA device
+            ```
+        """
         self.context.synchronize()
 
 
@@ -352,9 +703,9 @@ struct Device(
     var id: Int
     """Zero-based device index on the backend."""
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Comptime device constants
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     comptime CPU = Device._unchecked_init(type="cpu", name="", id=0)
     """CPU device."""
@@ -365,12 +716,28 @@ struct Device(
     comptime MPS = Device._unchecked_init(type="gpu", name="mps", id=0)
     """Apple Metal GPU device."""
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Constructors
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     def __init__(out self):
-        """Initialize a default CPU device."""
+        """Initialize a default CPU device.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                var device = Device()
+                print(device)
+                print(device.is_cpu())
+            ```
+            Output:
+            ```
+            Device(type='cpu', name='', id=0)
+            True
+            ```
+        """
         self.spec = DeviceSpec()
         self.type = "cpu"
         self.name = ""
@@ -386,7 +753,20 @@ struct Device(
             text: A device string to parse.
 
         Raises:
-            Error on invalid device string format.
+            NumojoError: If `text` is not a valid device string or names an unavailable GPU backend.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main() raises:
+                var device = Device("cpu")
+                print(device.device_name(), device.is_cpu())
+            ```
+            Output:
+            ```
+            cpu True
+            ```
         """
         self = Device.parse_device_string(text)
 
@@ -399,6 +779,27 @@ struct Device(
             type: Device type, must be "cpu" or "gpu".
             name: Backend name ("" for CPU; "cuda", "rocm", or "mps" for GPU).
             id: Zero-based device index (must be 0 for CPU, >= 0 for GPU).
+
+        Raises:
+            NumojoError: If the type, name, or index is invalid, or if the requested GPU backend is not available.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main() raises:
+                var cpu = Device("cpu", "", 0)
+                print(cpu)
+                try:
+                    _ = Device("cpu", "", 1)
+                except:
+                    print("rejected cpu id 1")
+            ```
+            Output:
+            ```
+            Device(type='cpu', name='', id=0)
+            rejected cpu id 1
+            ```
         """
         if type != "cpu" and type != "gpu":
             raise Error(
@@ -518,14 +919,37 @@ struct Device(
 
     @staticmethod
     def from_spec(spec: DeviceSpec) raises -> Device:
-        """Validate and construct a `Device` from a canonical spec."""
+        """Validate and construct a `Device` from a canonical spec.
+
+        Args:
+            spec: The device spec to convert.
+
+        Returns:
+            The `Device` described by `spec`.
+
+        Raises:
+            NumojoError: If `spec` names a GPU backend that is not available.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device, DeviceSpec
+
+            def main() raises:
+                var device = Device.from_spec(DeviceSpec())
+                print(device)
+            ```
+            Output:
+            ```
+            Device(type='cpu', name='', id=0)
+            ```
+        """
         if spec.is_cpu():
             return Device.CPU
         return Device(type="gpu", name=spec.backend, id=spec.id)
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Trait implementations
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     def __str__(self) -> String:
         """Return a human-readable string representation.
@@ -553,13 +977,27 @@ struct Device(
         return self.__str__()
 
     def write_repr_to[W: Writer](self, mut writer: W):
-        """Write the string representation to a writer.
+        """Write the repr-style string representation to a writer.
 
         Parameters:
             W: The writer type.
 
         Args:
             writer: The writer to write to.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                var text = String()
+                Device.CPU.write_repr_to(text)
+                print(text)
+            ```
+            Output:
+            ```
+            Device(type='cpu', name='', id=0)
+            ```
         """
         writer.write(self.__str__())
 
@@ -571,6 +1009,20 @@ struct Device(
 
         Args:
             writer: The writer to write to.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                var text = String()
+                Device.CUDA.write_to(text)
+                print(text)
+            ```
+            Output:
+            ```
+            Device(type='gpu', name='cuda', id=0)
+            ```
         """
         writer.write(self.__str__())
 
@@ -600,15 +1052,27 @@ struct Device(
         """
         return not self.__eq__(other)
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Instance methods
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     def is_cpu(self) -> Bool:
         """Check if this is a CPU device.
 
         Returns:
             True if the device type is "cpu".
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                print(Device.CPU.is_cpu(), Device.CUDA.is_cpu())
+            ```
+            Output:
+            ```
+            True False
+            ```
         """
         return self.type == "cpu"
 
@@ -617,6 +1081,18 @@ struct Device(
 
         Returns:
             True if the device type is "gpu".
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                print(Device.CPU.is_gpu(), Device.MPS.is_gpu())
+            ```
+            Output:
+            ```
+            False True
+            ```
         """
         return self.type == "gpu"
 
@@ -625,23 +1101,88 @@ struct Device(
 
         Returns:
             0 for CPU, 1 for CUDA, 2 for ROCm, 3 for MPS, and -1 for unknown.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                print(Device.CPU.backend_id(), Device.CUDA.backend_id())
+                print(Device.ROCM.backend_id(), Device.MPS.backend_id())
+            ```
+            Output:
+            ```
+            0 1
+            2 3
+            ```
         """
         return self.spec.backend_id()
 
     def device_name(self) -> String:
-        """Return device string.
+        """Return the device string of this device.
 
         Returns:
             "cpu" for CPU devices and "<backend>:<id>" for GPU devices.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                print(Device.CPU.device_name())
+                print(Device.MPS.device_name())
+            ```
+            Output:
+            ```
+            cpu
+            mps:0
+            ```
         """
         return self.spec.name()
 
     def same_backend(self, other: Self) -> Bool:
-        """Check if two devices use the same execution backend."""
+        """Check if two devices use the same execution backend.
+
+        Args:
+            other: The device to compare against.
+
+        Returns:
+            True if both devices use the same backend. The device index is ignored.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                print(Device.CPU.same_backend(Device.CPU))
+                print(Device.CPU.same_backend(Device.MPS))
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
+        """
         return self.spec.backend == other.spec.backend
 
     def is_default_index(self) -> Bool:
-        """Check if this device uses index 0."""
+        """Check if this device uses index 0.
+
+        Returns:
+            True if the device index is 0.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                print(Device.CPU.is_default_index())
+            ```
+            Output:
+            ```
+            True
+            ```
+        """
         return self.id == 0
 
     def is_available(self) -> Bool:
@@ -649,6 +1190,20 @@ struct Device(
 
         Returns:
             True if the device hardware is present. CPU always returns True.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                print(Device.CPU.is_available())
+                print(Device.CUDA.is_available())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
         if self.type == "cpu":
             return True
@@ -661,9 +1216,9 @@ struct Device(
                 return CompilationTarget().is_apple_gpu()
         return False
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Static methods
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     @staticmethod
     def default_device() raises -> Device:
@@ -671,6 +1226,19 @@ struct Device(
 
         Returns:
             A `Device` for the first available GPU backend, or `Device.CPU`.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main() raises:
+                var device = Device.default_device()
+                print(device.is_available())
+            ```
+            Output:
+            ```
+            True
+            ```
         """
         var backend: String
         try:
@@ -684,13 +1252,28 @@ struct Device(
     def available_gpu() raises -> String:
         """Return the name of the best available GPU backend.
 
-        Checks in order: CUDA → ROCm → MPS.
+        Checks in order: CUDA, ROCm, MPS.
 
         Returns:
             "cuda", "rocm", or "mps" depending on available hardware.
 
         Raises:
-            NumojoError if no GPU accelerator is detected.
+            NumojoError: If no GPU accelerator is detected.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                try:
+                    print(Device.available_gpu())
+                except:
+                    print("no GPU accelerator")
+            ```
+            Output:
+            ```
+            mps
+            ```
         """
 
         comptime if CompilationTarget().is_nvidia_gpu():
@@ -714,6 +1297,20 @@ struct Device(
 
         Returns:
             A formatted multi-line string of available devices.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main():
+                print(Device.available_devices())
+            ```
+            Output:
+            ```
+
+              • Device(type='cpu', name='', id=0) (Default CPU device)
+              • Device(type='gpu', name='mps', id=0) (Apple Metal GPU)
+            ```
         """
         var result: String = "\n"
         result += "  • " + String(Device.CPU) + " (Default CPU device)\n"
@@ -755,8 +1352,26 @@ struct Device(
             The parsed and validated `Device`.
 
         Raises:
-            Error for invalid strings, unavailable GPU backends, or invalid
-            device indices.
+            NumojoError: For invalid strings, unavailable GPU backends, or invalid device indices.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+
+            def main() raises:
+                print(Device.parse_device_string("cpu"))
+                print(Device.parse_device_string("cpu:0").is_cpu())
+                try:
+                    _ = Device.parse_device_string("tpu:0")
+                except:
+                    print("unsupported")
+            ```
+            Output:
+            ```
+            Device(type='cpu', name='', id=0)
+            True
+            unsupported
+            ```
         """
         if text == "cpu":
             return Device.CPU
@@ -862,6 +1477,20 @@ def is_accelerator_available[device: Device]() -> Bool:
     Returns:
         True if the device is a GPU and its backend hardware is available.
         Always returns False for CPU or unknown backends.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device, is_accelerator_available
+
+        def main():
+            print(is_accelerator_available[Device.CPU]())
+            print(is_accelerator_available[Device.CUDA]())
+        ```
+        Output:
+        ```
+        False
+        False
+        ```
     """
 
     comptime if device.type != "gpu":

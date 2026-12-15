@@ -18,6 +18,11 @@ Exports
 - `AcceleratorNDArray`: Device-aware N-dimensional array type.
 - `AcceleratorNDArrayView`: Borrowed device-aware N-dimensional array view.
 - `NDArrayLike`: Common read-only array interface.
+- `empty`, `empty_like`: Create uninitialized accelerator arrays.
+- `full`, `full_like`: Create accelerator arrays filled with a value.
+- `zeros`, `zeros_like`: Create zero-filled accelerator arrays.
+- `ones`, `ones_like`: Create ones-filled accelerator arrays.
+- `arange`: Create accelerator arrays of evenly spaced values.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -66,12 +71,30 @@ struct AcceleratorNDArray[
     comptime DeviceType = Self.device
     comptime Writable = True
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Lifecycle
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline("nodebug")
     def __init__(out self):
+        """Create an empty array with no allocated storage.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = AcceleratorNDArray[DType.float32, Device.CPU]()
+                print(a.size(), a.ndim(), a.flags.OWNDATA)
+            ```
+            Output:
+            ```
+            0 0 False
+            ```
+        """
         self._buf = AcceleratorDataContainer[Self.dtype, Self.device]()
         self._layout = NDLayout()
         self.flags = Flags(
@@ -83,6 +106,33 @@ struct AcceleratorNDArray[
 
     @always_inline("nodebug")
     def __init__(out self, shape: Shape, order: String = "C") raises:
+        """Create an array of the given shape with uninitialized storage.
+
+        Args:
+            shape: The shape of the array.
+            order: Memory order, either `"C"` or `"F"`.
+
+        Raises:
+            NumojoError: If `order` is not `"C"` or `"F"`.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = AcceleratorNDArray[DType.float32, Device.CPU](Shape(2, 3))
+                print(a.shape().__str__())
+                print(a.strides().__str__())
+            ```
+            Output:
+            ```
+            [2, 3]
+            [3, 1]
+            ```
+        """
         self._layout = NDLayout(shape, order=order)
         self._buf = AcceleratorDataContainer[Self.dtype, Self.device](
             self._layout.size
@@ -96,10 +146,64 @@ struct AcceleratorNDArray[
 
     @always_inline("nodebug")
     def __init__(out self, shape: List[Int], order: String = "C") raises:
+        """Create an array from a list of dimension sizes.
+
+        Args:
+            shape: The dimension sizes of the array.
+            order: Memory order, either `"C"` or `"F"`.
+
+        Raises:
+            NumojoError: If `order` is not `"C"` or `"F"`. Also raised for an invalid dimension.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = AcceleratorNDArray[DType.float32, Device.CPU]([2, 3])
+                print(a.shape().__str__())
+                print(a.size())
+            ```
+            Output:
+            ```
+            [2, 3]
+            6
+            ```
+        """
         self = Self(shape=Shape(shape), order=order)
 
     @always_inline("nodebug")
     def __init__(out self, *shape: Int, order: String = "C") raises:
+        """Create an array from variadic dimension sizes.
+
+        Args:
+            shape: The dimension sizes of the array.
+            order: Memory order, either `"C"` or `"F"`.
+
+        Raises:
+            NumojoError: If `order` is not `"C"` or `"F"`. Also raised for an invalid dimension.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = AcceleratorNDArray[DType.float32, Device.CPU](2, 3)
+                print(a.shape().__str__())
+                print(a.size())
+            ```
+            Output:
+            ```
+            [2, 3]
+            6
+            ```
+        """
         var dimensions = List[Int](capacity=len(shape))
         for dimension in shape:
             dimensions.append(dimension)
@@ -113,6 +217,47 @@ struct AcceleratorNDArray[
         offset: Int,
         flags: Flags,
     ) raises:
+        """Create an array with an explicit layout and flags.
+
+        Args:
+            shape: The shape of the array.
+            strides: The strides of the array, in elements.
+            offset: The offset of the first element, in elements.
+            flags: The flags to attach to the array.
+
+        Raises:
+            NumojoError: If the shape, strides, and offset do not form a valid layout.
+
+        Examples:
+            The storage is allocated from the layout size and is not initialized; `flags` is stored as given, without validation against the layout.
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray
+            from numojo.core.layout.ndlayout import Shape, Strides
+            from numojo.core.layout.flags import Flags
+
+
+            def main() raises:
+                var flags = Flags(
+                    c_contiguous=True,
+                    f_contiguous=False,
+                    owndata=True,
+                    writeable=True,
+                )
+                var a = AcceleratorNDArray[DType.float32, Device.CPU](
+                    Shape(2, 3), Strides(3, 1), 0, flags
+                )
+                print(a.shape().__str__())
+                print(a.strides().__str__())
+                print(a.flags.C_CONTIGUOUS)
+            ```
+            Output:
+            ```
+            [2, 3]
+            [3, 1]
+            True
+            ```
+        """
         self._layout = NDLayout(shape, strides, offset)
         self._buf = AcceleratorDataContainer[Self.dtype, Self.device](
             self._layout.size
@@ -121,12 +266,57 @@ struct AcceleratorNDArray[
 
     @always_inline("nodebug")
     def __init__(out self, *, copy: Self):
+        """Create a deep copy of another array.
+
+        Args:
+            copy: The array to copy.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = ones[DType.float32, Device.CPU](2, 2)
+                var b = AcceleratorNDArray[DType.float32, Device.CPU](copy=a)
+                b.itemset(0, 5.0)
+                print(a.item(0), b.item(0))
+            ```
+            Output:
+            ```
+            1.0 5.0
+            ```
+        """
         self._layout = copy._layout.copy()
         self.flags = copy.flags
         self._buf = copy._buf.copy()
 
     @always_inline("nodebug")
     def __init__(out self, *, deinit move: Self):
+        """Create an array by taking over the storage of another array.
+
+        Args:
+            move: The array to move from.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = ones[DType.float32, Device.CPU](2, 2)
+                var b = a^
+                print(b.shape().__str__(), b.item(0))
+            ```
+            Output:
+            ```
+            [2, 2] 1.0
+            ```
+        """
         self._layout = move._layout^
         self.flags = move.flags
         self._buf = move._buf^
@@ -459,9 +649,9 @@ struct AcceleratorNDArray[
         """
         return self._layout.offset
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Representation
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     def _as_cpu_ndarray_for_display(self) raises -> NDArray[Self.dtype]:
         var shape = self._layout.shape_list()
@@ -518,6 +708,32 @@ struct AcceleratorNDArray[
         return self.__str__()
 
     def write_to[W: Writer](self, mut writer: W):
+        """Write the string representation of the array to a writer.
+
+        Parameters:
+            W: The writer type.
+
+        Args:
+            writer: The writer that receives the text.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = ones[DType.float32, Device.CPU](2, 2)
+                print(a)
+            ```
+            Output:
+            ```
+            [[1.0000 1.0000]
+            [1.0000 1.0000]]
+            2D-array  Shape: [2, 2]  Strides: [2, 1]  DType: f32  order: C  own data: True  device: cpu
+            ```
+        """
         writer.write(self.__str__())
 
     def __len__(self) -> Int:
@@ -525,14 +741,56 @@ struct AcceleratorNDArray[
             return 1
         return self._layout.unsafe_shape_at(0)
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Device helpers
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     def is_cpu(self) -> Bool:
+        """Return whether the array lives on a CPU device.
+
+        Returns:
+            `True` if `device` is a CPU device, otherwise `False`.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = zeros[DType.float32, Device.CPU](2)
+                print(a.is_cpu(), a.is_gpu())
+            ```
+            Output:
+            ```
+            True False
+            ```
+        """
         return Self.device.type == "cpu"
 
     def is_gpu(self) -> Bool:
+        """Return whether the array lives on a GPU device.
+
+        Returns:
+            `True` if `device` is a GPU device, otherwise `False`.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = zeros[DType.float32, Device.CPU](2)
+                print(a.is_cpu(), a.is_gpu())
+            ```
+            Output:
+            ```
+            True False
+            ```
+        """
         return Self.device.type == "gpu"
 
     @always_inline("nodebug")
@@ -641,7 +899,27 @@ struct AcceleratorNDArray[
     def device_context(
         self,
     ) -> DeviceContext[]:
-        """Return the `DeviceContext` backing this array's GPU storage."""
+        """Return the `DeviceContext` backing this array's GPU storage.
+
+        Returns:
+            The device context shared by this array's GPU storage.
+
+        Notes:
+            Only available when `device.type == "gpu"`; calling it on a CPU
+            array is a compile-time error. No GPU is available where this
+            documentation was written, so the example below was not run.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import zeros
+
+            def main() raises:
+                var a = zeros[DType.float32, Device.CUDA](2)
+                var ctx = a.device_context()
+                ctx.synchronize()
+            ```
+        """
         comptime assert (
             Self.device.type == "gpu"
         ), "This method is only valid for GPU devices"
@@ -660,14 +938,60 @@ struct AcceleratorNDArray[
             self._buf.device_storage.unsafe_value().handle.synchronize()
 
     def num_elements(self) -> Int:
+        """Return the number of elements in the array.
+
+        Returns:
+            The total number of logical elements.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = zeros[DType.float32, Device.CPU](2, 3)
+                print(a.num_elements())
+            ```
+            Output:
+            ```
+            6
+            ```
+        """
         return self.size()
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Indexing and scalar access
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline("nodebug")
     def normalize(self, index: Int, dim: Int) -> Int:
+        """Wrap a possibly negative index into the range of an axis.
+
+        Args:
+            index: The index, where negative values count from the end.
+            dim: The size of the axis.
+
+        Returns:
+            `index + dim` if `index` is negative, otherwise `index`. The result is not bounds-checked.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = zeros[DType.float32, Device.CPU](2, 3)
+                print(a.normalize(-1, 3), a.normalize(1, 3))
+            ```
+            Output:
+            ```
+            2 1
+            ```
+        """
         return index if index >= 0 else index + dim
 
     @always_inline("nodebug")
@@ -682,6 +1006,35 @@ struct AcceleratorNDArray[
         return self._layout.flat_position(flat_index)
 
     def item(self, flat_index: Int) raises -> Scalar[Self.dtype]:
+        """Return the element at a flat (row-major) index.
+
+        Args:
+            flat_index: The flat index of the element in logical order.
+
+        Returns:
+            The element at `flat_index`.
+
+        Raises:
+            NumojoError: If `flat_index` is out of range, or if the array is on a GPU device. Call `to_host()` first for GPU arrays.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, arange
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](6.0)
+                print(a.item(4))
+                print(a.item(-1))
+            ```
+            Output:
+            ```
+            4.0
+            5.0
+            ```
+        """
         comptime if Self.device.type == "cpu":
             var off = self._flat_offset(flat_index)
             return self._buf[off]
@@ -698,6 +1051,36 @@ struct AcceleratorNDArray[
             )
 
     def item(self, *indices: Int) raises -> Scalar[Self.dtype]:
+        """Return the element at the given multi-dimensional indices.
+
+        Args:
+            indices: One index per axis; negative values count from the end.
+
+        Returns:
+            The element at the given position.
+
+        Raises:
+            NumojoError: If the number of indices differs from `ndim`, an index is out of range, or the array is on a GPU device. Call `to_host()` first for GPU arrays.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = zeros[DType.float32, Device.CPU](2, 3)
+                a.itemset(5, 9.0)
+                print(a.item(1, 2))
+                print(a.item(-1, -1))
+            ```
+            Output:
+            ```
+            9.0
+            9.0
+            ```
+        """
         if len(indices) != self.ndim():
             raise Error(
                 NumojoError(
@@ -740,6 +1123,32 @@ struct AcceleratorNDArray[
             )
 
     def itemset(mut self, flat_index: Int, value: Scalar[Self.dtype]) raises:
+        """Set the element at a flat (row-major) index.
+
+        Args:
+            flat_index: The flat index of the element in logical order.
+            value: The value to store.
+
+        Raises:
+            NumojoError: If `flat_index` is out of range, or if the array is on a GPU device. Modify a host copy and call `to_device()` instead.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = zeros[DType.float32, Device.CPU](2, 2)
+                a.itemset(3, 7.0)
+                print(a.item(3))
+            ```
+            Output:
+            ```
+            7.0
+            ```
+        """
         comptime if Self.device.type == "cpu":
             var off = self._flat_offset(flat_index)
             self._buf[off] = value
@@ -934,11 +1343,37 @@ struct AcceleratorNDArray[
                 )
             )
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Host/Device transfer
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     def to_host(self) raises -> AcceleratorNDArray[Self.dtype, Device.CPU]:
+        """Copy the array to a CPU-resident array.
+
+        Returns:
+            A new CPU array with the same layout and contents.
+
+        Raises:
+            NumojoError: If the copy fails.
+
+        Examples:
+            For a GPU array the device-to-host copy is synchronized before returning. The GPU path cannot run on a machine without a GPU, so the example below uses a CPU array.
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = ones[DType.float32, Device.CPU](2)
+                var h = a.to_host()
+                print(h.shape().__str__(), h.item(1), h.is_cpu())
+            ```
+            Output:
+            ```
+            [2] 1.0 True
+            ```
+        """
         var out = AcceleratorNDArray[Self.dtype, Device.CPU](shape=self.shape())
         out._layout = self._layout.copy()
         out.flags = self.flags
@@ -959,6 +1394,35 @@ struct AcceleratorNDArray[
     def to_device[
         target: Device
     ](self,) raises -> AcceleratorNDArray[Self.dtype, target]:
+        """Copy the array to the target device.
+
+        Parameters:
+            target: The destination device.
+
+        Returns:
+            A new array on `target` with the same layout and contents.
+
+        Raises:
+            NumojoError: If the copy fails.
+
+        Examples:
+            The data is staged through a host copy. The GPU path cannot run on a machine without a GPU, so the example below uses a CPU target.
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = ones[DType.float32, Device.CPU](2)
+                var b = a.to_device[Device.CPU]()
+                print(b.shape().__str__(), b.item(0), b.is_cpu())
+            ```
+            Output:
+            ```
+            [2] 1.0 True
+            ```
+        """
         comptime if target.type == "cpu":
             var host = self.to_host()
             var out = AcceleratorNDArray[Self.dtype, target](shape=host.shape())
@@ -983,11 +1447,39 @@ struct AcceleratorNDArray[
     def to[
         target: Device
     ](self,) raises -> AcceleratorNDArray[Self.dtype, target]:
+        """Copy the array to the target device. Alias of `to_device`.
+
+        Parameters:
+            target: The destination device.
+
+        Returns:
+            A new array on `target` with the same layout and contents.
+
+        Raises:
+            NumojoError: If the copy fails.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones
+            from numojo.core.layout.ndlayout import Shape
+
+
+            def main() raises:
+                var a = ones[DType.float32, Device.CPU](2)
+                var b = a.to[Device.CPU]()
+                print(b.shape().__str__(), b.item(0))
+            ```
+            Output:
+            ```
+            [2] 1.0
+            ```
+        """
         return self.to_device[target]()
 
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
     # Elementwise operations
-    # ===------------------------------------------------------------------=== #
+    # ===----------------------------------------------------------------------=== #
 
     def _binary_op[
         op_code: Int, op_name: StaticString
@@ -1093,11 +1585,30 @@ struct AcceleratorNDArray[
         return self._binary_op[kernels.DIV, "division"](other)
 
     def sum(self) raises -> Scalar[Self.dtype]:
-        """Sum of all elements in the array. Requires a densely contiguous
-        array (no broadcasting or strided views yet).
+        """Sum all elements of the array.
+
+        Requires a densely contiguous array (no broadcasting or strided views
+        yet).
+
+        Returns:
+            The sum of all elements.
 
         Raises:
-            NumojoError: If the array is not contiguous.
+            NumojoError: If the array is not C-contiguous.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](5.0)
+                print(a.sum())
+            ```
+            Output:
+            ```
+            10.0
+            ```
         """
         if not self.flags.C_CONTIGUOUS:
             raise Error(
@@ -1181,7 +1692,39 @@ def empty[
 ](shape: Shape, order: String = "C") raises -> AcceleratorNDArray[
     dtype, device
 ]:
-    """Create an uninitialized accelerator array on `device`."""
+    """Create an uninitialized accelerator array.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The shape of the array.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        The contents are uninitialized; do not read them before writing.
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, empty
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = empty[DType.float32, Device.CPU](Shape(2, 3))
+            print(a.shape().__str__(), a.size())
+        ```
+        Output:
+        ```
+        [2, 3] 6
+        ```
+    """
     return AcceleratorNDArray[dtype, device](shape=shape, order=order)
 
 
@@ -1190,14 +1733,78 @@ def empty[
 ](shape: List[Int], order: String = "C") raises -> AcceleratorNDArray[
     dtype, device
 ]:
-    """Create an uninitialized accelerator array on `device`."""
+    """Create an uninitialized accelerator array.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The dimension sizes of the array.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        The contents are uninitialized; do not read them before writing.
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, empty
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = empty[DType.float32, Device.CPU]([2, 3])
+            print(a.shape().__str__(), a.size())
+        ```
+        Output:
+        ```
+        [2, 3] 6
+        ```
+    """
     return empty[dtype, device](Shape(shape), order=order)
 
 
 def empty[
     dtype: DType = DType.float64, device: Device = Device.CPU
 ](*shape: Int, order: String = "C") raises -> AcceleratorNDArray[dtype, device]:
-    """Create an uninitialized accelerator array on `device`."""
+    """Create an uninitialized accelerator array.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The dimension sizes of the array.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        The contents are uninitialized; do not read them before writing.
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, empty
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = empty[DType.float32, Device.CPU](2, 3)
+            print(a.shape().__str__(), a.size())
+        ```
+        Output:
+        ```
+        [2, 3] 6
+        ```
+    """
     var dimensions = List[Int](capacity=len(shape))
     for dimension in shape:
         dimensions.append(dimension)
@@ -1211,7 +1818,41 @@ def full[
     fill_value: Scalar[dtype],
     order: String = "C",
 ) raises -> AcceleratorNDArray[dtype, device]:
-    """Create an accelerator array filled with `fill_value`."""
+    """Create an accelerator array filled with a value.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The shape of the array.
+        fill_value: The value to fill the array with.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, full
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = full[DType.float32, Device.CPU](Shape(2, 2), 7.0)
+            print(a)
+        ```
+        Output:
+        ```
+        [[7.0000 7.0000]
+        [7.0000 7.0000]]
+        2D-array  Shape: [2, 2]  Strides: [2, 1]  DType: f32  order: C  own data: True  device: cpu
+        ```
+    """
     comptime if device.type == "cpu":
         var out = AcceleratorNDArray[dtype, device](shape=shape, order=order)
         for i in range(out.size()):
@@ -1229,7 +1870,39 @@ def full[
     fill_value: Scalar[dtype],
     order: String = "C",
 ) raises -> AcceleratorNDArray[dtype, device]:
-    """Create an accelerator array filled with `fill_value`."""
+    """Create an accelerator array filled with a value.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The dimension sizes of the array.
+        fill_value: The value to fill the array with.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, full
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = full[DType.float32, Device.CPU]([2, 2], 7.0)
+            print(a.shape().__str__(), a.item(3))
+        ```
+        Output:
+        ```
+        [2, 2] 7.0
+        ```
+    """
     return full[dtype, device](Shape(shape), fill_value, order=order)
 
 
@@ -1238,7 +1911,40 @@ def zeros[
 ](shape: Shape, order: String = "C") raises -> AcceleratorNDArray[
     dtype, device
 ]:
-    """Create an accelerator array filled with zeros."""
+    """Create an accelerator array filled with zeros.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The shape of the array.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = zeros[DType.float32, Device.CPU](Shape(2, 2))
+            print(a)
+        ```
+        Output:
+        ```
+        [[0.0000 0.0000]
+        [0.0000 0.0000]]
+        2D-array  Shape: [2, 2]  Strides: [2, 1]  DType: f32  order: C  own data: True  device: cpu
+        ```
+    """
     return full[dtype, device](shape, Scalar[dtype](0), order=order)
 
 
@@ -1247,14 +1953,76 @@ def zeros[
 ](shape: List[Int], order: String = "C") raises -> AcceleratorNDArray[
     dtype, device
 ]:
-    """Create an accelerator array filled with zeros."""
+    """Create an accelerator array filled with zeros.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The dimension sizes of the array.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = zeros[DType.float32, Device.CPU]([2, 2])
+            print(a.shape().__str__(), a.sum())
+        ```
+        Output:
+        ```
+        [2, 2] 0.0
+        ```
+    """
     return zeros[dtype, device](Shape(shape), order=order)
 
 
 def zeros[
     dtype: DType = DType.float64, device: Device = Device.CPU
 ](*shape: Int, order: String = "C") raises -> AcceleratorNDArray[dtype, device]:
-    """Create an accelerator array filled with zeros."""
+    """Create an accelerator array filled with zeros.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The dimension sizes of the array.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = zeros[DType.float32, Device.CPU](2, 2)
+            print(a.shape().__str__(), a.sum())
+        ```
+        Output:
+        ```
+        [2, 2] 0.0
+        ```
+    """
     var dimensions = List[Int](capacity=len(shape))
     for dimension in shape:
         dimensions.append(dimension)
@@ -1266,7 +2034,40 @@ def ones[
 ](shape: Shape, order: String = "C") raises -> AcceleratorNDArray[
     dtype, device
 ]:
-    """Create an accelerator array filled with ones."""
+    """Create an accelerator array filled with ones.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The shape of the array.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = ones[DType.float32, Device.CPU](Shape(2, 2))
+            print(a)
+        ```
+        Output:
+        ```
+        [[1.0000 1.0000]
+        [1.0000 1.0000]]
+        2D-array  Shape: [2, 2]  Strides: [2, 1]  DType: f32  order: C  own data: True  device: cpu
+        ```
+    """
     return full[dtype, device](shape, Scalar[dtype](1), order=order)
 
 
@@ -1275,14 +2076,76 @@ def ones[
 ](shape: List[Int], order: String = "C") raises -> AcceleratorNDArray[
     dtype, device
 ]:
-    """Create an accelerator array filled with ones."""
+    """Create an accelerator array filled with ones.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The dimension sizes of the array.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = ones[DType.float32, Device.CPU]([2, 2])
+            print(a.shape().__str__(), a.sum())
+        ```
+        Output:
+        ```
+        [2, 2] 4.0
+        ```
+    """
     return ones[dtype, device](Shape(shape), order=order)
 
 
 def ones[
     dtype: DType = DType.float64, device: Device = Device.CPU
 ](*shape: Int, order: String = "C") raises -> AcceleratorNDArray[dtype, device]:
-    """Create an accelerator array filled with ones."""
+    """Create an accelerator array filled with ones.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        shape: The dimension sizes of the array.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = ones[DType.float32, Device.CPU](2, 2)
+            print(a.shape().__str__(), a.sum())
+        ```
+        Output:
+        ```
+        [2, 2] 4.0
+        ```
+    """
     var dimensions = List[Int](capacity=len(shape))
     for dimension in shape:
         dimensions.append(dimension)
@@ -1294,7 +2157,40 @@ def empty_like[
 ](
     a: AcceleratorNDArray[dtype, device], order: String = "C"
 ) raises -> AcceleratorNDArray[dtype, device]:
-    """Create an uninitialized accelerator array with `a`'s shape and device."""
+    """Create an uninitialized array with the shape and device of `a`.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        a: The array whose shape is reused.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        The contents are uninitialized; do not read them before writing.
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones, empty_like
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = ones[DType.float32, Device.CPU](2, 3)
+            var b = empty_like(a)
+            print(b.shape().__str__(), b.is_cpu())
+        ```
+        Output:
+        ```
+        [2, 3] True
+        ```
+    """
     return empty[dtype, device](a.shape(), order=order)
 
 
@@ -1303,7 +2199,39 @@ def zeros_like[
 ](
     a: AcceleratorNDArray[dtype, device], order: String = "C"
 ) raises -> AcceleratorNDArray[dtype, device]:
-    """Create a zeros accelerator array with `a`'s shape and device."""
+    """Create a zero-filled array with the shape and device of `a`.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        a: The array whose shape is reused.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, ones, zeros_like
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = ones[DType.float32, Device.CPU](2, 3)
+            var b = zeros_like(a)
+            print(b.shape().__str__(), b.sum())
+        ```
+        Output:
+        ```
+        [2, 3] 0.0
+        ```
+    """
     return zeros[dtype, device](a.shape(), order=order)
 
 
@@ -1312,7 +2240,39 @@ def ones_like[
 ](
     a: AcceleratorNDArray[dtype, device], order: String = "C"
 ) raises -> AcceleratorNDArray[dtype, device]:
-    """Create a ones accelerator array with `a`'s shape and device."""
+    """Create a ones-filled array with the shape and device of `a`.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        a: The array whose shape is reused.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros, ones_like
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = zeros[DType.float32, Device.CPU](2, 3)
+            var b = ones_like(a)
+            print(b.shape().__str__(), b.sum())
+        ```
+        Output:
+        ```
+        [2, 3] 6.0
+        ```
+    """
     return ones[dtype, device](a.shape(), order=order)
 
 
@@ -1323,7 +2283,40 @@ def full_like[
     fill_value: Scalar[dtype],
     order: String = "C",
 ) raises -> AcceleratorNDArray[dtype, device]:
-    """Create a filled accelerator array with `a`'s shape and device."""
+    """Create a filled array with the shape and device of `a`.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        a: The array whose shape is reused.
+        fill_value: The value to fill the array with.
+        order: Memory order, either `"C"` or `"F"`.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, zeros, full_like
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = zeros[DType.float32, Device.CPU](2, 3)
+            var b = full_like(a, 2.0)
+            print(b.shape().__str__(), b.sum())
+        ```
+        Output:
+        ```
+        [2, 3] 12.0
+        ```
+    """
     return full[dtype, device](a.shape(), fill_value, order=order)
 
 
@@ -1334,7 +2327,40 @@ def arange[
     stop: Scalar[dtype],
     step: Scalar[dtype] = Scalar[dtype](1),
 ) raises -> AcceleratorNDArray[dtype, device]:
-    """Create an accelerator array with evenly spaced values."""
+    """Create an accelerator array of evenly spaced values.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        start: The first value.
+        stop: The exclusive end of the range.
+        step: The spacing between values.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If the array cannot be created.
+
+    Examples:
+        The length is `Int((stop - start) / step)`. A zero `step` is not checked.
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, arange
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](1.0, 10.0, 3.0)
+            print(a.shape().__str__(), a.item(0), a.item(1), a.item(2))
+        ```
+        Output:
+        ```
+        [3] 1.0 4.0 7.0
+        ```
+    """
     var num = Int((stop - start) / step)
     comptime if device.type == "cpu":
         var out = AcceleratorNDArray[dtype, device](Shape([num]))
@@ -1351,5 +2377,37 @@ def arange[
 def arange[
     dtype: DType = DType.float64, device: Device = Device.CPU
 ](stop: Scalar[dtype]) raises -> AcceleratorNDArray[dtype, device]:
-    """Create an accelerator array with values from zero to `stop`."""
+    """Create an accelerator array with values from zero to `stop`.
+
+    Parameters:
+        dtype: The data type of the array elements.
+        device: The device that stores the array data.
+
+    Args:
+        stop: The exclusive end of the range.
+
+    Returns:
+        A new array on `device`.
+
+    Raises:
+        NumojoError: If the array cannot be created.
+
+    Examples:
+        Equivalent to `arange(0, stop, 1)`.
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import AcceleratorNDArray, arange
+        from numojo.core.layout.ndlayout import Shape
+
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](4.0)
+            print(a)
+        ```
+        Output:
+        ```
+        [0.0000 1.0000 2.0000 3.0000]
+        1D-array  Shape: [4]  Strides: [1]  DType: f32  order: C  own data: True  device: cpu
+        ```
+    """
     return arange[dtype, device](Scalar[dtype](0), stop, Scalar[dtype](1))

@@ -26,6 +26,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # Stdlib
 # ===----------------------------------------------------------------------=== #
+from std.os import abort
 from std.algorithm import vectorize
 from max.algorithm import parallelize
 from std.sys.info import num_performance_cores, size_of
@@ -6787,7 +6788,15 @@ struct _NDArrayIter[
     def __iter__(self) -> Self:
         return self.copy()
 
-    def __next__(mut self) raises -> NDArray[Self.dtype]:
+    def __next__(mut self) raises StopIteration -> NDArray[Self.dtype]:
+        if not self.__has_next__():
+            raise StopIteration()
+        try:
+            return self._next_in_bounds()
+        except e:
+            abort(String(e))
+
+    def _next_in_bounds(mut self) raises -> NDArray[Self.dtype]:
         var result = NDArray[Self.dtype](self.shape.pop(self.dimension))
         var current_index = self.index
 
@@ -7035,7 +7044,15 @@ struct _NDAxisIter[
         else:
             return self.index
 
-    def __next__(mut self) raises -> NDArray[Self.dtype]:
+    def __next__(mut self) raises StopIteration -> NDArray[Self.dtype]:
+        if not self.__has_next__():
+            raise StopIteration()
+        try:
+            return self._next_in_bounds()
+        except e:
+            abort(String(e))
+
+    def _next_in_bounds(mut self) raises -> NDArray[Self.dtype]:
         var res = NDArray[Self.dtype](Shape(self.size_of_item))
         var current_index = self.index
 
@@ -7337,7 +7354,15 @@ struct _NDIter[
         else:
             return False
 
-    def __next__(mut self) raises -> Scalar[Self.dtype]:
+    def __next__(mut self) raises StopIteration -> Scalar[Self.dtype]:
+        if not self.__has_next__():
+            raise StopIteration()
+        try:
+            return self._next_in_bounds()
+        except e:
+            abort(String(e))
+
+    def _next_in_bounds(mut self) raises -> Scalar[Self.dtype]:
         var current_index = self.index
         self.index += 1
 

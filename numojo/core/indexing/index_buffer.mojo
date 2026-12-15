@@ -1488,7 +1488,15 @@ struct _IndexBufferIter[
         else:
             return self.index >= 0
 
-    def __next__(mut self) raises -> Scalar[Self.dtype]:
+    def __next__(mut self) raises StopIteration -> Scalar[Self.dtype]:
+        if not self.__has_next__():
+            raise StopIteration()
+        try:
+            return self._next_in_bounds()
+        except e:
+            abort(String(e))
+
+    def _next_in_bounds(mut self) raises -> Scalar[Self.dtype]:
         comptime if Self.forward:
             var current_index = self.index
             self.index += 1

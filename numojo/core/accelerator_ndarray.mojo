@@ -640,8 +640,11 @@ struct AcceleratorNDArray[
 
     def device_context(
         self,
-    ) -> DeviceContext[] where Self.device.type == "gpu":
+    ) -> DeviceContext[]:
         """Return the `DeviceContext` backing this array's GPU storage."""
+        comptime assert (
+            Self.device.type == "gpu"
+        ), "This method is only valid for GPU devices"
         return self._buf.device_storage.unsafe_value().handle.device_context()
 
     def synchronize(self) raises:

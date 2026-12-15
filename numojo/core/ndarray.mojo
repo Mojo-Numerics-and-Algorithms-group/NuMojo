@@ -4563,7 +4563,7 @@ struct NDArray[dtype: DType = DType.float64](
             var out: String = String("[") + padding
             if (not summarize) or (n_items == edge):
                 for i in range(n_items):
-                    var value = self.load[width=1](
+                    var value = self.unsafe_load[width=1](
                         offset + i * self.strides[dimension]
                     )
                     out += format_value(value, options)
@@ -4572,7 +4572,7 @@ struct NDArray[dtype: DType = DType.float64](
                 out += padding + "]"
             else:
                 for i in range(edge):
-                    var value = self.load[width=1](
+                    var value = self.unsafe_load[width=1](
                         offset + i * self.strides[dimension]
                     )
                     out += format_value(value, options)
@@ -4580,7 +4580,7 @@ struct NDArray[dtype: DType = DType.float64](
                         out += separator
                 out += separator + String("...") + separator
                 for i in range(n_items - edge, n_items):
-                    var value = self.load[width=1](
+                    var value = self.unsafe_load[width=1](
                         offset + i * self.strides[dimension]
                     )
                     out += format_value(value, options)

@@ -3426,6 +3426,20 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             print("Cannot convert array to string", e)
             return ""
 
+    def _unsafe_load_physical(self, index: Int) -> ComplexSIMD[Self.cdtype]:
+        """Loads the element at a stride-resolved offset from the view start.
+
+        Args:
+            index: The offset in elements. May be negative for reversed views.
+
+        Returns:
+            The element at the offset.
+        """
+        return ComplexSIMD[Self.cdtype](
+            re=self._re.unsafe_load[width=1](index),
+            im=self._im.unsafe_load[width=1](index),
+        )
+
     def _array_to_string(
         self,
         dimension: Int,
@@ -3459,7 +3473,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             var out: String = String("[") + padding
             if (not summarize) or (n_items == edge):
                 for i in range(n_items):
-                    var value = self.load[width=1](
+                    var value = self._unsafe_load_physical(
                         offset + i * self.strides[dimension]
                     )
                     out += format_value(value, options)
@@ -3468,7 +3482,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
                 out += padding + "]"
             else:
                 for i in range(edge):
-                    var value = self.load[width=1](
+                    var value = self._unsafe_load_physical(
                         offset + i * self.strides[dimension]
                     )
                     out += format_value(value, options)
@@ -3476,7 +3490,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
                         out += separator
                 out += separator + String("...") + separator
                 for i in range(n_items - edge, n_items):
-                    var value = self.load[width=1](
+                    var value = self._unsafe_load_physical(
                         offset + i * self.strides[dimension]
                     )
                     out += format_value(value, options)

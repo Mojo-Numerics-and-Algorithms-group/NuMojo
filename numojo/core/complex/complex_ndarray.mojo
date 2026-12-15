@@ -4290,16 +4290,17 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
     def max(self) raises -> ComplexSIMD[Self.cdtype]:
         """
-        Find the complex element with maximum magnitude.
+        Find the maximum complex element (lexicographic order).
 
         Returns:
-            The complex element with the largest magnitude.
+            The largest element, comparing real parts, then imaginary parts.
 
         Raises:
             NumojoError: If the array is empty.
 
         Notes:
-            Returns the element with maximum |z| = sqrt(re^2 + im^2).
+            Complex values are ordered by real part, then by imaginary part, as in
+            NumPy. This is not an ordering by magnitude.
 
         Examples:
             ```mojo
@@ -4380,16 +4381,17 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
     def min(self) raises -> ComplexSIMD[Self.cdtype]:
         """
-        Find the complex element with minimum magnitude.
+        Find the minimum complex element (lexicographic order).
 
         Returns:
-            The complex element with the smallest magnitude.
+            The smallest element, comparing real parts, then imaginary parts.
 
         Raises:
             NumojoError: If the array is empty.
 
         Notes:
-            Returns the element with minimum |z| = sqrt(re^2 + im^2).
+            Complex values are ordered by real part, then by imaginary part, as in
+            NumPy. This is not an ordering by magnitude.
 
         Examples:
             ```mojo
@@ -4470,16 +4472,17 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
     def argmax(self) raises -> Int:
         """
-        Return the index of the element with maximum magnitude.
+        Return the index of the maximum element (lexicographic order).
 
         Returns:
-            Index (flattened) of the element with largest magnitude.
+            Index (flattened) of the largest element.
 
         Raises:
             NumojoError: If the array is empty.
 
         Notes:
-            Compares by magnitude: |z| = sqrt(re^2 + im^2).
+            Complex values are ordered by real part, then by imaginary part, as in
+            NumPy. This is not an ordering by magnitude.
 
         Examples:
             ```mojo
@@ -4564,16 +4567,17 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
     def argmin(self) raises -> Int:
         """
-        Return the index of the element with minimum magnitude.
+        Return the index of the minimum element (lexicographic order).
 
         Returns:
-            Index (flattened) of the element with smallest magnitude.
+            Index (flattened) of the smallest element.
 
         Raises:
             NumojoError: If the array is empty.
 
         Notes:
-            Compares by magnitude: |z| = sqrt(re^2 + im^2).
+            Complex values are ordered by real part, then by imaginary part, as in
+            NumPy. This is not an ordering by magnitude.
 
         Examples:
             ```mojo

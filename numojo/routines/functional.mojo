@@ -10,26 +10,25 @@ Functional (numojo.routines.functional).
 ========================================
 Functional programming utilities for array operations.
 
-Implements functional utilities for NDArray operations such as `apply_along_axis`,
-allowing application of functions along array axes.
+Callbacks receive one-dimensional slices. Reductions visit empty slices when
+the selected axis has length zero. Shape-preserving operations skip empty
+arrays. Parallel calls propagate the first failure in logical slice order.
 
 Exports
 -------
 - `apply_along_axis_reduce`: Apply a reducing function along an axis.
 - `apply_along_axis_reduce_with_dtype`: Apply a reducing function with explicit return dtype.
 - `apply_along_axis_reduce_to_int`: Apply a reducing function returning integers.
-- `apply_along_axis_preserve`: Apply a shape-preserving function along an axis.
-- `apply_along_axis_inplace`: Apply a shape-preserving function in place.
-- `apply_along_axis_indices`: Apply a function returning an index array along
-  an axis.
+- `apply_along_axis_preserve`: Transform slices without changing shape.
+- `apply_along_axis_inplace`: Write successful slices back to the input.
+- `apply_along_axis_indices`: Return integer indices with the input shape.
 """
 
 # ===----------------------------------------------------------------------=== #
 # Stdlib
 # ===----------------------------------------------------------------------=== #
-from std.algorithm.functional import vectorize
 from std.memory import unsafe_memcpy
-from std.sys import simd_width_of
+from std.sys.info import num_performance_cores
 
 # ===----------------------------------------------------------------------=== #
 # External
@@ -39,64 +38,107 @@ from max.algorithm import parallelize
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.layout import Flags, NDArrayShape, NDArrayStrides
+from numojo.core.error import NumojoError
+from numojo.core.layout import NDArrayShape, NDArrayStrides
 from numojo.core.ndarray import NDArray
-from numojo.routines.creation import _0darray, arange
-
-# ===----------------------------------------------------------------------=== #
-# Apply Along Axis
-# ===----------------------------------------------------------------------=== #
-
-# The following overloads of `apply_along_axis` are for the case when the
-# dimension of the input array is reduced.
+from numojo.routines.creation import _0darray
 
 
-# def apply_along_axis[
-#     dtype: DType,
-#     func1d: def[dtype_func: DType](NDArray[dtype_func]) raises thin -> Scalar[
-#         dtype_func
-#     ],
-# ](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
-#     """
-#     Applies a function to a NDArray by axis and reduce that dimension.
-#     When the array is 1-d, the returned array will be a 0-d array.
+def _normalize_axis(axis: Int, ndim: Int) raises -> Int:
+    var normalized = axis + ndim if axis < 0 else axis
+    if normalized < 0 or normalized >= ndim:
+        raise Error(
+            NumojoError(
+                category="index",
+                message=String(
+                    "Axis ({}) is not in valid range [{}, {})."
+                ).format(axis, -ndim, ndim),
+                location="apply_along_axis",
+            )
+        )
+    return normalized
 
-#     Parameters:
-#         dtype: The data type of the input NDArray elements.
-#         func1d: The function to apply to the NDArray.
 
-#     Args:
-#         a: The NDArray to apply the function to.
-#         axis: The axis to apply the function to.
+def _dispatch_axis_slices(
+    count: Int, callback: Some[def(Int) raises -> None], serial: Bool = False
+) raises:
+    if count == 0:
+        return
 
-#     Returns:
-#         The NDArray with the function applied to the input NDArray by axis.
-#     """
+    var tasks = 1 if serial else min(count, max(1, num_performance_cores()))
+    if tasks == 1:
+        for i in range(count):
+            callback(i)
+        return
 
-#     # The iterator along the axis
-#     var iterator = a.iter_along_axis(axis=axis)
-#     # The final output array will have 1 less dimension than the input array
-#     var res: NDArray[dtype]
+    # MAX requires a non-raising worker. Each chunk writes its own slot and
+    # stops at its first failure. Scanning contiguous chunks after the join
+    # selects the earliest failing slice regardless of completion order.
+    var errors = List[Optional[Error]](length=tasks, fill=None)
+    var slots = errors.unsafe_ptr()
+    var chunk_size = count // tasks
+    var extra = count % tasks
 
-#     if a.ndim == 1:
-#         res = _0darray[dtype](0)
-#         (res._buf.ptr).init_pointee_copy(func1d[dtype](a))
+    def worker(chunk: Int) {callback, slots, chunk_size, extra}:
+        var start = chunk * chunk_size + min(chunk, extra)
+        var end = start + chunk_size + Int(chunk < extra)
+        try:
+            for i in range(start, end):
+                callback(i)
+        except err:
+            slots[unsafe_offset=chunk] = err^
 
-#     else:
-#         res = NDArray[dtype](a.shape.pop(axis=axis))
+    parallelize(worker, tasks)
+    for i in range(tasks):
+        if errors[i]:
+            raise errors[i].take()
 
-#         @parameter
-#         def parallelized_func(i: Int):
-#             try:
-#                 (res._buf.ptr + i).init_pointee_copy(
-#                     func1d[dtype](iterator.ith(i))
-#                 )
-#             except e:
-#                 print("Error in parallelized_func", e)
 
-#         parallelize[parallelized_func](a.size // a.shape[axis])
+def _apply_axis_slices[
+    dtype: DType
+](
+    a: NDArray[dtype],
+    axis: Int,
+    count: Int,
+    callback: Some[def(Int, NDArray[dtype]) raises -> None],
+) raises:
+    if count == 0:
+        return
 
-#     return res^
+    if a.shape[axis] == 0:
+        # The iterator requires a nonzero extent, but an existing slice can be empty.
+        def apply_empty(i: Int) raises {callback}:
+            callback(i, NDArray[dtype](NDArrayShape(0)))
+
+        _dispatch_axis_slices(count, apply_empty)
+    else:
+        var iterator = a.iter_along_axis(axis=axis)
+
+        def apply_slice(i: Int) raises {iterator, callback}:
+            callback(i, iterator.ith(i))
+
+        _dispatch_axis_slices(count, apply_slice)
+
+
+def _reduce_axis[
+    dtype: DType, returned_dtype: DType
+](
+    a: NDArray[dtype],
+    axis: Int,
+    reduce: Some[def(NDArray[dtype]) raises -> Scalar[returned_dtype]],
+) raises -> NDArray[returned_dtype]:
+    var normalized = _normalize_axis(axis, a.ndim)
+    if a.ndim == 1:
+        return _0darray[returned_dtype](reduce(a))
+
+    var result = NDArray[returned_dtype](a.shape.pop(axis=normalized))
+    var dst = result.unsafe_ptr()
+
+    def apply(i: Int, slice: NDArray[dtype]) raises {dst, reduce}:
+        dst[unsafe_offset=i] = reduce(slice)
+
+    _apply_axis_slices(a, normalized, result.size, apply)
+    return result^
 
 
 def apply_along_axis_reduce_to_int[
@@ -111,6 +153,9 @@ def apply_along_axis_reduce_to_int[
     call collapsing that line to a single `DType.int` value. When `a`
     is 1-D, the result is a 0-d array. Used as the backend for
     `argmax`/`argmin`'s axis overloads.
+
+    If callbacks fail, raises the error from the first failing slice in
+    logical order.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
@@ -147,27 +192,10 @@ def apply_along_axis_reduce_to_int[
     ```
     """
 
-    # The iterator along the axis
-    var iterator = a.iter_along_axis(axis=axis)
-    # The final output array will have 1 less dimension than the input array
-    var res: NDArray[DType.int]
+    def reduce(slice: NDArray[dtype]) raises -> Scalar[DType.int]:
+        return func1d[dtype](slice)
 
-    if a.ndim == 1:
-        res = _0darray[DType.int](0)
-        res.unsafe_set(0, func1d[dtype](a))
-
-    else:
-        res = NDArray[DType.int](a.shape.pop(axis=axis))
-
-        def parallelized_func(i: Int) {mut res, iterator}:
-            try:
-                res.unsafe_set(i, func1d[dtype](iterator.ith(i)))
-            except e:
-                print("Error in parallelized_func", e)
-
-        parallelize(parallelized_func, a.size // a.shape[axis])
-
-    return res^
+    return _reduce_axis[dtype, DType.int](a, axis, reduce)
 
 
 def apply_along_axis_reduce[
@@ -182,6 +210,9 @@ def apply_along_axis_reduce[
     call collapsing that line to a single `Scalar[dtype]` value. When
     `a` is 1-D, the result is a 0-d array. Used as the backend for
     `max`/`min`'s axis overloads, among others.
+
+    If callbacks fail, raises the error from the first failing slice in
+    logical order.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
@@ -212,39 +243,11 @@ def apply_along_axis_reduce[
         print(result)  # [6.0, 15.0]
     ```
     """
-    # The iterator along the axis
-    # The final output array will have 1 less dimension than the input array
-    var res: NDArray[dtype]
 
-    if a.ndim == 1:
-        res = _0darray[dtype](0)
-        res.unsafe_set(0, func1d[dtype](a))
+    def reduce(slice: NDArray[dtype]) raises -> Scalar[dtype]:
+        return func1d[dtype](slice)
 
-    else:
-        var new_shape = a.shape.pop(axis=axis)
-        res = NDArray[dtype](new_shape)
-        var iterator = a.iter_along_axis(axis=axis)
-
-        # for i in range(a.size // a.shape[axis]):
-        #     var ith = iterator.ith(i)
-        #     var func_result = func1d[dtype](ith)
-        #     res._buf.store(i, func_result)
-
-        def parallelized_func(i: Int) {mut res, iterator}:
-            try:
-                res.unsafe_set(i, func1d[dtype](iterator.ith(i)))
-            except e:
-                print("Error in parallelized_func", e)
-            # try:
-            #     (res._buf.ptr + i).init_pointee_copy(
-            #         func1d[dtype](iterator.ith(i))
-            #     )
-            # except e:
-            #     print("Error in parallelized_func", e)
-
-        parallelize(parallelized_func, a.size // a.shape[axis])
-
-    return res^
+    return _reduce_axis[dtype, dtype](a, axis, reduce)
 
 
 def apply_along_axis_reduce_with_dtype[
@@ -261,6 +264,9 @@ def apply_along_axis_reduce_with_dtype[
     `func1d` once per 1-D line along `axis` (in parallel). When `a` is
     1-D, the result is a 0-d array. Used as the backend for `mean`'s
     and `var`'s axis overloads, among others.
+
+    If callbacks fail, raises the error from the first failing slice in
+    logical order.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
@@ -297,33 +303,90 @@ def apply_along_axis_reduce_with_dtype[
     ```
     """
 
-    # The iterator along the axis
-    var iterator = a.iter_along_axis(axis=axis)
-    # The final output array will have 1 less dimension than the input array
-    var res: NDArray[returned_dtype]
+    def reduce(slice: NDArray[dtype]) raises -> Scalar[returned_dtype]:
+        return func1d[dtype, returned_dtype](slice)
 
-    if a.ndim == 1:
-        res = _0darray[returned_dtype](0)
-        res.unsafe_set(0, func1d[dtype, returned_dtype](a))
-
-    else:
-        res = NDArray[returned_dtype](a.shape.pop(axis=axis))
-
-        def parallelized_func(i: Int) {mut res, iterator}:
-            try:
-                res.unsafe_set(
-                    i, func1d[dtype, returned_dtype](iterator.ith(i))
-                )
-            except e:
-                print("Error in parallelized_func", e)
-
-        parallelize(parallelized_func, a.size // a.shape[axis])
-
-    return res^
+    return _reduce_axis[dtype, returned_dtype](a, axis, reduce)
 
 
-# The following overloads of `apply_along_axis` are for the case when the
-# dimension of the input array is not reduced.
+def _store_axis_slice[
+    dtype: DType, origin: MutOrigin
+](
+    dst: Pointer[Scalar[dtype], origin],
+    i: Int,
+    axis: Int,
+    shape: NDArrayShape,
+    strides: NDArrayStrides,
+    contiguous: Bool,
+    slice: NDArray[dtype],
+) raises:
+    var extent = shape[axis]
+    if slice.ndim != 1 or slice.size != extent:
+        raise Error(
+            NumojoError(
+                category="shape",
+                message=(
+                    "Axis callback must return a 1D array matching the slice"
+                    " length."
+                ),
+                location="apply_along_axis",
+            )
+        )
+
+    var src_stride = slice.strides[0]
+    var dst_stride = strides[axis]
+
+    if contiguous:
+        var dest = dst.unsafe_offset(i * extent)
+        if src_stride == 1:
+            unsafe_memcpy(dest=dest, src=slice.unsafe_ptr(), count=extent)
+        else:
+            for j in range(extent):
+                dest[unsafe_offset=j] = slice.unsafe_get(j * src_stride)
+        return
+
+    # The slice index enumerates the other axes in C order. Use the actual
+    # destination strides so in-place updates also work on views.
+    var offset = 0
+    var remaining = i
+    for dim in range(shape.ndim - 1, -1, -1):
+        if dim != axis:
+            offset += (remaining % shape[dim]) * strides[dim]
+            remaining //= shape[dim]
+
+    for j in range(extent):
+        dst[unsafe_offset=offset + j * dst_stride] = slice.unsafe_get(
+            j * src_stride
+        )
+
+
+def _transform_axis[
+    dtype: DType, returned_dtype: DType
+](
+    a: NDArray[dtype],
+    axis: Int,
+    transform: Some[def(NDArray[dtype]) raises -> NDArray[returned_dtype]],
+) raises -> NDArray[returned_dtype]:
+    var normalized = _normalize_axis(axis, a.ndim)
+    var result = NDArray[returned_dtype](a.shape)
+    if a.size == 0:
+        return result^
+
+    var count = a.size // a.shape[normalized]
+    var shape = result.shape
+    var strides = result.strides
+    var contiguous = normalized == result.ndim - 1
+    var dst = result.unsafe_ptr()
+
+    def apply(
+        i: Int, slice: NDArray[dtype]
+    ) raises {dst, normalized, shape, strides, contiguous, transform}:
+        _store_axis_slice(
+            dst, i, normalized, shape, strides, contiguous, transform(slice)
+        )
+
+    _apply_axis_slices(a, normalized, count, apply)
+    return result^
 
 
 def apply_along_axis_preserve[
@@ -337,6 +400,9 @@ def apply_along_axis_preserve[
     Calls `func1d` once per 1-D line along `axis` (in parallel), each
     call returning a new line of the same length; the result has the
     same shape as `a`. Used as the backend for `sort`'s axis overload.
+
+    If callbacks fail, raises the error from the first failing slice in
+    logical order.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
@@ -373,58 +439,10 @@ def apply_along_axis_preserve[
     ```
     """
 
-    # The iterator along the axis
-    var iterator = a.iter_along_axis(axis=axis)
-    # The final output array will have the same shape as the input array
-    var result: NDArray[dtype] = NDArray[dtype](a.shape)
+    def transform(slice: NDArray[dtype]) raises -> NDArray[dtype]:
+        return func1d[dtype](slice)
 
-    if a.is_c_contiguous() and (axis == a.ndim - 1):
-        # The memory layout is C-contiguous
-        def parallelized_func_c(i: Int) {mut result, iterator}:
-            try:
-                var elements: NDArray[dtype] = func1d[dtype](iterator.ith(i))
-                unsafe_memcpy(
-                    dest=result.unsafe_ptr().unsafe_offset(i * elements.size),
-                    src=elements.unsafe_ptr(),
-                    count=elements.size,
-                )
-            except e:
-                print("Error in parallelized_func", e)
-
-        parallelize(parallelized_func_c, a.size // a.shape[axis])
-
-    else:
-        # The memory layout is not contiguous
-        def parallelized_func(i: Int) {mut result, iterator, a, axis}:
-            try:
-                # The indices of the input array in each iteration
-                var indices: NDArray[DType.int]
-                # The elements of the input array in each iteration
-                var elements: NDArray[dtype]
-                # The array after applied the function
-                var indices_elements = iterator.ith_with_offsets(i)
-                indices = indices_elements[0].copy()
-                elements = indices_elements[1].copy()
-                # indices, elements = iterator.ith_with_offsets(i)
-
-                var res_along_axis: NDArray[dtype] = func1d[dtype](elements)
-
-                for j in range(a.shape[axis]):
-                    result.unsafe_set(
-                        Int(indices[j]), res_along_axis.unsafe_get(j)
-                    )
-            except e:
-                print("Error in parallelized_func", e)
-
-        parallelize(parallelized_func, a.size // a.shape[axis])
-
-    return result^
-
-
-# The following overloads of `apply_along_axis` are for the case when the
-# dimension of the input array is not reduced.
-# The function is applied in-place to the input array.
-# For example, `sort_inplace()`.
+    return _transform_axis[dtype, dtype](a, axis, transform)
 
 
 def apply_along_axis_inplace[
@@ -436,6 +454,9 @@ def apply_along_axis_inplace[
     Calls `func1d` once per 1-D line along `axis` (in parallel), each
     call mutating that line in place. Used as the backend for
     `sort_inplace`'s axis overload.
+
+    If callbacks fail, raises the error from the first failing slice in
+    logical order.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
@@ -461,49 +482,30 @@ def apply_along_axis_inplace[
         print(a)  # [[2.0, 4.0, 6.0], [8.0, 10.0, 12.0]]
     ```
     """
+    var normalized = _normalize_axis(axis, a.ndim)
+    if a.size == 0:
+        return
 
-    # The iterator along the axis
-    var iterator = a.iter_along_axis(axis=axis)
+    var shape = a.shape
+    var strides = a.strides
+    var count = a.size // shape[normalized]
+    var contiguous = a.is_c_contiguous() and normalized == a.ndim - 1
+    # Arbitrary views can have overlapping slices even with nonzero strides.
+    var serial = not (a.is_c_contiguous() or a.is_f_contiguous())
 
-    if a.is_c_contiguous() and (axis == a.ndim - 1):
-        # The memory layout is C-contiguous
-        def parallelized_func_c(i: Int) {mut a, iterator}:
-            try:
-                var elements: NDArray[dtype] = iterator.ith(i)
-                func1d[dtype](elements)
-                unsafe_memcpy(
-                    dest=a.unsafe_ptr().unsafe_offset(i * elements.size),
-                    src=elements.unsafe_ptr(),
-                    count=elements.size,
-                )
-            except e:
-                print("Error in parallelized_func", e)
+    var iterator = a.iter_along_axis(axis=normalized)
+    var dst = a.unsafe_ptr()
 
-        parallelize(parallelized_func_c, a.size // a.shape[axis])
+    def apply(
+        i: Int,
+    ) raises {dst, iterator, normalized, shape, strides, contiguous}:
+        var elements = iterator.ith(i)
+        func1d[dtype](elements)
+        _store_axis_slice(
+            dst, i, normalized, shape, strides, contiguous, elements
+        )
 
-    else:
-        # The memory layout is not contiguous
-        def parallelized_func(i: Int) {mut a, iterator, axis}:
-            try:
-                # The indices of the input array in each iteration
-                var indices: NDArray[DType.int]
-                # The elements of the input array in each iteration
-                var elements: NDArray[dtype]
-                # The array after applied the function
-                var indices_elements = iterator.ith_with_offsets(i)
-                indices = indices_elements[0].copy()
-                elements = indices_elements[1].copy()
-
-                func1d[dtype](elements)
-
-                for j in range(a.shape[axis]):
-                    a.unsafe_set(Int(indices[j]), elements.unsafe_get(j))
-            except e:
-                print("Error in parallelized_func", e)
-
-        parallelize(parallelized_func, a.size // a.shape[axis])
-
-    return None
+    _dispatch_axis_slices(count, apply, serial)
 
 
 def apply_along_axis_indices[
@@ -518,6 +520,9 @@ def apply_along_axis_indices[
     call returning a line of indices the same length as its input; the
     result has the same shape as `a`. Used as the backend for
     `argsort`'s axis overload.
+
+    If callbacks fail, raises the error from the first failing slice in
+    logical order.
 
     Parameters:
         dtype: The data type of the input NDArray elements.
@@ -554,74 +559,7 @@ def apply_along_axis_indices[
     ```
     """
 
-    # The iterator along the axis
-    var iterator = a.iter_along_axis(axis=axis)
-    # The final output array will have the same shape as the input array
-    var res = NDArray[DType.int](a.shape)
+    def transform(slice: NDArray[dtype]) raises -> NDArray[DType.int]:
+        return func1d[dtype](slice)
 
-    if a.is_c_contiguous() and (axis == a.ndim - 1):
-        # The memory layout is C-contiguous
-        def parallelized_func_c(i: Int) {mut res, iterator}:
-            try:
-                var elements: NDArray[DType.int] = func1d[dtype](
-                    iterator.ith(i)
-                )
-                unsafe_memcpy(
-                    dest=res.unsafe_ptr().unsafe_offset(i * elements.size),
-                    src=elements.unsafe_ptr(),
-                    count=elements.size,
-                )
-            except e:
-                print("Error in parallelized_func", e)
-
-        parallelize(parallelized_func_c, a.size // a.shape[axis])
-
-    else:
-        # The memory layout is not contiguous
-        def parallelized_func(i: Int) {mut res, iterator, a, axis}:
-            try:
-                # The indices of the input array in each iteration
-                var indices: NDArray[DType.int]
-                # The elements of the input array in each iteration
-                var elements: NDArray[dtype]
-                # The array after applied the function
-                var indices_elements = iterator.ith_with_offsets(i)
-                indices = indices_elements[0].copy()
-                elements = indices_elements[1].copy()
-
-                var res_along_axis: NDArray[DType.int] = func1d[dtype](elements)
-
-                for j in range(a.shape[axis]):
-                    res.unsafe_set(
-                        Int(indices[j]), res_along_axis.unsafe_get(j)
-                    )
-            except e:
-                print("Error in parallelized_func", e)
-
-        parallelize(parallelized_func, a.size // a.shape[axis])
-
-    return res^
-
-
-# ===----------------------------------------------------------------------=== #
-# `vectorize`
-#
-# This section are OVERLOADS for the function `vectorize` that
-# applies a function to scalars to arrays.
-# It execute `func(a: Scalar, b: Scalar, *args, **kwargs)` where
-# `func` operates on scalars.
-# ===----------------------------------------------------------------------=== #
-
-# """
-# If a and b have the same shape and strides, the function will be applied
-# element-wise to the two arrays.
-
-# Else if a and b have the same shape and the strides are both 1 for axis -1 or 0
-# (C or F contiguous is not sufficient due to broadcasted views),
-# the function with be applied by axis -1 or axis 0.
-
-# Else, conduct item-wise calculation.
-
-# If a and b have different shape (including when b is scalar),
-# conduct a broadcasting.
-# """
+    return _transform_axis[dtype, DType.int](a, axis, transform)

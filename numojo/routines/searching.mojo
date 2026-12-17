@@ -47,6 +47,9 @@ def argmax_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
     Returns:
         The flat index of the maximum value.
 
+    Raises:
+        NumojoError: If the array is empty.
+
     Examples:
     ```mojo
     import numojo as nm
@@ -56,6 +59,15 @@ def argmax_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
         print(argmax_1d(a))  # 1
     ```
     """
+
+    if a.size == 0:
+        raise Error(
+            NumojoError(
+                category="value",
+                message="Cannot apply `argmax` to an empty array.",
+                location="argmax",
+            )
+        )
 
     if not a.is_c_contiguous():
         return argmax_1d(a.contiguous())
@@ -89,6 +101,9 @@ def argmin_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
     Returns:
         The flat index of the minimum value.
 
+    Raises:
+        NumojoError: If the array is empty.
+
     Examples:
     ```mojo
     import numojo as nm
@@ -98,6 +113,15 @@ def argmin_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
         print(argmin_1d(a))  # 1
     ```
     """
+
+    if a.size == 0:
+        raise Error(
+            NumojoError(
+                category="value",
+                message="Cannot apply `argmin` to an empty array.",
+                location="argmin",
+            )
+        )
 
     if not a.is_c_contiguous():
         return argmin_1d(a.contiguous())

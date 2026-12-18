@@ -13,7 +13,7 @@
     NuMojo 是为 Mojo 🔥 设计的数值计算库，类似 Python 中的 NumPy。
     <br />
     <a href="../../LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License"></a>
-    <a href="https://www.modular.com/mojo"><img src="https://img.shields.io/badge/mojo-1.2.0-orange.svg" alt="Mojo"></a>
+    <a href="https://www.modular.com/mojo"><img src="https://img.shields.io/badge/mojo-1.3.0-orange.svg" alt="Mojo"></a>
     <br />
     <div style="font-family: 'Arial'; border: 1px solid black; padding: 5px;">
         <a href="https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo-Examples-and-Benchmarks/blob/main/docs/README.md"><strong>查看示例» </strong></a> &nbsp; &nbsp;
@@ -195,7 +195,7 @@ pixi install
 
 `numojo`会通过运行时依赖自动安装兼容版本的`mojo`和`max-core`。Pixi仍需要MAX和conda-forge频道来解析这些传递依赖。
 
-如需使用开发快照，请将`tag = "v0.12.0"`替换为`branch = "main"`。
+如需使用开发快照，请将`tag = "v0.12.0"`替换为`branch = "main"`。 `main` 分支需要 Mojo 1.3.0 和 MAX 26.8.0。
 
 该软件包会自动出现在你的 Pixi 环境中，VSCode LSP 也会提供智能代码提示。
 
@@ -227,6 +227,7 @@ pixi install
 
 | NuMojo 版本 | 所需 Mojo 版本 |
 | -------------- | --------------------- |
+| `main`         | ==1.3.0               |
 | v0.12.0        | ==1.2.0               |
 | v0.11.0        | ==1.1.0               |
 | v0.10.0        | ==1.0.0               |

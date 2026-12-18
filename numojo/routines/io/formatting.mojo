@@ -575,7 +575,8 @@ def format_floating_precision[
 
     var result = String(integer_part)
     if Scalar[dtype](0) > rounded_value > Scalar[dtype](-1):
-        result = "-" + result
+        var signed_value = "-" + result
+        result = signed_value^
 
     if precision > 0:
         result += "."
@@ -587,7 +588,8 @@ def format_floating_precision[
             fractional_part -= Scalar[dtype](digit)
 
     if sign and value > 0:
-        result = "+" + result
+        var signed_value = "+" + result
+        result = signed_value^
 
     return result
 
@@ -714,7 +716,8 @@ def format_value[
     else:
         var formatted = String(value)
         if sign and value > 0:
-            formatted = "+" + formatted
+            var signed_value = "+" + formatted
+            formatted = signed_value^
         return formatted.ascii_rjust(formatted_width)
 
 
@@ -786,7 +789,8 @@ def format_value[
     else:
         re_str = String(value.re)
         if sign and value.re >= 0:
-            re_str = "+" + re_str
+            var signed_value = "+" + re_str
+            re_str = signed_value^
 
     # Decide sign for imaginary component and format magnitude
     var imag_sign_char: String = "+"

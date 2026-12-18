@@ -3,7 +3,7 @@
 ![logo](./assets/numojo_logo_360x360.png)
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![Mojo](https://img.shields.io/badge/mojo-1.2.0-orange.svg)](https://www.modular.com/mojo)
+[![Mojo](https://img.shields.io/badge/mojo-1.3.0-orange.svg)](https://www.modular.com/mojo)
 
 NuMojo is a library for numerical computing in Mojo 🔥, similar to NumPy in Python.
 
@@ -181,7 +181,7 @@ pixi install
 
 `numojo` brings its compatible `mojo` and `max-core` versions into the environment through its package runtime dependencies. The MAX and conda-forge channels are still required so Pixi can resolve those transitive packages.
 
-For development snapshots, replace `tag = "v0.12.0"` with `branch = "main"`.
+For development snapshots, replace `tag = "v0.12.0"` with `branch = "main"`. The `main` branch requires Mojo 1.3.0 and MAX 26.8.0.
 
 The package will be automatically available in your Pixi environment, and VSCode LSP will provide intelligent code hints.
 
@@ -213,6 +213,7 @@ pixi install
 
 | NuMojo Version | Required Mojo Version |
 | -------------- | --------------------- |
+| `main`         | ==1.3.0               |
 | v0.12.0        | ==1.2.0               |
 | v0.11.0        | ==1.1.0               |
 | v0.10.0        | ==1.0.0               |

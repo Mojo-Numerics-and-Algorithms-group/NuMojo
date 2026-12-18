@@ -614,6 +614,41 @@ def randint[
 
 def randint[
     dtype: DType = DType.int64
+](shape: List[Int], low: Int, high: Int) raises -> NDArray[
+    dtype
+] where dtype.is_integral():
+    """
+    Return random integers from `low` (inclusive) to `high` (exclusive).
+
+    Overload of `randint(shape: NDArrayShape, low, high)` taking the shape as a
+    list.
+
+    Parameters:
+        dtype: Integer element type of the result.
+
+    Args:
+        shape: Shape of the result as a list of dimension sizes.
+        low: Lowest value (inclusive).
+        high: Upper bound (exclusive).
+
+    Returns:
+        An array of the given shape filled with random integers.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var a = nm.random.randint[nm.i64]([2, 3], low=0, high=10)
+            print(a)
+        ```
+    """
+
+    return randint[dtype](NDArrayShape(shape), low=low, high=high)
+
+
+def randint[
+    dtype: DType = DType.int64
 ](shape: NDArrayShape, high: Int) raises -> NDArray[
     dtype
 ] where dtype.is_integral():
@@ -707,6 +742,39 @@ def randint[
         ```
         Shape: (3, 2)  ndim: 2
         True
+        ```
+    """
+
+    return randint[dtype](NDArrayShape(shape), high=high)
+
+
+def randint[
+    dtype: DType = DType.int64
+](shape: List[Int], high: Int) raises -> NDArray[
+    dtype
+] where dtype.is_integral():
+    """
+    Return random integers from 0 (inclusive) to `high` (exclusive).
+
+    Overload of `randint(shape: NDArrayShape, high)` taking the shape as a list.
+
+    Parameters:
+        dtype: Integer element type of the result.
+
+    Args:
+        shape: Shape of the result as a list of dimension sizes.
+        high: Upper bound (exclusive).
+
+    Returns:
+        An array of the given shape filled with random integers.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var a = nm.random.randint[nm.i64]([2, 3], high=10)
+            print(a)
         ```
     """
 
@@ -1051,7 +1119,8 @@ def exponential[
 
     Args:
         shape: The shape of the NDArray.
-        scale: The scale parameter of the exponential distribution (lambda).
+        scale: The scale parameter of the exponential distribution, i.e. its
+            mean (`1 / rate`). Same convention as NumPy.
 
     Returns:
         An array of the given shape filled with samples from an exponential distribution with the given scale parameter.
@@ -1076,7 +1145,8 @@ def exponential[
 
     for i in range(result.size):
         var u = builtin_random.random_float64().cast[dtype]()
-        result.unsafe_set(i, -mt.log(u) / scale)
+        # scale = 1/rate, as in numpy.random.Generator.exponential.
+        result.unsafe_set(i, -mt.log(u) * scale)
 
     return result^
 
@@ -2274,11 +2344,12 @@ def choice[
         )
 
     var result = NDArray[dtype](shape)
+    var pool = A.flatten()
 
     if replace:
         for i in range(result.size):
             var idx = Int(builtin_random.random_ui64(0, UInt64(A.size - 1)))
-            result.unsafe_set(i, A.unsafe_get(idx))
+            result.unsafe_set(i, pool.unsafe_get(idx))
     else:
         if result.size > A.size:
             raise Error(
@@ -2291,7 +2362,6 @@ def choice[
                     location="choice",
                 )
             )
-        var pool = A.copy() if A.is_c_contiguous() else A.contiguous()
         shuffle(pool)
         for i in range(result.size):
             result.unsafe_set(i, pool.unsafe_get(i))

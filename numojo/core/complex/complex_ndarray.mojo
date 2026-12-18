@@ -3426,6 +3426,20 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             print("Cannot convert array to string", e)
             return ""
 
+    def _unsafe_load_physical(self, index: Int) -> ComplexSIMD[Self.cdtype]:
+        """Loads the element at a stride-resolved offset from the view start.
+
+        Args:
+            index: The offset in elements. May be negative for reversed views.
+
+        Returns:
+            The element at the offset.
+        """
+        return ComplexSIMD[Self.cdtype](
+            re=self._re.unsafe_load[width=1](index),
+            im=self._im.unsafe_load[width=1](index),
+        )
+
     def _array_to_string(
         self,
         dimension: Int,
@@ -3459,7 +3473,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
             var out: String = String("[") + padding
             if (not summarize) or (n_items == edge):
                 for i in range(n_items):
-                    var value = self.load[width=1](
+                    var value = self._unsafe_load_physical(
                         offset + i * self.strides[dimension]
                     )
                     out += format_value(value, options)
@@ -3468,7 +3482,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
                 out += padding + "]"
             else:
                 for i in range(edge):
-                    var value = self.load[width=1](
+                    var value = self._unsafe_load_physical(
                         offset + i * self.strides[dimension]
                     )
                     out += format_value(value, options)
@@ -3476,7 +3490,7 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
                         out += separator
                 out += separator + String("...") + separator
                 for i in range(n_items - edge, n_items):
-                    var value = self.load[width=1](
+                    var value = self._unsafe_load_physical(
                         offset + i * self.strides[dimension]
                     )
                     out += format_value(value, options)
@@ -4276,16 +4290,17 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
     def max(self) raises -> ComplexSIMD[Self.cdtype]:
         """
-        Find the complex element with maximum magnitude.
+        Find the maximum complex element (lexicographic order).
 
         Returns:
-            The complex element with the largest magnitude.
+            The largest element, comparing real parts, then imaginary parts.
 
         Raises:
             NumojoError: If the array is empty.
 
         Notes:
-            Returns the element with maximum |z| = sqrt(re^2 + im^2).
+            Complex values are ordered by real part, then by imaginary part, as in
+            NumPy. This is not an ordering by magnitude.
 
         Examples:
             ```mojo
@@ -4366,16 +4381,17 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
     def min(self) raises -> ComplexSIMD[Self.cdtype]:
         """
-        Find the complex element with minimum magnitude.
+        Find the minimum complex element (lexicographic order).
 
         Returns:
-            The complex element with the smallest magnitude.
+            The smallest element, comparing real parts, then imaginary parts.
 
         Raises:
             NumojoError: If the array is empty.
 
         Notes:
-            Returns the element with minimum |z| = sqrt(re^2 + im^2).
+            Complex values are ordered by real part, then by imaginary part, as in
+            NumPy. This is not an ordering by magnitude.
 
         Examples:
             ```mojo
@@ -4456,16 +4472,17 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
     def argmax(self) raises -> Int:
         """
-        Return the index of the element with maximum magnitude.
+        Return the index of the maximum element (lexicographic order).
 
         Returns:
-            Index (flattened) of the element with largest magnitude.
+            Index (flattened) of the largest element.
 
         Raises:
             NumojoError: If the array is empty.
 
         Notes:
-            Compares by magnitude: |z| = sqrt(re^2 + im^2).
+            Complex values are ordered by real part, then by imaginary part, as in
+            NumPy. This is not an ordering by magnitude.
 
         Examples:
             ```mojo
@@ -4550,16 +4567,17 @@ struct ComplexNDArray[cdtype: ComplexDType = ComplexDType.float64](
 
     def argmin(self) raises -> Int:
         """
-        Return the index of the element with minimum magnitude.
+        Return the index of the minimum element (lexicographic order).
 
         Returns:
-            Index (flattened) of the element with smallest magnitude.
+            Index (flattened) of the smallest element.
 
         Raises:
             NumojoError: If the array is empty.
 
         Notes:
-            Compares by magnitude: |z| = sqrt(re^2 + im^2).
+            Complex values are ordered by real part, then by imaginary part, as in
+            NumPy. This is not an ordering by magnitude.
 
         Examples:
             ```mojo

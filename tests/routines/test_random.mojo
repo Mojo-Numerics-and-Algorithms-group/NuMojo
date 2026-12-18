@@ -172,35 +172,34 @@ def test_rand_exponential() raises:
     var arr_variadic_mean = nm.mean(arr_variadic)
     var arr_list_mean = nm.mean(arr_list)
 
-    # For exponential distribution, mean = 1 / rate
+    # `scale` is the mean (1 / rate), as in NumPy; the variance is scale^2.
     assert_almost_equal(
         arr_variadic_mean,
-        0.5,
-        msg="Mean of exponential distribution with rate 2.0",
-        atol=0.1,
+        2.0,
+        msg="Mean of exponential distribution with scale 2.0",
+        atol=0.2,
     )
     assert_almost_equal(
         arr_list_mean,
-        2.0,
-        msg="Mean of exponential distribution with rate 0.5",
-        atol=0.2,
+        0.5,
+        msg="Mean of exponential distribution with scale 0.5",
+        atol=0.1,
     )
 
-    # For exponential distribution, variance = 1 / (rate^2)
     var arr_variadic_var = nm.variance(arr_variadic)
     var arr_list_var = nm.variance(arr_list)
 
     assert_almost_equal(
         arr_variadic_var,
-        1.0 / 2.0**2,
-        msg="Variance of exponential distribution with rate 2.0",
-        atol=0.1,
+        4.0,
+        msg="Variance of exponential distribution with scale 2.0",
+        atol=0.8,
     )
     assert_almost_equal(
         arr_list_var,
-        1.0 / 0.5**2,
-        msg="Variance of exponential distribution with rate 0.5",
-        atol=0.5,
+        0.25,
+        msg="Variance of exponential distribution with scale 0.5",
+        atol=0.1,
     )
 
     # Test that all values are non-negative
@@ -442,6 +441,31 @@ def test_choice() raises:
             not seen[v], "choice without replacement does not repeat values"
         )
         seen[v] = True
+
+
+def test_choice_without_replacement_mixes_rows() raises:
+    var pool = nm.arange[nm.f64](6).reshape(Shape(3, 2))
+    var mixed = False
+    for _ in range(200):
+        var s = nm.random.choice(Shape(2), pool, replace=False)
+        if Int(s.unsafe_get(0)) // 2 != Int(s.unsafe_get(1)) // 2:
+            mixed = True
+    assert_true(mixed, "samples are drawn from the flattened array")
+
+
+def test_choice_from_strided_view() raises:
+    var base = nm.arange[nm.f64](10)
+    var evens = base.view_with_layout(Shape(5), nm.NDArrayStrides(2), 0)
+    var s = nm.random.choice(Shape(200), evens, replace=True)
+    for i in range(s.size):
+        assert_true(Int(s.unsafe_get(i)) % 2 == 0, "only view elements")
+
+
+def test_randint_list_shape() raises:
+    var a = nm.random.randint[nm.i64]([2, 3], low=0, high=5)
+    assert_true(a.shape == Shape(2, 3), "low/high overload")
+    var b = nm.random.randint[nm.i64]([4, 2], high=5)
+    assert_true(b.shape == Shape(4, 2), "high overload")
 
 
 def main() raises:

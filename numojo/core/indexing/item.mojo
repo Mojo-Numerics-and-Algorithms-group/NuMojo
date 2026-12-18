@@ -27,6 +27,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # Stdlib
 # ===----------------------------------------------------------------------=== #
+from std.os import abort
 from std.builtin.int import index as convert_to_int
 from std.memory import (
     unsafe_memcpy,
@@ -1078,7 +1079,15 @@ struct _ItemIter[
         else:
             return self.index >= 0
 
-    def __next__(mut self) raises -> Scalar[DType.int]:
+    def __next__(mut self) raises StopIteration -> Scalar[DType.int]:
+        if not self.__has_next__():
+            raise StopIteration()
+        try:
+            return self._next_in_bounds()
+        except e:
+            abort(String(e))
+
+    def _next_in_bounds(mut self) raises -> Scalar[DType.int]:
         comptime if Self.forward:
             var current_index = self.index
             self.index += 1

@@ -41,17 +41,24 @@ from numojo.routines import HostExecutor
 
 
 def tabs[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Element-wise absolute value of a NDArray.
+    """Element-wise absolute value of an NDArray.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        A NDArray equal to abs(array).
+        An NDArray equal to `abs(array)`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[-1.0, 2.0, -3.0]")
+        print(nm.tabs(a))  # [1.0, 2.0, 3.0]
+    ```
     """
 
     def _kernel[
@@ -68,17 +75,24 @@ def tabs[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
 
 def tfloor[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Element-wise floor of a NDArray.
+    """Element-wise floor of an NDArray.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        A NDArray equal to floor(array).
+        An NDArray equal to `floor(array)`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.2, -1.2, 2.8]")
+        print(nm.tfloor(a))  # [1.0, -2.0, 2.0]
+    ```
     """
 
     def _kernel[
@@ -90,17 +104,24 @@ def tfloor[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
 
 def tceil[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Element-wise ceiling of a NDArray.
+    """Element-wise ceiling of an NDArray.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        A NDArray equal to ceil(array).
+        An NDArray equal to `ceil(array)`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.2, -1.2, 2.8]")
+        print(nm.tceil(a))  # [2.0, -1.0, 3.0]
+    ```
     """
 
     def _kernel[
@@ -112,17 +133,24 @@ def tceil[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
 
 def ttrunc[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Element-wise truncation of a NDArray.
+    """Element-wise truncation of an NDArray toward zero.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        A NDArray equal to trunc(array).
+        An NDArray equal to `trunc(array)`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.8, -1.8, 2.2]")
+        print(nm.ttrunc(a))  # [1.0, -1.0, 2.0]
+    ```
     """
 
     def _kernel[
@@ -134,17 +162,28 @@ def ttrunc[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
 
 def tround[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Element-wise rounding of a NDArray to a whole number.
+    """Element-wise rounding of an NDArray to the nearest whole number.
+
+    Ties (values exactly halfway between two integers) round to even,
+    the same as `roundeven` below -- both currently use the same
+    underlying SIMD rounding.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        A NDArray equal to round(array).
+        An NDArray equal to `round(array)`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.5, 1.5, 2.5, 1.7]")
+        print(nm.tround(a))  # [0.0, 2.0, 2.0, 2.0]
+    ```
     """
 
     def _kernel[
@@ -156,17 +195,24 @@ def tround[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
 
 
 def roundeven[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
-    """
-    Element-wise banker's rounding of a NDArray.
+    """Element-wise banker's rounding (ties to even) of an NDArray.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
         The element-wise rounding of `array` to the nearest integer with ties to even.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.5, 1.5, 2.5, 1.7]")
+        print(nm.roundeven(a))  # [0.0, 2.0, 2.0, 2.0]
+    ```
     """
 
     def _kernel[
@@ -228,21 +274,33 @@ def nextafter[
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Compute the next representable value after one array toward another.
+    """Compute the next representable value after one array toward another.
+
+    For each pair of elements, returns the adjacent floating-point value
+    one ULP away from `array1[i]`, in the direction of `array2[i]`.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array1: The first input array.
-        array2: The second input array.
+        array1: The starting values.
+        array2: The direction to step toward.
+
+    Returns:
+        The element-wise nextafter of `array1` toward `array2`.
 
     Constraints:
         Datatype `dtype` must be a floating-point type.
 
-    Returns:
-        The element-wise nextafter of `array1` toward `array2`.
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f32]("[1.0, 1.0]")
+        var b = nm.fromstring[nm.f32]("[2.0, 0.0]")
+        var r = nm.nextafter(a, b)
+        print(r.item(0), r.item(1))  # 1.0000001 0.99999994
+    ```
     """
 
     def _kernel[

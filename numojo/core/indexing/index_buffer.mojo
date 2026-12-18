@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 IndexBuffer (numojo.core.indexing.index_buffer).
-=================================================
+================================================
 Shared integer buffer backend for shape/strides/item.
 
 Owns a contiguous heap buffer of Ints and provides small helpers for pointer
@@ -34,7 +34,7 @@ from numojo.core.error import NumojoError
 from numojo.core.indexing.slicing import InternalSlice
 
 
-# TODO: currently all constructors don't handle the size < 0 case appropriately. Need to decide whether to raise in the constructor (not sure if that's good) or abort or let this unsafe operation be handler by user.
+# TODO: Decide how constructors should handle negative sizes, either by raising, aborting, or leaving it to the caller.
 struct IndexBuffer(
     Equatable,
     ImplicitlyCopyable,
@@ -62,13 +62,26 @@ struct IndexBuffer(
     # ===----------------------------------------------------------------------=== #
     # Lifecycle Methods
     # ===----------------------------------------------------------------------=== #
-    # TODO: add `abort()` for cases where we have ndim < 0 since they are invalid.
+    # TODO: Add an abort() for negative ndim, since it is invalid.
     def __init__(out self, *, size: Int):
         """
         Initialize an IndexBuffer of given size.
 
         Args:
             size: Number of elements in the buffer.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(size=3)
+                print(buf.tolist())
+            ```
+            Output:
+            ```
+            [0, 0, 0]
+            ```
+
         """
 
         self.ndim = size
@@ -91,6 +104,23 @@ struct IndexBuffer(
         Args:
             ptr: UnsafePointer to the buffer.
             size: Number of elements in the buffer.
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var ptr = unsafe_alloc[Scalar[DType.int]](2)
+                ptr.unsafe_offset(0).unsafe_write(4)
+                ptr.unsafe_offset(1).unsafe_write(5)
+                var buf = IndexBuffer(ptr, 2)
+                print(buf.tolist())
+            ```
+            Output:
+            ```
+            [4, 5]
+            ```
+
         """
         self.ptr = ptr
         self.ndim = size
@@ -98,6 +128,19 @@ struct IndexBuffer(
     def __init__(out self):
         """
         Initialize an empty IndexBuffer.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer()
+                print(buf.rank(), buf.is_empty())
+            ```
+            Output:
+            ```
+            0 True
+            ```
+
         """
         self.ndim = 0
         self.ptr = Pointer[
@@ -111,6 +154,19 @@ struct IndexBuffer(
 
         Args:
             values: Variadic list of integer values.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(1, 2, 3)
+                print(buf.tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3]
+            ```
+
         """
         self.ndim = len(values)
         if self.ndim <= 0:
@@ -128,6 +184,20 @@ struct IndexBuffer(
 
         Args:
             values: List of integer values.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var values: List[Int] = [4, 5, 6]
+                var buf = IndexBuffer(values)
+                print(buf.tolist())
+            ```
+            Output:
+            ```
+            [4, 5, 6]
+            ```
+
         """
         self.ndim = len(values)
         if self.ndim <= 0:
@@ -145,6 +215,22 @@ struct IndexBuffer(
 
         Args:
             values: Range of integer values.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def make_buffer(*values: Int) -> IndexBuffer:
+                return IndexBuffer(values)
+
+            def main():
+                var buf = make_buffer(3, 1, 4)
+                print(buf.tolist())
+            ```
+            Output:
+            ```
+            [3, 1, 4]
+            ```
+
         """
         self.ndim = len(values)
         if self.ndim <= 0:
@@ -158,10 +244,27 @@ struct IndexBuffer(
 
     def __init__(out self, *, copy: Self):
         """
-        Copy-initialize an IndexBuffer from ancopy IndexBuffer.
+        Copy-initialize an IndexBuffer from another IndexBuffer.
 
         Args:
             copy: The copy IndexBuffer to copy from.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main() raises:
+                var a = IndexBuffer(1, 2, 3)
+                var b = IndexBuffer(copy=a)
+                b[0] = 9
+                print(a.tolist())
+                print(b.tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3]
+            [9, 2, 3]
+            ```
+
         """
         self.ndim = copy.ndim
         if copy.ndim <= 0:
@@ -193,6 +296,19 @@ struct IndexBuffer(
 
         Notes:
             The returned pointer is a reference to the internal pointer.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(1, 2, 3)
+                print(buf.get_ptr()[1])
+            ```
+            Output:
+            ```
+            2
+            ```
+
         """
         return self.ptr
 
@@ -207,6 +323,19 @@ struct IndexBuffer(
 
         Returns:
             UnsafePointer offset by the given amount.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(1, 2, 3)
+                print(buf.offset(2)[0])
+            ```
+            Output:
+            ```
+            3
+            ```
+
         """
         return self.ptr.unsafe_offset(offset)
 
@@ -339,6 +468,19 @@ struct IndexBuffer(
 
         Returns:
             SIMD vector loaded from the buffer.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(1, 2, 3)
+                print(buf.unsafe_load[width=2](1))
+            ```
+            Output:
+            ```
+            [2, 3]
+            ```
+
         """
         return self.ptr.unsafe_load[width=width](idx)
 
@@ -358,6 +500,20 @@ struct IndexBuffer(
         Args:
             idx: Index to store to.
             value: SIMD vector to store.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(1, 2, 3)
+                buf.unsafe_store[width=2](1, SIMD[DType.int, 2](7, 8))
+                print(buf.tolist())
+            ```
+            Output:
+            ```
+            [1, 7, 8]
+            ```
+
         """
         self.ptr.unsafe_store[width=width](idx, value)
 
@@ -374,6 +530,18 @@ struct IndexBuffer(
 
         Returns:
             A new IndexBuffer with the additional values appended.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer(1, 2).extend(3, 4).tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3, 4]
+            ```
+
         """
         var total_dims = self.ndim + len(values)
         var new_buf = Self(size=total_dims)
@@ -394,6 +562,19 @@ struct IndexBuffer(
 
         Returns:
             A new IndexBuffer with the additional values appended.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var more: List[Int] = [3, 4]
+                print(IndexBuffer(1, 2).extend(more).tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3, 4]
+            ```
+
         """
         var total_dims = self.ndim + len(values)
         var new_buf = Self(size=total_dims)
@@ -408,6 +589,20 @@ struct IndexBuffer(
     def flip(mut self):
         """
         Flip the items in-place.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(1, 2, 3)
+                buf.flip()
+                print(buf.tolist())
+            ```
+            Output:
+            ```
+            [3, 2, 1]
+            ```
+
         """
         for i in range(self.ndim // 2):
             var temp = self.ptr[unsafe_offset=i]
@@ -422,6 +617,18 @@ struct IndexBuffer(
 
         Returns:
             A new IndexBuffer with the items reversed.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer(1, 2, 3).flipped().tolist())
+            ```
+            Output:
+            ```
+            [3, 2, 1]
+            ```
+
         """
         var res = Self(size=self.ndim)
         for i in range(self.ndim):
@@ -437,6 +644,21 @@ struct IndexBuffer(
 
         Returns:
             A new IndexBuffer with the axis moved to the end.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(5, 6, 7)
+                print(buf.move_axis_to_end(0).tolist())
+                print(buf.move_axis_to_end(-1).tolist())
+            ```
+            Output:
+            ```
+            [6, 7, 5]
+            [5, 6, 7]
+            ```
+
         """
         var ax = axis
         if ax < 0:
@@ -459,6 +681,21 @@ struct IndexBuffer(
 
         Returns:
             A new IndexBuffer with the item at the given axis dropped.
+        Raises:
+            NumojoError: If the IndexBuffer is empty or the axis is out of bounds.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main() raises:
+                print(IndexBuffer(5, 6, 7).pop(1).tolist())
+            ```
+            Output:
+            ```
+            [5, 7]
+            ```
+
         """
         if self.ndim < 1:
             raise Error(
@@ -498,6 +735,21 @@ struct IndexBuffer(
 
         Returns:
             A new IndexBuffer with the value inserted at the given axis.
+        Raises:
+            NumojoError: If the axis is outside the range [0, ndim].
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main() raises:
+                print(IndexBuffer(1, 2, 3).insert(1, 9).tolist())
+            ```
+            Output:
+            ```
+            [1, 9, 2, 3]
+            ```
+
         """
         if axis < 0 or axis > self.ndim:
             raise Error(
@@ -524,6 +776,18 @@ struct IndexBuffer(
 
         Returns:
             A new IndexBuffer with all values concatenated.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer(1, 2).join(IndexBuffer(3), IndexBuffer(4, 5)).tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3, 4, 5]
+            ```
+
         """
         var total_dims = self.ndim
         for i in range(len(others)):
@@ -551,6 +815,21 @@ struct IndexBuffer(
 
         Returns:
             A new IndexBuffer with all values concatenated.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var others = List[IndexBuffer]()
+                others.append(IndexBuffer(3))
+                others.append(IndexBuffer(4, 5))
+                print(IndexBuffer(1, 2).join(others).tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3, 4, 5]
+            ```
+
         """
         var total_dims = self.ndim
         for i in range(len(others)):
@@ -575,6 +854,20 @@ struct IndexBuffer(
 
         Args:
             order: If True, sort in ascending order; if False, sort in descending order.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(3, 1, 2)
+                buf.sort(True)
+                print(buf.tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3]
+            ```
+
         """
         for i in range(self.ndim):
             for j in range(0, self.ndim - i - 1):
@@ -600,6 +893,18 @@ struct IndexBuffer(
 
         Returns:
             A new IndexBuffer that is sorted.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer(3, 1, 2).sorted(False).tolist())
+            ```
+            Output:
+            ```
+            [3, 2, 1]
+            ```
+
         """
         var res = Self(size=self.ndim)
         unsafe_memcpy(dest=res.ptr, src=self.ptr, count=self.ndim)
@@ -621,6 +926,21 @@ struct IndexBuffer(
 
         Returns:
             IndexBuffer with the range of values.
+        Raises:
+            NumojoError: If the step is zero.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main() raises:
+                print(IndexBuffer.arange(0, 10, 3).tolist())
+            ```
+            Output:
+            ```
+            [0, 3, 6, 9]
+            ```
+
         """
         if step == 0:
             raise Error(
@@ -656,6 +976,18 @@ struct IndexBuffer(
 
         Returns:
             IndexBuffer filled with the given value.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer.fill(3, 7).tolist())
+            ```
+            Output:
+            ```
+            [7, 7, 7]
+            ```
+
         """
         var res = Self(size=size)
         for i in range(size):
@@ -672,6 +1004,18 @@ struct IndexBuffer(
 
         Returns:
             IndexBuffer filled with zeros.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer.zeros(3).tolist())
+            ```
+            Output:
+            ```
+            [0, 0, 0]
+            ```
+
         """
         var res = Self(size=size)
         unsafe_memset_zero(res.ptr, size)
@@ -687,6 +1031,18 @@ struct IndexBuffer(
 
         Returns:
             IndexBuffer filled with ones.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer.ones(3).tolist())
+            ```
+            Output:
+            ```
+            [1, 1, 1]
+            ```
+
         """
         var res = Self(size=size)
         for i in range(size):
@@ -705,6 +1061,21 @@ struct IndexBuffer(
 
         Returns:
             IndexBuffer with linearly spaced values.
+        Raises:
+            NumojoError: If num is not positive.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main() raises:
+                print(IndexBuffer.linspace(0, 8, 5).tolist())
+            ```
+            Output:
+            ```
+            [0, 2, 4, 6, 8]
+            ```
+
         """
         if num <= 0:
             raise Error(
@@ -738,6 +1109,18 @@ struct IndexBuffer(
 
         Returns:
             IndexBuffer representing the inverse permutation.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer.invert_permutation(IndexBuffer(2, 0, 1)).tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 0]
+            ```
+
         """
         var n = len(perm)
         var inverted = Self(size=n)
@@ -756,6 +1139,18 @@ struct IndexBuffer(
 
         Returns:
             Number of elements in the IndexBuffer.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer(4, 5, 6).rank())
+            ```
+            Output:
+            ```
+            3
+            ```
+
         """
         return self.ndim
 
@@ -765,6 +1160,20 @@ struct IndexBuffer(
 
         Returns:
             True if the IndexBuffer is empty, False otherwise.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer().is_empty())
+                print(IndexBuffer(size=2).is_empty())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
+
         """
         return self.ndim == 0
 
@@ -774,6 +1183,18 @@ struct IndexBuffer(
 
         Returns:
             Sum of all elements in the IndexBuffer.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer(1, 2, 3, 4).sum())
+            ```
+            Output:
+            ```
+            10
+            ```
+
         """
         var total: Scalar[Self.element_type] = 0
         # def closure[width: Int](i: Int) unified {mut total, read self}:
@@ -789,6 +1210,18 @@ struct IndexBuffer(
 
         Returns:
             Product of all elements in the IndexBuffer.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer(1, 2, 3, 4).product())
+            ```
+            Output:
+            ```
+            24
+            ```
+
         """
         var total: Scalar[Self.element_type] = 1
         # def closure[width: Int](i: Int) unified {mut total, read self}:
@@ -837,6 +1270,24 @@ struct IndexBuffer(
     def write_to[W: Writer](self, mut writer: W):
         """
         Write the IndexBuffer to a writer.
+        Parameters:
+            W: The type of the writer.
+
+        Args:
+            writer: The writer to write the IndexBuffer to.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer(1, 2, 3))
+            ```
+            Output:
+            ```
+            IndexBuffer([1, 2, 3])
+            ```
+
         """
         writer.write("IndexBuffer([")
         for i in range(self.ndim):
@@ -900,6 +1351,22 @@ struct IndexBuffer(
         Args:
             idx: Index of the element.
             value: Value to set.
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                var buf = IndexBuffer(size=3)
+                buf.init_value(0, 4)
+                buf.init_value(1, 5)
+                buf.init_value(2, 6)
+                print(buf.tolist())
+            ```
+            Output:
+            ```
+            [4, 5, 6]
+            ```
+
         """
         # self.ptr[idx] = value
         (self.ptr.unsafe_offset(idx)).unsafe_write(value)
@@ -907,6 +1374,21 @@ struct IndexBuffer(
     def tolist(self) -> List[Scalar[Self.element_type]]:
         """
         Convert the buffer to a list.
+        Returns:
+            A list containing the elements of the buffer.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main():
+                print(IndexBuffer(1, 2, 3).tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 3]
+            ```
+
         """
         var result: List[Scalar[Self.element_type]] = List[
             Scalar[Self.element_type]
@@ -970,6 +1452,29 @@ struct _IndexBufferIter[
         item: Pointer[IndexBuffer, Self.origin],
         length: Int,
     ):
+        """
+        Initialize the iterator.
+
+        Args:
+            item: Pointer to the IndexBuffer to iterate over.
+            length: Number of elements to iterate over.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+
+            def main() raises:
+                var buf = IndexBuffer(1, 2, 3)
+                for v in buf:
+                    print(v)
+            ```
+            Output:
+            ```
+            1
+            2
+            3
+            ```
+        """
         self.index = 0 if Self.forward else length - 1
         self.length = length
         self.item = item

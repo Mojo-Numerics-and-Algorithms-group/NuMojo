@@ -156,13 +156,6 @@ from .sums import (
     cumsum,
     sum,
 )
-from .windows import (
-    bartlett,
-    blackman,
-    hamming,
-    hanning,
-    kaiser,
-)
 from .trig import (
     acos,
     arccos,
@@ -180,4 +173,11 @@ from .trig import (
     radians,
     sin,
     tan,
+)
+from .windows import (
+    bartlett,
+    blackman,
+    hamming,
+    hanning,
+    kaiser,
 )

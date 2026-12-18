@@ -17,6 +17,8 @@ Exports
 -------
 - `sinh`, `cosh`, `tanh`: Hyperbolic functions.
 - `asinh`, `acosh`, `atanh`: Inverse hyperbolic functions.
+- `arcsinh`, `arccosh`, `arctanh`: NumPy-spelling aliases for the three
+  inverse hyperbolic functions above.
 """
 
 # TODO: Add dtype support in backends for better type handling.
@@ -42,17 +44,24 @@ def acosh[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply inverse hyperbolic cosine.
+    """Element-wise inverse hyperbolic cosine.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray; defined for values `>= 1`.
 
     Returns:
-        The element-wise acosh of `array`.
+        The element-wise `acosh` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 2.0]")
+        print(nm.acosh(a))  # [0.0, 1.3169579...]
+    ```
     """
 
     def _kernel[
@@ -70,7 +79,25 @@ def arccosh[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """Apply inverse hyperbolic cosine element-wise."""
+    """Alias for `acosh`; NumPy spells this function `arccosh`.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        array: An NDArray; defined for values `>= 1`.
+
+    Returns:
+        The element-wise `acosh` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 2.0]")
+        print(nm.arccosh(a))  # [0.0, 1.3169579...]
+    ```
+    """
     return acosh(array)
 
 
@@ -79,17 +106,24 @@ def asinh[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply inverse hyperbolic sine.
+    """Element-wise inverse hyperbolic sine.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        The element-wise asinh of `array`.
+        The element-wise `asinh` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.0]")
+        print(nm.asinh(a))  # [0.0, 0.8813736...]
+    ```
     """
 
     def _kernel[
@@ -107,7 +141,25 @@ def arcsinh[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """Apply inverse hyperbolic sine element-wise."""
+    """Alias for `asinh`; NumPy spells this function `arcsinh`.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        array: An NDArray.
+
+    Returns:
+        The element-wise `asinh` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.0]")
+        print(nm.arcsinh(a))  # [0.0, 0.8813736...]
+    ```
+    """
     return asinh(array)
 
 
@@ -116,17 +168,24 @@ def atanh[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply inverse hyperbolic tangent.
+    """Element-wise inverse hyperbolic tangent.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray; defined for values in `(-1, 1)`.
 
     Returns:
-        The element-wise atanh of `array`.
+        The element-wise `atanh` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 0.5]")
+        print(nm.atanh(a))  # [0.0, 0.5493061...]
+    ```
     """
 
     def _kernel[
@@ -144,7 +203,25 @@ def arctanh[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """Apply inverse hyperbolic tangent element-wise."""
+    """Alias for `atanh`; NumPy spells this function `arctanh`.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        array: An NDArray; defined for values in `(-1, 1)`.
+
+    Returns:
+        The element-wise `atanh` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 0.5]")
+        print(nm.arctanh(a))  # [0.0, 0.5493061...]
+    ```
+    """
     return atanh(array)
 
 
@@ -158,17 +235,24 @@ def cosh[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply hyperbolic cosine.
+    """Element-wise hyperbolic cosine.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        The element-wise cosh of `array`.
+        The element-wise `cosh` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.0]")
+        print(nm.cosh(a))  # [1.0, 1.5430806...]
+    ```
     """
 
     def _kernel[
@@ -186,17 +270,24 @@ def sinh[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply hyperbolic sine.
+    """Element-wise hyperbolic sine.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        The element-wise sinh of `array`.
+        The element-wise `sinh` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.0]")
+        print(nm.sinh(a))  # [0.0, 1.1752012...]
+    ```
     """
 
     def _kernel[
@@ -214,17 +305,24 @@ def tanh[
 ](array: NDArray[dtype]) raises -> NDArray[
     dtype
 ] where dtype.is_floating_point():
-    """
-    Apply hyperbolic tangent.
+    """Element-wise hyperbolic tangent.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A NDArray.
+        array: An NDArray.
 
     Returns:
-        The element-wise tanh of `array`.
+        The element-wise `tanh` of `array`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[0.0, 1.0]")
+        print(nm.tanh(a))  # [0.0, 0.7615941...]
+    ```
     """
 
     def _kernel[

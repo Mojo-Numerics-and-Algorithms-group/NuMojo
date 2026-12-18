@@ -4,7 +4,7 @@
 # See LICENSE and the LLVM License for more information.
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
-#  ===----------------------------------------------------------------------=== #
+# ===----------------------------------------------------------------------=== #
 """
 Miscellaneous (numojo.routines.linalg.misc).
 ============================================
@@ -14,9 +14,7 @@ Additional linear algebra utilities (diagonals, symmetry checks).
 
 Exports
 -------
-- `det`: Determinant.
-- `inv`: Matrix inverse.
-- `trace`: Matrix trace.
+- `diagonal`: Extract a diagonal, or a batch of diagonals for N-D arrays.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -44,11 +42,6 @@ def diagonal[
     `a.shape[axes not in {axis1, axis2}] + (diagonal_length,)`, where the
     surviving axes keep their original relative order.
 
-    Raises:
-        NumojoError: If the array has fewer than 2 dimensions.
-        NumojoError: If `axis1` or `axis2` is out of bounds, or `axis1 == axis2`.
-        NumojoError: If the offset is beyond the shape of the array.
-
     Parameters:
         dtype: Data type of the array.
 
@@ -63,15 +56,19 @@ def diagonal[
     Returns:
         The diagonal(s) of the NDArray.
 
-    Examples:
-        ```mojo
-        import numojo as nm
+    Raises:
+        NumojoError: If the array has fewer than 2 dimensions.
+        NumojoError: If `axis1` or `axis2` is out of bounds, or `axis1 == axis2`.
+        NumojoError: If the offset is beyond the shape of the array.
 
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
         var a = nm.arange[nm.i32](60).reshape(nm.Shape(3, 4, 5))
-        # axis1=0, axis2=1 (default): result shape (5, 3) -- min(3,4)=3
+        # axis1=0, axis2=1 (default): result shape (5, 3), min(3, 4)=3.
         print(nm.linalg.diagonal(a, axis1=0, axis2=1))
-        ```
-        .
+    ```
     """
     if a.ndim < 2:
         raise Error(

@@ -40,9 +40,9 @@ from numojo.core.error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.routines import HostExecutor
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Addition
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def add[
@@ -58,11 +58,27 @@ def add[
         array1: A NDArray.
         array2: A NDArray.
 
+    Returns:
+        The element-wise sum of `array1` and `array2`.
+
     Constraints:
         Both arrays must have the same shapes.
 
-    Returns:
-        The element-wise sum of `array1` and`array2`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.add(a, b))
+        ```
+        Output:
+        ```
+        [9.0000 -5.0000 3.5000 -7.5000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def add_kernel[
@@ -79,7 +95,7 @@ def add[
     dtype: DType,
 ](array: NDArray[dtype], scalar: Scalar[dtype]) raises -> NDArray[dtype]:
     """
-    Perform addition on between an array and a scalar.
+    Perform addition between an array and a scalar.
 
     Parameters:
         dtype: The element type.
@@ -89,7 +105,23 @@ def add[
         scalar: A Scalar.
 
     Returns:
-        The element-wise sum of array and scalar.
+        The element-wise sum of `array` and `scalar`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.add(a, Scalar[f64](1.5)))
+        ```
+        Output:
+        ```
+        [8.5000 -5.5000 7.0000 -4.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def add_kernel[
@@ -106,7 +138,7 @@ def add[
     dtype: DType,
 ](scalar: Scalar[dtype], array: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Perform addition on between an array and a scalar.
+    Perform addition between a scalar and an array.
 
     Parameters:
         dtype: The element type.
@@ -116,7 +148,23 @@ def add[
         array: A NDArray.
 
     Returns:
-        The element-wise sum of scalar and array.
+        The element-wise sum of `scalar` and `array`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.add(Scalar[f64](1.5), a))
+        ```
+        Output:
+        ```
+        [8.5000 -5.5000 7.0000 -4.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def add_kernel[
@@ -133,7 +181,7 @@ def add[
     dtype: DType,
 ](var *values: Variant[NDArray[dtype], Scalar[dtype]]) raises -> NDArray[dtype]:
     """
-    Perform addition on a list of arrays and a scalars.
+    Perform addition on a list of arrays and scalars.
 
     Parameters:
         dtype: The element type.
@@ -141,11 +189,27 @@ def add[
     Args:
         values: A list of arrays or Scalars to be added.
 
+    Returns:
+        The element-wise sum of all arrays and scalars in `values`.
+
     Raises:
         NumojoError: If there are no arrays in the input values.
 
-    Returns:
-        The element-wise sum of `array1` and`array2`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.add[f64](a.copy(), b.copy()))
+        ```
+        Output:
+        ```
+        [9.0000 -5.0000 3.5000 -7.5000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
     var array_list: List[NDArray[dtype]] = List[NDArray[dtype]]()
     var scalar_part: Scalar[dtype] = 0
@@ -174,9 +238,9 @@ def add[
     return result_array^
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Subtraction
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def sub[
@@ -193,7 +257,23 @@ def sub[
         array2: A NDArray.
 
     Returns:
-        The element-wise difference of `array1` and`array2`.
+        The element-wise difference of `array1` and `array2`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.sub(a, b))
+        ```
+        Output:
+        ```
+        [5.0000 -9.0000 7.5000 -3.5000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def sub_kernel[
@@ -210,7 +290,7 @@ def sub[
     dtype: DType,
 ](array: NDArray[dtype], scalar: Scalar[dtype]) raises -> NDArray[dtype]:
     """
-    Perform subtraction on between an array and a scalar.
+    Perform subtraction between an array and a scalar.
 
     Parameters:
         dtype: The element type.
@@ -220,7 +300,23 @@ def sub[
         scalar: A Scalar.
 
     Returns:
-        The element-wise difference of array and scalar.
+        The element-wise difference of `array` and `scalar`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.sub(a, Scalar[f64](1.5)))
+        ```
+        Output:
+        ```
+        [5.5000 -8.5000 4.0000 -7.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def sub_kernel[
@@ -237,7 +333,7 @@ def sub[
     dtype: DType,
 ](scalar: Scalar[dtype], array: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Perform subtraction on between an array and a scalar.
+    Perform subtraction between a scalar and an array.
 
     Parameters:
         dtype: The element type.
@@ -247,7 +343,23 @@ def sub[
         array: A NDArray.
 
     Returns:
-        The element-wise difference of scalar and array.
+        The element-wise difference of `scalar` and `array`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.sub(Scalar[f64](1.0), a))
+        ```
+        Output:
+        ```
+        [-6.0000 8.0000 -4.5000 6.5000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def sub_kernel[
@@ -260,16 +372,16 @@ def sub[
     return HostExecutor.apply_binary[dtype, sub_kernel](scalar, array)
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Modulo
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def mod[
     dtype: DType
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Element-wise modulo of array1 and array2.
+    Element-wise modulo of `array1` and `array2`.
 
     Parameters:
         dtype: The element type.
@@ -279,7 +391,26 @@ def mod[
         array2: A NDArray.
 
     Returns:
-        A NDArray equal to array1 % array2.
+        A NDArray equal to `array1 % array2`.
+
+    Notes:
+        The result has the same sign as the divisor, following Python's `%` semantics.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.mod(a, b))
+        ```
+        Output:
+        ```
+        [1.0000 1.0000 -0.5000 -1.5000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def mod_kernel[
@@ -306,7 +437,23 @@ def mod[
         scalar: A Scalar.
 
     Returns:
-        A NDArray equal to array % scalar.
+        A NDArray equal to `array % scalar`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.mod(a, Scalar[f64](2.0)))
+        ```
+        Output:
+        ```
+        [1.0000 1.0000 1.5000 0.5000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def mod_kernel[
@@ -333,7 +480,23 @@ def mod[
         array: A NDArray.
 
     Returns:
-        A NDArray equal to scalar % array.
+        A NDArray equal to `scalar % array`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.mod(Scalar[f64](7.0), b))
+        ```
+        Output:
+        ```
+        [1.0000 1.0000 -1.0000 -1.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def mod_kernel[
@@ -346,9 +509,9 @@ def mod[
     return HostExecutor.apply_binary[dtype, mod_kernel](scalar, array)
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Greatest common divisor / least common multiple
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def gcd[
@@ -368,6 +531,22 @@ def gcd[
 
     Returns:
         A NDArray equal to `gcd(array1, array2)`. `gcd(0, 0)` is `0`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[12, -12, 18, 7]")
+            var b = nm.array[i64]("[8, 8, -12, -3]")
+            print(nm.gcd(a, b))
+        ```
+        Output:
+        ```
+        [     4      4      6      1]
+        1D-array  Shape: (4)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
 
     def gcd_kernel[
@@ -408,6 +587,22 @@ def lcm[
 
     Returns:
         A NDArray equal to `lcm(array1, array2)`. `lcm(0, 0)` is `0`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[12, -12, 18, 7]")
+            var b = nm.array[i64]("[8, 8, -12, -3]")
+            print(nm.lcm(a, b))
+        ```
+        Output:
+        ```
+        [    24     24     36     21]
+        1D-array  Shape: (4)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
 
     def lcm_kernel[
@@ -437,16 +632,16 @@ def lcm[
     return HostExecutor.apply_binary[dtype, lcm_kernel](array1, array2)
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Multiplication
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def mul[
     dtype: DType
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Element-wise product of array1 and array2.
+    Element-wise product of `array1` and `array2`.
 
     Parameters:
         dtype: The element type.
@@ -455,11 +650,27 @@ def mul[
         array1: A NDArray.
         array2: A NDArray.
 
+    Returns:
+        A NDArray equal to `array1 * array2`.
+
     Constraints:
         Both arrays must have the same shapes.
 
-    Returns:
-        A NDArray equal to array1*array2.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.mul(a, b))
+        ```
+        Output:
+        ```
+        [14.0000 -14.0000 -11.0000 11.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def mul_kernel[
@@ -476,7 +687,7 @@ def mul[
     dtype: DType,
 ](array: NDArray[dtype], scalar: Scalar[dtype]) raises -> NDArray[dtype]:
     """
-    Perform multiplication on between an array and a scalar.
+    Element-wise product of an array and a scalar.
 
     Parameters:
         dtype: The element type.
@@ -486,7 +697,23 @@ def mul[
         scalar: A Scalar.
 
     Returns:
-        The element-wise product of array and scalar.
+        The element-wise product of `array` and `scalar`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.mul(a, Scalar[f64](2.0)))
+        ```
+        Output:
+        ```
+        [14.0000 -14.0000 11.0000 -11.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def mul_kernel[
@@ -503,7 +730,7 @@ def mul[
     dtype: DType,
 ](scalar: Scalar[dtype], array: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Perform multiplication on between an array and a scalar.
+    Element-wise product of a scalar and an array.
 
     Parameters:
         dtype: The element type.
@@ -513,7 +740,23 @@ def mul[
         array: A NDArray.
 
     Returns:
-        The element-wise product of scalar and array.
+        The element-wise product of `scalar` and `array`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.mul(Scalar[f64](2.0), a))
+        ```
+        Output:
+        ```
+        [14.0000 -14.0000 11.0000 -11.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def mul_kernel[
@@ -530,19 +773,35 @@ def mul[
     dtype: DType,
 ](var *values: Variant[NDArray[dtype], Scalar[dtype]]) raises -> NDArray[dtype]:
     """
-    Perform multiplication on a list of arrays an arrays and a scalars.
+    Element-wise product of a list of arrays and scalars.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        values: A list of arrays or Scalars to be added.
+        values: A list of arrays or Scalars to be multiplied.
+
+    Returns:
+        The element-wise product of all arrays and scalars in `values`.
 
     Raises:
         NumojoError: If there are no arrays in the input values.
 
-    Returns:
-        The element-wise product of `array1` and`array2`.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.mul[f64](a.copy(), b.copy(), Scalar[f64](3.0)))
+        ```
+        Output:
+        ```
+        [42.0000 -42.0000 -33.0000 33.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
     var array_list: List[NDArray[dtype]] = List[NDArray[dtype]]()
     var scalar_part: Scalar[dtype] = 1
@@ -570,16 +829,16 @@ def mul[
     return result_array^
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Division
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def div[
     dtype: DType
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Element-wise quotient of array1 and array2.
+    Element-wise true division of `array1` by `array2`.
 
     Parameters:
         dtype: The element type.
@@ -588,11 +847,27 @@ def div[
         array1: A NDArray.
         array2: A NDArray.
 
+    Returns:
+        A NDArray equal to `array1 / array2`.
+
     Constraints:
         Both arrays must have the same shapes.
 
-    Returns:
-        A NDArray equal to array1/array2.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.div(a, b))
+        ```
+        Output:
+        ```
+        [3.5000 -3.5000 -2.7500 2.7500]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def truediv_kernel[
@@ -609,7 +884,7 @@ def div[
     dtype: DType,
 ](array: NDArray[dtype], scalar: Scalar[dtype]) raises -> NDArray[dtype]:
     """
-    Perform true division on between an array and a scalar.
+    Element-wise true division of an array by a scalar.
 
     Parameters:
         dtype: The element type.
@@ -619,7 +894,23 @@ def div[
         scalar: A Scalar.
 
     Returns:
-        The element-wise quotient of array and scalar.
+        The element-wise quotient of `array` and `scalar`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.div(a, Scalar[f64](2.0)))
+        ```
+        Output:
+        ```
+        [3.5000 -3.5000 2.7500 -2.7500]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def truediv_kernel[
@@ -636,7 +927,7 @@ def div[
     dtype: DType,
 ](scalar: Scalar[dtype], array: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Perform true division between a scalar and an array.
+    Element-wise true division of a scalar by an array.
 
     Parameters:
         dtype: The element type.
@@ -646,7 +937,23 @@ def div[
         array: A NDArray.
 
     Returns:
-        The element-wise quotient of scalar and array.
+        The element-wise quotient of `scalar` and `array`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.div(Scalar[f64](1.0), b))
+        ```
+        Output:
+        ```
+        [0.5000 0.5000 -0.5000 -0.5000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def truediv_kernel[
@@ -659,16 +966,16 @@ def div[
     return HostExecutor.apply_binary[dtype, truediv_kernel](scalar, array)
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Floor Division
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def floor_div[
     dtype: DType
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Element-wise quotient of array1 and array2.
+    Element-wise floor division of `array1` by `array2`.
 
     Parameters:
         dtype: The element type.
@@ -677,11 +984,27 @@ def floor_div[
         array1: A NDArray.
         array2: A NDArray.
 
+    Returns:
+        A NDArray equal to `array1 // array2`.
+
     Constraints:
         Both arrays must have the same shapes.
 
-    Returns:
-        A NDArray equal to array1/array2.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.floor_div(a, b))
+        ```
+        Output:
+        ```
+        [3.0000 -4.0000 -3.0000 2.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def floordiv_kernel[
@@ -698,7 +1021,7 @@ def floor_div[
     dtype: DType,
 ](array: NDArray[dtype], scalar: Scalar[dtype]) raises -> NDArray[dtype]:
     """
-    Perform true division on between an array and a scalar.
+    Element-wise floor division of an array by a scalar.
 
     Parameters:
         dtype: The element type.
@@ -708,7 +1031,23 @@ def floor_div[
         scalar: A Scalar.
 
     Returns:
-        The element-wise quotient of array and scalar.
+        A NDArray equal to `array // scalar`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.floor_div(a, Scalar[f64](2.0)))
+        ```
+        Output:
+        ```
+        [3.0000 -4.0000 2.0000 -3.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def floordiv_kernel[
@@ -725,7 +1064,7 @@ def floor_div[
     dtype: DType,
 ](scalar: Scalar[dtype], array: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Perform true division on between an array and a scalar.
+    Element-wise floor division of a scalar by an array.
 
     Parameters:
         dtype: The element type.
@@ -735,7 +1074,23 @@ def floor_div[
         array: A NDArray.
 
     Returns:
-        The element-wise quotient of scalar and array.
+        A NDArray equal to `scalar // array`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.floor_div(Scalar[f64](7.0), b))
+        ```
+        Output:
+        ```
+        [3.0000 3.0000 -4.0000 -4.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def floordiv_kernel[
@@ -748,9 +1103,9 @@ def floor_div[
     return HostExecutor.apply_binary[dtype, floordiv_kernel](scalar, array)
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Divmod
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def divmod[
@@ -789,9 +1144,9 @@ def divmod[
     return Tuple(floor_div(array1, array2), mod(array1, array2))
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Fused Multiply-Add
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def fma[
@@ -800,14 +1155,10 @@ def fma[
     array1: NDArray[dtype], array2: NDArray[dtype], array3: NDArray[dtype]
 ) raises -> NDArray[dtype]:
     """
-    Apply a SIMD level fuse multiply add function of three variables and one return to a NDArray.
-
-    Constraints:
-        Both arrays must have the same shape.
+    Element-wise fused multiply-add: `array1 * array2 + array3`.
 
     Parameters:
         dtype: The element type.
-
 
     Args:
         array1: A NDArray.
@@ -815,7 +1166,27 @@ def fma[
         array3: A NDArray.
 
     Returns:
-        A a new NDArray that is NDArray with the function func applied.
+        A new NDArray equal to `array1 * array2 + array3`, computed element-wise.
+
+    Constraints:
+        All three arrays must have the same shape.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            var c = nm.array[f64]("[1.0, 1.0, 1.0, 1.0]")
+            print(nm.fma(a, b, c))
+        ```
+        Output:
+        ```
+        [15.0000 -13.0000 -10.0000 12.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
     # TODO: Support passing through the FastMathFlag parameter
     # For now, FastMathFlag.CONTRACT is was default prior to this error.
@@ -838,10 +1209,7 @@ def fma[
     array1: NDArray[dtype], array2: NDArray[dtype], simd: SIMD[dtype, 1]
 ) raises -> NDArray[dtype]:
     """
-    Apply a SIMD level fuse multiply add function of three variables and one return to a NDArray.
-
-    Constraints:
-        Both arrays must have the same shape
+    Element-wise fused multiply-add of two arrays and a scalar: `array1 * array2 + simd`.
 
     Parameters:
         dtype: The element type.
@@ -849,10 +1217,29 @@ def fma[
     Args:
         array1: A NDArray.
         array2: A NDArray.
-        simd: A SIMD[dtype,1] value to be added.
+        simd: A scalar added to each element of the product.
 
     Returns:
-        A a new NDArray that is NDArray with the function func applied.
+        A new NDArray equal to `array1 * array2 + simd`, computed element-wise.
+
+    Constraints:
+        Both arrays must have the same shape.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.fma(a, b, Scalar[f64](1.0)))
+        ```
+        Output:
+        ```
+        [15.0000 -13.0000 -10.0000 12.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def fma_kernel[
@@ -867,16 +1254,16 @@ def fma[
     return HostExecutor.apply_ternary[dtype, fma_kernel](array1, array2, simd)
 
 
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 # Remainder
-# ===------------------------------------------------------------------------===#
+# ===----------------------------------------------------------------------=== #
 
 
 def remainder[
     dtype: DType
 ](array1: NDArray[dtype], array2: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Element-wise remainders of NDArray.
+    Element-wise remainder of `array1` divided by `array2`.
 
     Parameters:
         dtype: The element type.
@@ -885,11 +1272,30 @@ def remainder[
         array1: A NDArray.
         array2: A NDArray.
 
+    Returns:
+        A NDArray equal to `array1 % array2`.
+
     Constraints:
         Both arrays must have the same shapes.
 
-    Returns:
-        A NDArray equal to array1//array2.
+    Notes:
+        Same result as `mod`: the result has the same sign as the divisor.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.remainder(a, b))
+        ```
+        Output:
+        ```
+        [1.0000 1.0000 -0.5000 -1.5000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def mod_kernel[
@@ -906,17 +1312,33 @@ def remainder[
     dtype: DType
 ](array: NDArray[dtype], scalar: Scalar[dtype]) raises -> NDArray[dtype]:
     """
-    Element-wise remainders of NDArray.
+    Element-wise remainder of an array divided by a scalar.
 
     Parameters:
         dtype: The element type.
 
     Args:
         array: A NDArray.
-        scalar: A scalar.
+        scalar: A Scalar.
 
     Returns:
-        A NDArray equal to array//scalar.
+        A NDArray equal to `array % scalar`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.remainder(a, Scalar[f64](2.0)))
+        ```
+        Output:
+        ```
+        [1.0000 1.0000 1.5000 0.5000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def mod_kernel[
@@ -933,17 +1355,33 @@ def remainder[
     dtype: DType
 ](scalar: Scalar[dtype], array: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Element-wise remainders of NDArray.
+    Element-wise remainder of a scalar divided by an array.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        scalar: A scalar.
+        scalar: A Scalar.
         array: A NDArray.
 
     Returns:
-        A NDArray equal to scalar//array.
+        A NDArray equal to `scalar % array`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[7.0, -7.0, 5.5, -5.5]")
+            var b = nm.array[f64]("[2.0, 2.0, -2.0, -2.0]")
+            print(nm.remainder(Scalar[f64](7.0), b))
+        ```
+        Output:
+        ```
+        [1.0000 1.0000 -1.0000 -1.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     def mod_kernel[

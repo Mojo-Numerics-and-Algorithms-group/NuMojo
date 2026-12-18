@@ -7,56 +7,72 @@
 # ===----------------------------------------------------------------------=== #
 """
 Array methods (numojo.core.layout.array_methods).
-==================================================
-The `NewAxis` struct, used to represent the insertion of new axes into array
-shapes, similar to `None` / `np.newaxis` in NumPy.
+=================================================
+A marker for inserting a new axis when indexing an array.
 
-Indicates where a new singleton dimension should be added to an array,
-enabling advanced indexing and broadcasting operations.
+`NewAxis` plays the same role as `None`/`np.newaxis` in NumPy.
+
+Placing a `NewAxis` in an index list adds one singleton dimension at that
+position, which is how NuMojo's indexing supports `np.newaxis`-style
+reshaping and broadcasting.
 
 Exports
 -------
-- `NewAxis`: Add singleton dimension.
+- `NewAxis`: Insert a singleton dimension.
 - `newaxis`: Default `NewAxis` instance.
 
 Examples:
     ```mojo
-    var a = NewAxis()      # Adds a single new axis
-    var b = NewAxis(3)     # Adds three new axes
+    var a = NewAxis()  # Adds a single new axis when used in indexing.
     ```
 """
 
 comptime newaxis = NewAxis()
 
 
-# TODO: add an initializer with int field to specify number of new axes to add! Future work, for now, keep it simple.
+# TODO: Let one `NewAxis` insert `num` axes instead of always just one.
 struct NewAxis(Hashable, ImplicitlyCopyable, Movable, Writable):
     """
-    Represents a new axis to be inserted into an array's shape.
+    Marks a position in an index list where a new axis should be inserted.
 
-    The `NewAxis` struct is typically used in advanced indexing to add singleton dimensions
-    to arrays, facilitating broadcasting and reshaping operations.
+    Used in advanced indexing to add a singleton dimension to an array,
+    the same way `None`/`np.newaxis` works in NumPy. Each `NewAxis` in an
+    index list adds exactly one axis.
 
     Attributes:
-        num (Int): The number of new axes to add.
+        num (Int): Reserved for a future multi-axis `NewAxis`; not
+            currently read by indexing, which always inserts one axis.
     """
 
     var num: Int
 
     def __init__(out self):
-        """
-        Initializes a `NewAxis` instance with a default of one new axis.
+        """Create a `NewAxis` marker.
 
-        Sets `num` to 0, which can be interpreted as a single new axis.
+        Examples:
+        ```mojo
+        from numojo.core.layout.array_methods import NewAxis
+        def main():
+            var a = NewAxis()
+        ```
         """
         self.num = 0
 
     def __init__(out self, num: Int):
-        """
-        Initializes a `NewAxis` instance with a specified number of new axes.
+        """Create a `NewAxis` marker, recording `num` for future use.
+
+        `num` is stored but not yet read by indexing; every `NewAxis`
+        currently inserts exactly one axis regardless of this value.
 
         Args:
-            num: The number of new axes to add.
+            num: Reserved for a future multi-axis `NewAxis`.
+
+        Examples:
+        ```mojo
+        from numojo.core.layout.array_methods import NewAxis
+        def main():
+            var a = NewAxis(3)
+        ```
         """
         self.num = num
 

@@ -5,7 +5,6 @@
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
 # ===----------------------------------------------------------------------=== #
-
 """
 Array-like (numojo.core.traits.array_like).
 ===========================================

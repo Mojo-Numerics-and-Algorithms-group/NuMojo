@@ -4,9 +4,6 @@
 # See LICENSE and the LLVM License for more information.
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
-# Portions of this code are derived from the Modular Mojo repository
-# Copyright (c) 2025, Modular Inc. All rights reserved.
-# Original source: https://github.com/modularml/mojo
 # ===----------------------------------------------------------------------=== #
 """
 Complex Datatype (numojo.core.dtype.complex_dtype).
@@ -16,11 +13,18 @@ Complex number type definitions and utilities.
 Type aliases and utilities for working with complex data types in NuMojo,
 including Rust-like and NumPy-like aliases.
 
+Portions of this code are derived from the Modular Mojo repository
+(https://github.com/modularml/mojo), Copyright (c) 2025, Modular Inc.
+All rights reserved.
+
 Exports
 -------
-- Complex integer types: `ci8`, `ci16`, `ci32`, `ci64`, `ci128`, `ci256`
-- Complex unsigned types: `cu8`, `cu16`, `cu32`, `cu64`, `cu128`
-- Complex float types: `cf32`, `cf64`
+- Complex signed integer types: `ci8`, `ci16`, `ci32`, `ci64`, `ci128`,
+  `ci256`, `cint`.
+- Complex unsigned integer types: `cu8`, `cu16`, `cu32`, `cu64`, `cu128`,
+  `cu256`, `cuint`.
+- Complex float types: `cbf16`, `cf16`, `cf32`, `cf64`.
+- Other: `cboolean`, `cinvalid`.
 - `ComplexDType`: Complex dtype enumeration.
 """
 
@@ -103,9 +107,9 @@ struct ComplexDType(
     declare data types for complex SIMD vectors, tensors, and other data structures.
     """
 
-    # ===-----------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Aliases
-    # ===-----------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Refer to DType documentation for details on each data type.
     comptime _mlir_type = __mlir_type.`!kgen.dtype`
     comptime invalid = ComplexDType(
@@ -200,9 +204,9 @@ struct ComplexDType(
     var dtype: DType
     """The underlying storage for the ComplexDType value."""
 
-    # ===-----------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # Life cycle methods
-    # ===-----------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
 
     @always_inline("builtin")
     def __init__(out self, *, mlir_value: Self._mlir_type):
@@ -210,6 +214,19 @@ struct ComplexDType(
 
         Args:
             mlir_value: The MLIR ComplexDType.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                var dt = ComplexDType(mlir_value=ComplexDType.float32.get_value())
+                print(dt)
+            ```
+            Output:
+            ```
+            float32
+            ```
         """
         self.dtype = DType(mlir_value=mlir_value)
 
@@ -288,8 +305,25 @@ struct ComplexDType(
         """
         Formats this ComplexDType to the provided Writer.
 
+        Parameters:
+            W: The writer type.
+
         Args:
             writer: The object to write to.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                var s = String()
+                ComplexDType.float32.write_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            float32
+            ```
         """
 
         if self is ComplexDType.int8:
@@ -358,6 +392,20 @@ struct ComplexDType(
 
         Args:
             writer: The writer to write to.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                var s = String()
+                ComplexDType.float32.write_repr_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            ComplexDType.float32
+            ```
         """
         # TODO: Deprecate `__repr__` and move its body directly into this method.
         writer.write(self.__repr__())
@@ -368,6 +416,19 @@ struct ComplexDType(
 
         Returns:
             The kgen.ComplexDType value.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                var mlir = ComplexDType.float32.get_value()
+                print(ComplexDType(mlir_value=mlir))
+            ```
+            Output:
+            ```
+            float32
+            ```
         """
         return self.dtype.get_value()
 
@@ -464,6 +525,20 @@ struct ComplexDType(
 
         Returns:
             Returns True if the input type parameter is unsigned.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.uint8.is_unsigned())
+                print(ComplexDType.int8.is_unsigned())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
         return self._is_non_index_integral() and not self._match(_mIsSigned)
 
@@ -473,6 +548,20 @@ struct ComplexDType(
 
         Returns:
             Returns True if the input type parameter is signed.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.int8.is_signed())
+                print(ComplexDType.uint8.is_signed())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
         if self.is_floating_point():
             return True
@@ -493,6 +582,20 @@ struct ComplexDType(
 
         Returns:
             Returns True if the input type parameter is an integer.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.int8.is_integral())
+                print(ComplexDType.float32.is_integral())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
         return (
             self in (ComplexDType.int, ComplexDType.uint)
@@ -506,6 +609,20 @@ struct ComplexDType(
 
         Returns:
             Returns True if the input type parameter is a floating-point.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.float32.is_floating_point())
+                print(ComplexDType.int8.is_floating_point())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
         return self._match(_mIsFloat)
 
@@ -516,6 +633,20 @@ struct ComplexDType(
 
         Returns:
             True if the ComplexDType is a 8bit-precision float, false otherwise.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.float8_e4m3fn.is_float8())
+                print(ComplexDType.float16.is_float8())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
 
         return self in (
@@ -532,7 +663,21 @@ struct ComplexDType(
         e.g. either fp16 or bf16.
 
         Returns:
-            True if the ComplexDType is a half-precision float, false otherwise..
+            True if the ComplexDType is a half-precision float, false otherwise.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.bfloat16.is_half_float())
+                print(ComplexDType.float32.is_half_float())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
 
         return self in (ComplexDType.bfloat16, ComplexDType.float16)
@@ -545,15 +690,46 @@ struct ComplexDType(
         Returns:
             Returns True if the input type parameter is either integral or
               floating-point.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.int8.is_numeric())
+                print(ComplexDType.bool.is_numeric())
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
         return self.is_integral() or self.is_floating_point()
 
     @always_inline
     def size_of(self) -> Int:
-        """Returns the size in bytes of the current DType.
+        """Returns the size in bytes of one component of the current ComplexDType.
+
+        The size of a complex value is twice this, since it stores a real and
+        an imaginary component of the same type.
 
         Returns:
-            Returns the size in bytes of the current DType.
+            Returns the size in bytes of one component of the current ComplexDType.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.int8.size_of())
+                print(ComplexDType.float64.size_of())
+            ```
+            Output:
+            ```
+            1
+            8
+            ```
         """
 
         if self._is_non_index_integral():
@@ -612,6 +788,20 @@ struct ComplexDType(
 
         Returns:
             Returns the size in bits of the current ComplexDType.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.float32.bitwidth())
+                print(ComplexDType.int8.bitwidth())
+            ```
+            Output:
+            ```
+            64
+            16
+            ```
         """
         return (
             2 * 8 * self.size_of()
@@ -622,12 +812,26 @@ struct ComplexDType(
 
         Returns:
             Returns the size in bits of the component type of the current ComplexDType.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.float32.component_bitwidth())
+                print(ComplexDType.int8.component_bitwidth())
+            ```
+            Output:
+            ```
+            32
+            8
+            ```
         """
         return self.bitwidth() // 2
 
-    # ===-----------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     # __mlir_type
-    # ===-----------------------------------------------------------------===#
+    # ===----------------------------------------------------------------------=== #
     @always_inline("nodebug")
     def __mlir_type(self) -> __mlir_type.`!kgen.deferred`:
         """Returns the MLIR type of the current DType as an MLIR type.
@@ -691,6 +895,23 @@ struct ComplexDType(
         abort("invalid dtype")
 
     def component_dtype(self) -> DType:
+        """Returns the DType of each component (real and imaginary part).
+
+        Returns:
+            The underlying DType used to store each component of the ComplexDType.
+
+        Examples:
+            ```mojo
+            from numojo.core.dtype.complex_dtype import ComplexDType
+
+            def main() raises:
+                print(ComplexDType.float32.component_dtype())
+            ```
+            Output:
+            ```
+            float32
+            ```
+        """
         return self.dtype
 
 

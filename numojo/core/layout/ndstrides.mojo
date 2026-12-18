@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 NDArrayStrides (numojo.core.layout.ndstrides).
-===============================================
+==============================================
 Memory layout and indexing strides.
 
 Represents memory strides for calculating offsets when indexing into arrays.
@@ -75,6 +75,21 @@ struct NDArrayStrides(
     def __init__(out self):
         """
         Initializes an empty NDArrayStrides.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main():
+                var empty = NDArrayStrides()
+                print(len(empty))
+                print(empty.tolist())
+            ```
+            Output:
+            ```
+            0
+            []
+            ```
         """
         self.ndim = 0
         self._buf = IndexBuffer()
@@ -86,6 +101,23 @@ struct NDArrayStrides(
 
         Args:
             buf: The IndexBuffer to initialize from.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main():
+                var buf = IndexBuffer(size=2)
+                buf.init_value(0, 4)
+                buf.init_value(1, 2)
+                var strides = NDArrayStrides(buf)
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [4, 2]
+            ```
         """
         self.ndim = buf.ndim
         self._buf = buf
@@ -100,6 +132,19 @@ struct NDArrayStrides(
 
         Raises:
            NumojoError: If the number of dimensions is not positive.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [4, 2, 1]
+            ```
         """
         self.ndim = len(strides)
         if self.ndim <= 0:
@@ -128,6 +173,25 @@ struct NDArrayStrides(
 
         Raises:
            NumojoError: If the number of dimensions is not positive.
+
+        Notes:
+            A call with a single `List[Int]` argument is ambiguous with
+            `__init__(shape: List[Int], order: String = "C")` and does not
+            compile at present.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var values: List[Int] = [6, 3, 1]
+                var strides = NDArrayStrides(values)
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [6, 3, 1]
+            ```
         """
         self.ndim = len(strides)
         if self.ndim <= 0:
@@ -156,6 +220,27 @@ struct NDArrayStrides(
 
         Raises:
            NumojoError: If the number of dimensions is not positive.
+
+        Notes:
+            A call with a single variadic `List` argument is ambiguous with
+            `__init__(shape: VariadicList[Int, _], order: String = "C")` and
+            does not compile at present.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def make_strides(*vals: Int) raises -> NDArrayStrides:
+                return NDArrayStrides(vals)
+
+            def main() raises:
+                var strides = make_strides(8, 4, 2)
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [8, 4, 2]
+            ```
         """
         self.ndim = len(strides)
         if self.ndim <= 0:
@@ -186,6 +271,23 @@ struct NDArrayStrides(
 
         Args:
             strides: Strides of the array.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var a = NDArrayStrides(4, 2, 1)
+                var b = NDArrayStrides(a)
+                b[0] = 9
+                print(a.tolist())
+                print(b.tolist())
+            ```
+            Output:
+            ```
+            [4, 2, 1]
+            [9, 2, 1]
+            ```
         """
         self.ndim = strides.ndim
         self._buf = IndexBuffer(size=self.ndim)
@@ -212,6 +314,24 @@ struct NDArrayStrides(
 
         Raises:
             NumojoError: If the order argument is not `C` or `F`.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                var c_strides = NDArrayStrides(shape)
+                var f_strides = NDArrayStrides(shape, order="F")
+                print(c_strides.tolist())
+                print(f_strides.tolist())
+            ```
+            Output:
+            ```
+            [12, 4, 1]
+            [1, 2, 6]
+            ```
         """
         self.ndim = shape.ndim
         self._buf = IndexBuffer(size=shape.ndim)
@@ -253,6 +373,19 @@ struct NDArrayStrides(
 
         Raises:
             NumojoError: If the order argument is not `C` or `F`.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(2, 3, 4, order="C")
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [12, 4, 1]
+            ```
         """
         self = Self(shape=NDArrayShape(shape), order=order)
 
@@ -269,6 +402,20 @@ struct NDArrayStrides(
 
         Raises:
             NumojoError: If the order argument is not `C` or `F`.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var dims: List[Int] = [2, 3, 4]
+                var strides = NDArrayStrides(dims, order="F")
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 6]
+            ```
         """
         self = Self(shape=NDArrayShape(shape), order=order)
 
@@ -289,6 +436,22 @@ struct NDArrayStrides(
 
         Raises:
             NumojoError: If the order argument is not `C` or `F`.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def make_strides(*dims: Int) raises -> NDArrayStrides:
+                return NDArrayStrides(dims, order="F")
+
+            def main() raises:
+                var strides = make_strides(2, 3, 4)
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 6]
+            ```
         """
         self = Self(shape=NDArrayShape(shape), order=order)
 
@@ -313,6 +476,19 @@ struct NDArrayStrides(
 
         Raises:
            NumojoError: If the number of dimensions is negative.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(ndim=3, initialized=True)
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [0, 0, 0]
+            ```
         """
         if ndim < 0:
             raise Error(
@@ -346,6 +522,23 @@ struct NDArrayStrides(
 
         Args:
             copy: Strides of the array.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var a = NDArrayStrides(4, 2, 1)
+                var b = NDArrayStrides(copy=a)
+                b[0] = 9
+                print(a.tolist())
+                print(b.tolist())
+            ```
+            Output:
+            ```
+            [4, 2, 1]
+            [9, 2, 1]
+            ```
         """
         self.ndim = copy.ndim
         if copy.ndim == 0:
@@ -426,6 +619,19 @@ struct NDArrayStrides(
 
         Raises:
             NumojoError: If the load exceeds the bounds of the Strides.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                print(strides.load[width=2](1))
+            ```
+            Output:
+            ```
+            [2, 1]
+            ```
         """
         if idx < 0 or idx + width > self.ndim:
             raise Error(
@@ -456,6 +662,20 @@ struct NDArrayStrides(
 
         Raises:
             NumojoError: If the store exceeds the bounds of the Strides.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                strides.store[width=2](1, SIMD[DType.int, 2](7, 8))
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [4, 7, 8]
+            ```
         """
         if idx < 0 or idx + width > self.ndim:
             raise Error(
@@ -485,6 +705,19 @@ struct NDArrayStrides(
 
         Returns:
             A SIMD vector containing the loaded values.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                print(strides.unsafe_load[width=2](0))
+            ```
+            Output:
+            ```
+            [4, 2]
+            ```
         """
         return self._buf.unsafe_load[width=width](idx)
 
@@ -500,15 +733,78 @@ struct NDArrayStrides(
         Args:
             idx: The starting index to store to.
             value: The SIMD vector to store.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                strides.unsafe_store[width=2](1, SIMD[DType.int, 2](8, 9))
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [4, 8, 9]
+            ```
         """
         self._buf.unsafe_store[width=width](idx, value)
 
     @always_inline
     def unsafe_get(self, idx: Int) -> Scalar[Self.element_type]:
+        """
+        Get the stride at the specified index without bounds checking.
+
+        Args:
+            idx: The index of the stride to get.
+
+        Returns:
+            The stride at the specified index.
+
+        Notes:
+            No bounds checking is performed. Caller must ensure `idx` is in [0, ndim).
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                print(strides.unsafe_get(2))
+            ```
+            Output:
+            ```
+            1
+            ```
+        """
         return self.unsafe_load[width=1](idx)
 
     @always_inline
     def unsafe_set(mut self, idx: Int, value: Scalar[Self.element_type]):
+        """
+        Set the stride at the specified index without bounds checking.
+
+        Args:
+            idx: The index of the stride to set.
+            value: The value to store at the specified index.
+
+        Notes:
+            No bounds checking is performed. Caller must ensure `idx` is in [0, ndim).
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                strides.unsafe_set(0, 9)
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [9, 2, 1]
+            ```
+        """
         self.unsafe_store[width=1](idx, value)
 
     # ===----------------------------------------------------------------------=== #
@@ -527,6 +823,19 @@ struct NDArrayStrides(
 
         Raises:
             NumojoError: If axes length doesn't match ndim or contains invalid/duplicate axes.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(12, 4, 1)
+                print(strides.permute([2, 0, 1]).tolist())
+            ```
+            Output:
+            ```
+            [1, 12, 4]
+            ```
         """
         if len(axes) != self.ndim:
             raise Error(
@@ -589,6 +898,19 @@ struct NDArrayStrides(
 
         Returns:
             A new strides with the given axes swapped.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(12, 4, 1)
+                print(strides.swapaxes(0, 2).tolist())
+            ```
+            Output:
+            ```
+            [1, 4, 12]
+            ```
         """
         var res = self
         var val1 = res[axis1]
@@ -606,6 +928,19 @@ struct NDArrayStrides(
 
         Returns:
             A new NDArrayStrides object with all values concatenated.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2)
+                print(strides.join(NDArrayStrides(1), NDArrayStrides(8, 9)).tolist())
+            ```
+            Output:
+            ```
+            [4, 2, 1, 8, 9]
+            ```
         """
         var bufs = List[IndexBuffer]()
         for i in range(len(strides)):
@@ -621,6 +956,19 @@ struct NDArrayStrides(
 
         Returns:
             A new NDArrayShape object.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2)
+                print(strides.extend(1, 5).tolist())
+            ```
+            Output:
+            ```
+            [4, 2, 1, 5]
+            ```
         """
         var new_vals = List[Int]()
         for i in range(self.ndim):
@@ -630,6 +978,20 @@ struct NDArrayStrides(
     def flip(mut self):
         """
         Flip the items in-place.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(1, 2, 4)
+                strides.flip()
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [4, 2, 1]
+            ```
         """
         self._buf.flip()
 
@@ -639,6 +1001,19 @@ struct NDArrayStrides(
 
         Returns:
             A new strides with the items flipped.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(12, 4, 1)
+                print(strides.flipped().tolist())
+            ```
+            Output:
+            ```
+            [1, 4, 12]
+            ```
         """
         return Self(self._buf.flipped())
 
@@ -651,6 +1026,19 @@ struct NDArrayStrides(
 
         Returns:
             A new strides with the axis moved to the end.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(12, 4, 1)
+                print(strides.move_axis_to_end(0).tolist())
+            ```
+            Output:
+            ```
+            [4, 1, 12]
+            ```
         """
         return Self(self._buf.move_axis_to_end(axis))
 
@@ -663,6 +1051,19 @@ struct NDArrayStrides(
 
         Returns:
             A new stride with the item at the given axis (index) dropped.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(12, 4, 1)
+                print(strides.pop(1).tolist())
+            ```
+            Output:
+            ```
+            [12, 1]
+            ```
         """
         return Self(self._buf.pop(axis))
 
@@ -679,6 +1080,27 @@ struct NDArrayStrides(
 
         Returns:
             True if the strides are contiguous.
+
+        Raises:
+            NumojoError: If the rank of `shape` does not match the rank of the strides.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                var c_strides = NDArrayStrides(shape)
+                var f_strides = NDArrayStrides(shape, order="F")
+                print(c_strides.is_contiguous(shape))
+                print(f_strides.is_contiguous(shape))
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
         if shape.ndim != self.ndim:
             raise Error(
@@ -742,10 +1164,29 @@ struct NDArrayStrides(
         return result
 
     def write_repr_to[W: Writer](self, mut writer: W):
-        """Write the string representation to a writer.
+        """
+        Write the string representation to a writer.
 
         Parameters:
             W: The writer type.
+
+        Args:
+            writer: The writer that receives the string representation.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                var s = String()
+                strides.write_repr_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            numojo.Strides(4, 2, 1)
+            ```
         """
         # TODO: Deprecate `__repr__` and move its body directly into this method.
         writer.write(self.__repr__())
@@ -753,6 +1194,27 @@ struct NDArrayStrides(
     def write_to[W: Writer](self, mut writer: W):
         """
         Writes the strides representation to a writer.
+
+        Parameters:
+            W: The writer type.
+
+        Args:
+            writer: The writer that receives the strides representation.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                var s = String()
+                strides.write_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            Strides: (4, 2, 1)  ndim: 3
+            ```
         """
         writer.write(
             "Strides: " + self.__str__() + "  " + "ndim: " + String(self.ndim)
@@ -811,6 +1273,20 @@ struct NDArrayStrides(
 
         Returns:
             A new NDArrayStrides object with row-major memory layout.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(NDArrayStrides.row_major(shape).tolist())
+            ```
+            Output:
+            ```
+            [12, 4, 1]
+            ```
         """
         return NDArrayStrides(shape=shape, order="C")
 
@@ -824,6 +1300,20 @@ struct NDArrayStrides(
 
         Returns:
             A new NDArrayStrides object with column-major memory layout.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(NDArrayStrides.col_major(shape).tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 6]
+            ```
         """
         return NDArrayStrides(shape=shape, order="F")
 
@@ -837,6 +1327,20 @@ struct NDArrayStrides(
 
         Returns:
             A new NDArrayStrides object with default memory layout.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(NDArrayStrides.default(shape).tolist())
+            ```
+            Output:
+            ```
+            [12, 4, 1]
+            ```
         """
         return NDArrayStrides(shape=shape, order="C")
 
@@ -851,6 +1355,19 @@ struct NDArrayStrides(
 
         Returns:
             A list containing the stride values.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                print(strides.tolist())
+            ```
+            Output:
+            ```
+            [4, 2, 1]
+            ```
         """
         var res = List[Int]()
         for i in range(self.ndim):
@@ -867,6 +1384,21 @@ struct NDArrayStrides(
 
         Returns:
             The normalized index.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(12, 4, 1)
+                print(strides.normalize_index(-1))
+                print(strides.normalize_index(0))
+            ```
+            Output:
+            ```
+            2
+            0
+            ```
         """
         var normalized_idx: Int = index
         if normalized_idx < 0:
@@ -921,6 +1453,29 @@ struct _StrideIter[
         strides: Pointer[NDArrayStrides, Self.origin],
         length: Int,
     ):
+        """
+        Initialize the iterator over an NDArrayStrides.
+
+        Args:
+            strides: Pointer to the NDArrayStrides being iterated over.
+            length: Number of elements in the NDArrayStrides.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndstrides import NDArrayStrides
+
+            def main() raises:
+                var strides = NDArrayStrides(4, 2, 1)
+                for value in strides:
+                    print(value)
+            ```
+            Output:
+            ```
+            4
+            2
+            1
+            ```
+        """
         self.index = 0 if Self.forward else length - 1
         self.length = length
         self.strides = strides

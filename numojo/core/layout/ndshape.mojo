@@ -88,6 +88,21 @@ struct NDArrayShape(
     def __init__(out self):
         """
         Initializes an empty NDArrayShape.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main():
+                var empty = NDArrayShape()
+                print(empty.rank(), len(empty))
+                print(empty.tolist())
+            ```
+            Output:
+            ```
+            0 0
+            []
+            ```
         """
         self.ndim = 0
         self._buf = IndexBuffer()
@@ -99,6 +114,23 @@ struct NDArrayShape(
 
         Args:
             buf: The IndexBuffer to initialize from.
+
+        Examples:
+            ```mojo
+            from numojo.core.indexing.index_buffer import IndexBuffer
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main():
+                var buf = IndexBuffer(size=2)
+                buf.init_value(0, 4)
+                buf.init_value(1, 5)
+                var shape = NDArrayShape(buf)
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [4, 5]
+            ```
         """
         self.ndim = buf.ndim
         self._buf = buf^
@@ -113,6 +145,19 @@ struct NDArrayShape(
 
         Raises:
            NumojoError: If any shape dimension is negative.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [2, 3, 4]
+            ```
         """
         self.ndim = len(shape)
         self._buf = IndexBuffer(size=len(shape))
@@ -142,6 +187,20 @@ struct NDArrayShape(
         Raises:
             NumojoError: If the number of dimensions is not positive.
             NumojoError: If any shape dimension is negative.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var values: List[Int] = [5, 6, 7]
+                var shape = NDArrayShape(values)
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [5, 6, 7]
+            ```
         """
         self.ndim = len(shape)
         if self.ndim <= 0:
@@ -182,6 +241,22 @@ struct NDArrayShape(
         Raises:
             NumojoError: If the number of dimensions is not positive.
             NumojoError: If any shape dimension is negative.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def make_shape(*dims: Int) raises -> NDArrayShape:
+                return NDArrayShape(dims)
+
+            def main() raises:
+                var shape = make_shape(3, 1, 4)
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [3, 1, 4]
+            ```
         """
         self.ndim = len(shape)
         if self.ndim <= 0:
@@ -222,6 +297,23 @@ struct NDArrayShape(
 
         Args:
             shape: Another NDArrayShape to initialize from.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var a = NDArrayShape(2, 3, 4)
+                var b = NDArrayShape(a)
+                b[0] = 9
+                print(a.tolist())
+                print(b.tolist())
+            ```
+            Output:
+            ```
+            [2, 3, 4]
+            [9, 3, 4]
+            ```
         """
         self.ndim = shape.ndim
         self._buf = IndexBuffer(size=self.ndim)
@@ -249,9 +341,22 @@ struct NDArrayShape(
         Raises:
            NumojoError: If the number of dimensions is negative.
 
-        Note:
+        Notes:
             After creating the shape with uninitialized values,
             you must set the values before using it! Otherwise, it may lead to undefined behavior.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(ndim=3, initialized=True)
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [1, 1, 1]
+            ```
         """
         if ndim < 0:
             raise Error(
@@ -287,6 +392,23 @@ struct NDArrayShape(
 
         Args:
             copy: Ancopy NDArrayShape to initialize from.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var a = NDArrayShape(2, 3, 4)
+                var b = NDArrayShape(copy=a)
+                b[0] = 9
+                print(a.tolist())
+                print(b.tolist())
+            ```
+            Output:
+            ```
+            [2, 3, 4]
+            [9, 3, 4]
+            ```
         """
         self.ndim = copy.ndim
         if copy.ndim == 0:
@@ -367,6 +489,19 @@ struct NDArrayShape(
 
         Raises:
             NumojoError: If the load exceeds the bounds of the Shape.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(1, 2, 3, 4)
+                print(shape.load[width=2](1))
+            ```
+            Output:
+            ```
+            [2, 3]
+            ```
         """
         if idx < 0 or idx + width > self.ndim:
             raise Error(
@@ -397,6 +532,20 @@ struct NDArrayShape(
 
         Raises:
             NumojoError: If the store exceeds the bounds of the Shape.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(0, 0, 0)
+                shape.store[width=2](1, SIMD[DType.int, 2](7, 8))
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [0, 7, 8]
+            ```
         """
         if idx < 0 or idx + width > self.ndim:
             raise Error(
@@ -426,6 +575,19 @@ struct NDArrayShape(
 
         Returns:
             A SIMD vector containing the loaded values.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(1, 2, 3)
+                print(shape.unsafe_load[width=2](0))
+            ```
+            Output:
+            ```
+            [1, 2]
+            ```
         """
         return self._buf.unsafe_load[width=width](idx)
 
@@ -441,15 +603,78 @@ struct NDArrayShape(
         Args:
             idx: The starting index to store to.
             value: The SIMD vector to store.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(1, 2, 3)
+                shape.unsafe_store[width=2](1, SIMD[DType.int, 2](8, 9))
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [1, 8, 9]
+            ```
         """
         self._buf.unsafe_store[width=width](idx, value)
 
     @always_inline
     def unsafe_get(self, idx: Int) -> Scalar[Self.element_type]:
+        """
+        Get the element at the specified index without bounds checking.
+
+        Args:
+            idx: The index of the element to get.
+
+        Returns:
+            The element at the specified index.
+
+        Notes:
+            No bounds checking is performed. Caller must ensure `idx` is in [0, ndim).
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(5, 6, 7)
+                print(shape.unsafe_get(2))
+            ```
+            Output:
+            ```
+            7
+            ```
+        """
         return self.unsafe_load[width=1](idx)
 
     @always_inline
     def unsafe_set(mut self, idx: Int, value: Scalar[Self.element_type]):
+        """
+        Set the element at the specified index without bounds checking.
+
+        Args:
+            idx: The index of the element to set.
+            value: The value to store at the specified index.
+
+        Notes:
+            No bounds checking is performed. Caller must ensure `idx` is in [0, ndim).
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(5, 6, 7)
+                shape.unsafe_set(0, 9)
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [9, 6, 7]
+            ```
+        """
         self.unsafe_store[width=1](idx, value)
 
     # ===----------------------------------------------------------------------=== #
@@ -465,6 +690,19 @@ struct NDArrayShape(
 
         Returns:
             A new NDArrayStrides object with row-major memory layout.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.row_major().tolist())
+            ```
+            Output:
+            ```
+            [12, 4, 1]
+            ```
         """
         return NDArrayStrides(shape=self, order="C")
 
@@ -477,6 +715,19 @@ struct NDArrayShape(
 
         Returns:
             A new NDArrayStrides object with column-major memory layout.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.col_major().tolist())
+            ```
+            Output:
+            ```
+            [1, 2, 6]
+            ```
         """
         return NDArrayStrides(shape=self, order="F")
 
@@ -486,6 +737,19 @@ struct NDArrayShape(
 
         Returns:
             A new NDArrayShape with reversed dimensions.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.reverse().tolist())
+            ```
+            Output:
+            ```
+            [4, 3, 2]
+            ```
         """
         return Self(self._buf.flipped())
 
@@ -501,6 +765,19 @@ struct NDArrayShape(
 
         Raises:
             NumojoError: If axes length doesn't match ndim or contains invalid/duplicate axes.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.permute([2, 0, 1]).tolist())
+            ```
+            Output:
+            ```
+            [4, 2, 3]
+            ```
         """
         if len(axes) != self.ndim:
             raise Error(
@@ -570,6 +847,19 @@ struct NDArrayShape(
 
         Raises:
             NumojoError: If the shapes are not broadcast-compatible.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(3, 1)
+                print(shape.broadcast(NDArrayShape(4)).tolist())
+            ```
+            Output:
+            ```
+            [3, 4]
+            ```
         """
         var ndim = max(self.ndim, other.ndim)
         var result = NDArrayShape(ndim=ndim, initialized=False)
@@ -608,6 +898,19 @@ struct NDArrayShape(
 
         Returns:
             A new NDArrayShape object.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3)
+                print(shape.join(NDArrayShape(4), NDArrayShape(5, 6)).tolist())
+            ```
+            Output:
+            ```
+            [2, 3, 4, 5, 6]
+            ```
         """
         var bufs = List[IndexBuffer]()
         for i in range(len(shapes)):
@@ -624,6 +927,19 @@ struct NDArrayShape(
 
         Returns:
             A new shape with the given axes swapped.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.swapaxes(0, 2).tolist())
+            ```
+            Output:
+            ```
+            [4, 3, 2]
+            ```
         """
         var res = self
         var val1 = res[axis1]
@@ -641,6 +957,19 @@ struct NDArrayShape(
 
         Returns:
             A new NDArrayShape object.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3)
+                print(shape.extend(4, 5).tolist())
+            ```
+            Output:
+            ```
+            [2, 3, 4, 5]
+            ```
         """
         var new_vals = List[Int]()
         for i in range(self.ndim):
@@ -650,6 +979,20 @@ struct NDArrayShape(
     def flip(mut self):
         """
         Flip the items in-place.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(1, 2, 3)
+                shape.flip()
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [3, 2, 1]
+            ```
         """
         self._buf.flip()
 
@@ -659,6 +1002,19 @@ struct NDArrayShape(
 
         Returns:
             A new shape with the items flipped.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(1, 2, 3)
+                print(shape.flipped().tolist())
+            ```
+            Output:
+            ```
+            [3, 2, 1]
+            ```
         """
         return Self(self._buf.flipped())
 
@@ -671,6 +1027,19 @@ struct NDArrayShape(
 
         Returns:
             A new shape with the axis moved to the end.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.move_axis_to_end(0).tolist())
+            ```
+            Output:
+            ```
+            [3, 4, 2]
+            ```
         """
         return Self(self._buf.move_axis_to_end(axis))
 
@@ -683,6 +1052,19 @@ struct NDArrayShape(
 
         Returns:
             A new shape with the item at the given axis (index) dropped.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.pop(1).tolist())
+            ```
+            Output:
+            ```
+            [2, 4]
+            ```
         """
         var new = self._buf.pop(axis)
         return Self(new^)
@@ -697,6 +1079,19 @@ struct NDArrayShape(
 
         Returns:
             The rank (ndim) of the shape.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.rank())
+            ```
+            Output:
+            ```
+            3
+            ```
         """
         return self.ndim
 
@@ -706,6 +1101,19 @@ struct NDArrayShape(
 
         Returns:
           The total number of elements in the corresponding array.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.size())
+            ```
+            Output:
+            ```
+            24
+            ```
         """
         if self.ndim == 0:
             return 1
@@ -717,6 +1125,19 @@ struct NDArrayShape(
 
         Returns:
             Sum of all elements in the NDArrayShape.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.sum())
+            ```
+            Output:
+            ```
+            9
+            ```
         """
         return self._buf.sum()
 
@@ -726,6 +1147,19 @@ struct NDArrayShape(
 
         Returns:
             Product of all elements in the IndexBuffer.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                print(shape.product())
+            ```
+            Output:
+            ```
+            24
+            ```
         """
         if self.ndim == 0:
             return 1
@@ -760,6 +1194,24 @@ struct NDArrayShape(
 
         Parameters:
             W: The writer type.
+
+        Args:
+            writer: The writer that receives the string representation.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(1, 2, 3)
+                var s = String()
+                shape.write_repr_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            numojo.Shape(1, 2, 3)
+            ```
         """
         # TODO: Deprecate `__repr__` and move its body directly into this method.
         writer.write(self.__repr__())
@@ -783,6 +1235,27 @@ struct NDArrayShape(
     def write_to[W: Writer](self, mut writer: W):
         """
         Writes the shape representation to a writer.
+
+        Parameters:
+            W: The writer type.
+
+        Args:
+            writer: The writer that receives the shape representation.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3, 4)
+                var s = String()
+                shape.write_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            Shape: (2, 3, 4)  ndim: 3
+            ```
         """
         writer.write(
             "Shape: " + self.__str__() + "  " + "ndim: " + String(self.ndim)
@@ -837,6 +1310,19 @@ struct NDArrayShape(
 
         Returns:
             A list containing the shape dimensions.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(3, 1, 4)
+                print(shape.tolist())
+            ```
+            Output:
+            ```
+            [3, 1, 4]
+            ```
         """
         var res = List[Int]()
         for i in range(self.ndim):
@@ -853,6 +1339,21 @@ struct NDArrayShape(
 
         Returns:
             The normalized index.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(1, 2, 3)
+                print(shape.normalize_index(-1))
+                print(shape.normalize_index(0))
+            ```
+            Output:
+            ```
+            2
+            0
+            ```
         """
         var normalized_idx: Int = index
         if normalized_idx < 0:
@@ -910,6 +1411,28 @@ struct _ShapeIter[
         shape: Pointer[NDArrayShape, Self.origin],
         length: Int,
     ):
+        """
+        Initialize the iterator over an NDArrayShape.
+
+        Args:
+            shape: Pointer to the NDArrayShape being iterated over.
+            length: Number of elements in the NDArrayShape.
+
+        Examples:
+            ```mojo
+            from numojo.core.layout.ndshape import NDArrayShape
+
+            def main() raises:
+                var shape = NDArrayShape(2, 3)
+                for value in shape:
+                    print(value)
+            ```
+            Output:
+            ```
+            2
+            3
+            ```
+        """
         self.index = 0 if Self.forward else length - 1
         self.length = length
         self.shape = shape

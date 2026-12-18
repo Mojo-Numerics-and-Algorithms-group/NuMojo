@@ -5,7 +5,6 @@
 # https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo/blob/main/LICENSE
 # https://llvm.org/LICENSE.txt
 # ===----------------------------------------------------------------------=== #
-
 """
 Differences (numojo.routines.math.differences).
 ===============================================
@@ -49,21 +48,29 @@ from numojo.routines.manipulation import ravel
 def gradient[
     dtype: DType = DType.float64
 ](x: NDArray[dtype], spacing: Scalar[dtype]) raises -> NDArray[dtype]:
-    """
-    Compute the gradient of y over x using the trapezoidal rule.
+    """Compute the numerical gradient of `x`, assuming uniform `spacing`.
+
+    Matches `numpy.gradient(x, spacing)` for a 1-D array with a single
+    scalar sample distance: endpoints use a one-sided (forward/backward)
+    difference, and interior points use a central difference.
 
     Parameters:
         dtype: Input data type.
 
     Args:
-        x: An array.
-        spacing: An array of the same shape as x containing the spacing between adjacent elements.
-
-    Constraints:
-        `fdtype` must be a floating-point type if `idtype` is not a floating-point type.
+        x: A 1-D array of sample values.
+        spacing: The (uniform) distance between adjacent samples in `x`.
 
     Returns:
-        The integral of y over x using the trapezoidal rule.
+        The gradient of `x`, the same shape as `x`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var x = nm.fromstring[nm.f64]("[1.0, 4.0, 9.0, 16.0]")
+        print(nm.gradient(x, Float64(1.0)))  # [3.0, 4.0, 6.0, 7.0]
+    ```
     """
 
     var result: NDArray[dtype] = NDArray[dtype](x.shape)
@@ -110,18 +117,30 @@ def gradient[
 def diff[
     dtype: DType = DType.float64
 ](array: NDArray[dtype], n: Int = 1) raises -> NDArray[dtype]:
-    """
-    Compute the n-th order difference of the input array.
+    """Compute the n-th order discrete difference of `array`.
+
+    The 1st order difference is `array[1:] - array[:-1]`; each further
+    order repeats the same difference on the previous result, shrinking
+    the length by one each time. Matches `numpy.diff`.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: A array.
-        n: The order of the difference.
+        array: A 1-D array.
+        n: The order of the difference. Defaults to `1`.
 
     Returns:
-        The n-th order difference of the input array.
+        The n-th order difference, of length `array.size - n`.
+
+    Examples:
+    ```mojo
+    import numojo as nm
+    def main() raises:
+        var a = nm.fromstring[nm.f64]("[1.0, 2.0, 4.0, 7.0, 11.0]")
+        print(nm.diff(a))  # [1.0, 2.0, 3.0, 4.0]
+        print(nm.diff(a, n=2))  # [1.0, 1.0, 1.0]
+    ```
     """
 
     var current: NDArray[dtype] = array.copy()

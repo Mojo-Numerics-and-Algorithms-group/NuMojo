@@ -7,7 +7,7 @@
 # ===----------------------------------------------------------------------=== #
 """
 Indexing routines (numojo.routines.indexing).
-==============================================
+=============================================
 Advanced indexing operations for arrays.
 
 Functions for generating index arrays, fancy indexing, selecting elements,
@@ -27,6 +27,8 @@ Exports
   `mask_indices`: Triangular index generators.
 - `argwhere`: Indices of non-zero elements, grouped by element.
 - `fill_diagonal`: In-place diagonal fill.
+- `put`: Replace elements at flat indices in-place.
+- `searchsorted`: Find insertion indices into a sorted array.
 - `insert`, `place`, `extract`, `put_along_axis`, `putmask`, `choose`:
   Element insertion/selection helpers.
 """
@@ -82,7 +84,7 @@ def `where`[
             x.itemset(i, scalar)
 
 
-# TODO: do it with vectorization
+# TODO: Do it with vectorization.
 def `where`[
     dtype: DType
 ](mut x: NDArray[dtype], y: NDArray[dtype], mask: NDArray[DType.bool]) raises:
@@ -452,30 +454,44 @@ def compress[
 ](
     condition: NDArray[DType.bool], a: NDArray[dtype], axis: Int
 ) raises -> NDArray[dtype]:
-    # TODO: @forFudan try using parallelization for this function
     """
-    Return selected slices of an array along given axis.
-    If no axis is provided, the array is flattened before use.
+    Returns selected slices of an array along the given axis.
+
+    Parameters:
+        dtype: DType.
+
+    Args:
+        condition: 1-D array of booleans that selects which slices to return.
+            Entries beyond the length of `condition` are treated as False.
+        a: The array.
+        axis: The axis along which to take slices.
+
+    Returns:
+        A new array containing the selected slices along `axis`.
 
     Raises:
         NumojoError: If the axis is out of bound for the given array.
         NumojoError: If the condition is not 1-D array.
         NumojoError: If the condition length is out of bound for the given axis.
 
-    Parameters:
-        dtype: DType.
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
 
-    Args:
-        condition: 1-D array of booleans that selects which entries to return.
-            If length of condition is less than the size of the array along the
-            given axis, then output is filled to the length of the condition
-            with False.
-        a: The array.
-        axis: The axis along which to take slices.
-
-    Returns:
-        An array.
+        def main() raises:
+            var a = nm.arange[i64](12).reshape(Shape(3, 4))
+            var cond = nm.array[boolean]("[1, 0, 1]")
+            print(nm.indexing.compress(cond, a, axis=0))
+        ```
+        Output:
+        ```
+        [[     0      1      2      3]
+        [     8      9     10     11]]
+        2D-array  Shape: (2, 4)  Strides: (4, 1)  DType: i64  order: C  own data: True
+        ```
     """
+    # TODO: @forFudan try using parallelization for this function
     if not condition.is_c_contiguous():
         return compress(condition.contiguous(), a, axis)
 
@@ -572,27 +588,42 @@ def compress[
     dtype: DType
 ](condition: NDArray[DType.bool], a: NDArray[dtype]) raises -> NDArray[dtype]:
     """
-    Return selected slices of an array along given axis.
-    If no axis is provided, the array is flattened before use.
-    This is a function ***OVERLOAD***.
+    Returns selected entries of an array, flattening it first if needed.
 
-    Raises:
-        NumojoError: If the condition is not 1-D array.
-        NumojoError: If the condition length is out of bound for the given axis.
+    If `a` is not 1-D, it is flattened before selection. This is a function
+    ***OVERLOAD*** of `compress` that omits the `axis` argument.
 
     Parameters:
         dtype: DType.
 
     Args:
         condition: 1-D array of booleans that selects which entries to return.
-            If length of condition is less than the size of the array along the
-            given axis, then output is filled to the length of the condition
-            with False.
+            Entries beyond the length of `condition` are treated as False.
         a: The array.
 
     Returns:
-        An array.
+        A new 1-D array containing the selected entries.
 
+    Raises:
+        NumojoError: If the condition is not 1-D array.
+        NumojoError: If the condition length is out of bound for the flattened
+            array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var b = nm.arange[i64](6).reshape(Shape(2, 3))
+            var cond = nm.array[boolean]("[0, 1, 1, 0, 1, 0]")
+            print(nm.indexing.compress(cond, b))
+        ```
+        Output:
+        ```
+        [     1      2      4]
+        1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
 
     if condition.ndim != 1:
@@ -622,12 +653,6 @@ def take_along_axis[
     """
     Takes values from the input array along the given axis based on indices.
 
-    Raises:
-        NumojoError: If the axis is out of bounds for the given array.
-        NumojoError: If the ndim of arr and indices are not the same.
-        NumojoError: If the shape of indices does not match the shape of the
-            input array except along the given axis.
-
     Parameters:
         dtype: DType of the input array.
 
@@ -640,23 +665,28 @@ def take_along_axis[
         An array with the same shape as indices with values taken from the
             input array along the given axis.
 
-    Examples:
+    Raises:
+        NumojoError: If the axis is out of bounds for the given array.
+        NumojoError: If the ndim of arr and indices are not the same.
+        NumojoError: If the shape of indices does not match the shape of the
+            input array except along the given axis.
 
-    ```console
-    > var a = nm.arange[i8](12).reshape(Shape(3, 4))
-    > print(a)
-    [[ 0  1  2  3]
-     [ 4  5  6  7]
-     [ 8  9 10 11]]
-    > ind = nm.array[intp]("[[0, 1, 2, 0], [1, 0, 2, 1]]")
-    > print(ind)
-    [[0 1 2 0]
-     [1 0 2 1]]
-    > print(nm.indexing.take_along_axis(a, ind, axis=0))
-    [[ 0  5 10  3]
-     [ 4  1 10  7]]
-    ```
-    .
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.arange[i64](12).reshape(Shape(3, 4))
+            var ind = nm.array[nm.int]("[[0, 1, 2, 0], [1, 0, 2, 1]]")
+            print(nm.indexing.take_along_axis(a, ind, axis=0))
+        ```
+        Output:
+        ```
+        [[     0      5     10      3]
+        [     4      1     10      7]]
+        2D-array  Shape: (2, 4)  Strides: (4, 1)  DType: i64  order: C  own data: True
+        ```
     """
     var normalized_axis = axis
     if normalized_axis < 0:
@@ -1115,6 +1145,21 @@ def unravel_index(
     Raises:
         NumojoError: If `index` is out of bounds for the flattened array.
         NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            print(nm.indexing.unravel_index(22, Shape(7, 6)))
+            print(nm.indexing.unravel_index(22, Shape(7, 6), order="F"))
+        ```
+        Output:
+        ```
+        [3, 4]
+        [1, 3]
+        ```
     """
     var size = shape.size()
     if order != "C" and order != "F":
@@ -1178,6 +1223,25 @@ def unravel_index(
 
     Notes:
         Each output coordinate array has the same shape as `indices`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var flat_idx = nm.array[nm.int]("[22, 41, 37]")
+            var coords = nm.indexing.unravel_index(flat_idx, Shape(7, 6))
+            for c in coords:
+                print(c)
+        ```
+        Output:
+        ```
+        [     3      6      6]
+        1D-array  Shape: (3)  Strides: (1)  DType: int  order: C  own data: True
+        [     4      5      1]
+        1D-array  Shape: (3)  Strides: (1)  DType: int  order: C  own data: True
+        ```
     """
     var size = shape.size()
     if order != "C" and order != "F":
@@ -1229,14 +1293,83 @@ def unravel_index(
 def unravel_index(
     index: Int, shape: List[Int], order: String = "C"
 ) raises -> List[Int]:
-    """Overload of `unravel_index` accepting a shape list."""
+    """
+    Converts a flat index into coordinates for `shape` given as a list.
+
+    This is a function ***OVERLOAD*** of `unravel_index` that takes the shape
+    as a `List[Int]` instead of an `NDArrayShape`.
+
+    Args:
+        index: Flat linear index.
+        shape: Target shape as a list of dimension sizes.
+        order: `"C"` for row-major order or `"F"` for column-major order.
+
+    Returns:
+        A list of coordinates, one per dimension.
+
+    Raises:
+        NumojoError: If `index` is out of bounds for the flattened array.
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            print(nm.indexing.unravel_index(22, [7, 6]))
+        ```
+        Output:
+        ```
+        [3, 4]
+        ```
+    """
     return unravel_index(index, NDArrayShape(shape), order)
 
 
 def unravel_index(
     indices: NDArray[DType.int], shape: List[Int], order: String = "C"
 ) raises -> List[NDArray[DType.int]]:
-    """Overload of `unravel_index` accepting a shape list."""
+    """
+    Converts flat indices into coordinate arrays for `shape` given as a list.
+
+    This is a function ***OVERLOAD*** of `unravel_index` that takes the shape
+    as a `List[Int]` instead of an `NDArrayShape`.
+
+    Args:
+        indices: Flat linear indices.
+        shape: Target shape as a list of dimension sizes.
+        order: `"C"` for row-major order or `"F"` for column-major order.
+
+    Returns:
+        A list of coordinate arrays, one per dimension.
+
+    Raises:
+        NumojoError: If any index is out of bounds for the flattened array.
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Notes:
+        Each output coordinate array has the same shape as `indices`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var flat_idx = nm.array[nm.int]("[22, 41, 37]")
+            var coords = nm.indexing.unravel_index(flat_idx, [7, 6])
+            for c in coords:
+                print(c)
+        ```
+        Output:
+        ```
+        [     3      6      6]
+        1D-array  Shape: (3)  Strides: (1)  DType: int  order: C  own data: True
+        [     4      5      1]
+        1D-array  Shape: (3)  Strides: (1)  DType: int  order: C  own data: True
+        ```
+    """
     return unravel_index(indices, NDArrayShape(shape), order)
 
 
@@ -1263,6 +1396,25 @@ def ravel_multi_index(
         NumojoError: If coordinate arrays are not broadcast-compatible.
         NumojoError: If any coordinate is out of bounds for its dimension.
         NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var rows = nm.array[nm.int]("[3, 6, 6]")
+            var cols = nm.array[nm.int]("[4, 5, 1]")
+            var multi = List[NDArray[DType.int]]()
+            multi.append(rows^)
+            multi.append(cols^)
+            print(nm.indexing.ravel_multi_index(multi, Shape(7, 6)))
+        ```
+        Output:
+        ```
+        [    22     41     37]
+        1D-array  Shape: (3)  Strides: (1)  DType: int  order: C  own data: True
+        ```
     """
     var n_idx = len(multi_index)
     if n_idx != shape.ndim:
@@ -1369,7 +1521,46 @@ def ravel_multi_index(
     shape: List[Int],
     order: String = "C",
 ) raises -> NDArray[DType.int]:
-    """Overload of `ravel_multi_index` accepting a shape list."""
+    """
+    Converts coordinate arrays into flat indices for `shape` given as a list.
+
+    This is a function ***OVERLOAD*** of `ravel_multi_index` that takes the
+    shape as a `List[Int]` instead of an `NDArrayShape`.
+
+    Args:
+        multi_index: List of integer coordinate arrays, one per dimension.
+        shape: Target shape as a list of dimension sizes.
+        order: `"C"` for row-major order or `"F"` for column-major order.
+
+    Returns:
+        Integer array of flat linear indices.
+
+    Raises:
+        NumojoError: If the number of coordinate arrays does not equal the
+            number of dimensions in `shape`.
+        NumojoError: If coordinate arrays are not broadcast-compatible.
+        NumojoError: If any coordinate is out of bounds for its dimension.
+        NumojoError: If `order` is not `"C"` or `"F"`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var rows = nm.array[nm.int]("[3, 6, 6]")
+            var cols = nm.array[nm.int]("[4, 5, 1]")
+            var multi = List[NDArray[DType.int]]()
+            multi.append(rows^)
+            multi.append(cols^)
+            print(nm.indexing.ravel_multi_index(multi, [7, 6]))
+        ```
+        Output:
+        ```
+        [    22     41     37]
+        1D-array  Shape: (3)  Strides: (1)  DType: int  order: C  own data: True
+        ```
+    """
     return ravel_multi_index(multi_index, NDArrayShape(shape), order)
 
 
@@ -1379,6 +1570,9 @@ def flatnonzero[
 ](a: NDArray[dtype]) raises -> NDArray[DType.int]:
     """Returns flat indices of non-zero elements.
 
+    Parameters:
+        dtype: Data type of the input array.
+
     Args:
         a: Input array.
 
@@ -1387,6 +1581,21 @@ def flatnonzero[
 
     Notes:
         Indices are reported in C-order over the flattened array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var f = nm.array[nm.i64]("[[0, 3], [4, 0]]")
+            print(nm.indexing.flatnonzero(f))
+        ```
+        Output:
+        ```
+        [     1      2]
+        1D-array  Shape: (2)  Strides: (1)  DType: int  order: C  own data: True
+        ```
     """
     var a_c = a.contiguous()
 

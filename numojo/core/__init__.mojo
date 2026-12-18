@@ -8,8 +8,10 @@
 """
 Core (numojo.core).
 ===================
-Foundational data structures and utilities for NuMojo: arrays, memory
-layouts, dtype aliases, error handling, and complex number support.
+Foundational data structures and utilities for NuMojo.
+
+Covers arrays, memory layouts, dtype aliases, error handling, and complex
+number support.
 
 Exports
 -------

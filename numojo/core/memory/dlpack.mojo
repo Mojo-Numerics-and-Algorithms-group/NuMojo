@@ -16,7 +16,15 @@ and other array libraries (NumPy, PyTorch, JAX, etc.).
 Exports
 -------
 - `from_dlpack`: Create NDArray from DLPack tensor.
+- `from_numpy`: Create NDArray from NumPy array via `__array_interface__`.
 - `to_dlpack`: Export NDArray as DLPack tensor.
+- `DLDataType`: DLPack data type descriptor (type code, bit width, lanes).
+- `DLDevice`: DLPack device descriptor (device type and device ID).
+- `DLManagedTensor`: DLPack managed tensor with deleter callback.
+- `DLManagedTensorDeleter`: Deleter callback type for `DLManagedTensor`.
+- `DLPackMetadata`: Lifetime metadata container for exported tensors.
+- `DLPackVersion`: DLPack version structure for compatibility checks.
+- `DLTensor`: Non-owning DLPack tensor view (data, shape, strides, dtype).
 
 References
 ----------
@@ -94,6 +102,25 @@ struct DLPackVersion(ImplicitlyCopyable, Movable, TrivialRegisterPassable):
     comptime LATEST = DLPackVersion(Self.CURRENT_MAJOR, Self.CURRENT_MINOR)
 
     def __init__(out self, major: UInt32, minor: UInt32):
+        """Initializes a DLPackVersion from explicit version numbers.
+
+        Args:
+            major: Major version number.
+            minor: Minor version number.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.dlpack import DLPackVersion
+
+            def main():
+                var v = DLPackVersion(1, 2)
+                print(v.major, v.minor)
+            ```
+            Output:
+            ```
+            1 2
+            ```
+        """
         self.major = major
         self.minor = minor
 
@@ -134,6 +161,25 @@ struct DLDevice(ImplicitlyCopyable, Movable, TrivialRegisterPassable):
     """Device ID (for multiple devices of same type)."""
 
     def __init__(out self, device_type: Int32 = Self.CPU, device_id: Int32 = 0):
+        """Initializes a DLDevice descriptor, defaulting to CPU device 0.
+
+        Args:
+            device_type: Device type code, such as `DLDevice.CPU`.
+            device_id: Index of the device among devices of the same type.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.dlpack import DLDevice
+
+            def main():
+                var dev = DLDevice()
+                print(dev.device_type, dev.device_id)
+            ```
+            Output:
+            ```
+            1 0
+            ```
+        """
         self.device_type = device_type
         self.device_id = device_id
 
@@ -173,6 +219,26 @@ struct DLDataType(ImplicitlyCopyable, Movable, TrivialRegisterPassable):
     """Number of lanes (1 for scalar, >1 for vector types)."""
 
     def __init__(out self, code: UInt8, bits: UInt8, lanes: UInt16 = 1):
+        """Initializes a DLDataType from a type code, bit width, and lane count.
+
+        Args:
+            code: Type code, such as `DLDataType.FLOAT`.
+            bits: Number of bits per element.
+            lanes: Number of lanes (1 for scalar types).
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.dlpack import DLDataType
+
+            def main():
+                var dt = DLDataType(DLDataType.FLOAT, 32)
+                print(dt.code, dt.bits, dt.lanes)
+            ```
+            Output:
+            ```
+            2 32 1
+            ```
+        """
         self.code = code
         self.bits = bits
         self.lanes = lanes
@@ -191,6 +257,19 @@ struct DLDataType(ImplicitlyCopyable, Movable, TrivialRegisterPassable):
         Returns:
             Corresponding DLDataType descriptor with appropriate type code and
             bit width.
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.dlpack import DLDataType
+
+            def main():
+                var dl = DLDataType.from_dtype[DType.float32]()
+                print(dl.code, dl.bits, dl.lanes)
+            ```
+            Output:
+            ```
+            2 32 1
+            ```
         """
         var code: UInt8
         var bits: UInt8 = UInt8(size_of[dtype]() * 8)
@@ -222,6 +301,19 @@ struct DLDataType(ImplicitlyCopyable, Movable, TrivialRegisterPassable):
             NumojoError: If the bit width is not supported for the given type code.
             NumojoError: If vector types (lanes > 1) are encountered (not yet
                 supported).
+
+        Examples:
+            ```mojo
+            from numojo.core.memory.dlpack import DLDataType
+
+            def main() raises:
+                var dl = DLDataType(DLDataType.INT, 64)
+                print(dl.to_dtype())
+            ```
+            Output:
+            ```
+            int64
+            ```
         """
         if self.lanes != 1:
             raise Error(
@@ -338,6 +430,48 @@ struct DLTensor(ImplicitlyCopyable, Movable):
         strides: Pointer[Int64, MutUntrackedOrigin],
         byte_offset: UInt64 = 0,
     ):
+        """Initializes a DLTensor view over existing tensor memory.
+
+        The DLTensor does not take ownership of `data`, `shape`, or `strides`.
+
+        Args:
+            data: Pointer to the first tensor element (before `byte_offset`).
+            device: Device where the data resides.
+            ndim: Number of dimensions.
+            dtype: Element data type descriptor.
+            shape: Pointer to an array of `ndim` dimension sizes.
+            strides: Pointer to an array of `ndim` strides, in elements.
+            byte_offset: Byte offset from `data` to the first element.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.dlpack import DLDataType, DLDevice, DLTensor
+
+            def main():
+                var data = unsafe_alloc[Float32](6)
+                var shape = unsafe_alloc[Int64](1)
+                shape[unsafe_offset=0] = 6
+                var strides = unsafe_alloc[Int64](1)
+                strides[unsafe_offset=0] = 1
+                var t = DLTensor(
+                    data=data.unsafe_bitcast[NoneType](),
+                    device=DLDevice(),
+                    ndim=1,
+                    dtype=DLDataType.from_dtype[DType.float32](),
+                    shape=shape,
+                    strides=strides,
+                )
+                print(t.ndim, t.dtype.bits, t.shape[unsafe_offset=0])
+                data.free()
+                shape.free()
+                strides.free()
+            ```
+            Output:
+            ```
+            1 32 6
+            ```
+        """
         self.data = data
         self.device = device
         self.ndim = ndim
@@ -387,6 +521,52 @@ struct DLManagedTensor(ImplicitlyCopyable, Movable):
         manager_ctx: Pointer[NoneType, MutUntrackedOrigin],
         deleter: DLManagedTensorDeleter,
     ):
+        """Initializes a DLManagedTensor by wrapping a tensor with a deleter.
+
+        Args:
+            dl_tensor: Tensor description. It is copied into this struct.
+            manager_ctx: Opaque context pointer passed to the deleter.
+            deleter: Callback the consumer invokes when it is done with the data.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.dlpack import (
+                DLDataType,
+                DLDevice,
+                DLManagedTensor,
+                DLTensor,
+            )
+
+            def no_op_deleter(
+                ptr: Pointer[DLManagedTensor, MutUntrackedOrigin]
+            ) capturing -> None:
+                pass
+
+            def main() raises:
+                var data = unsafe_alloc[Float32](6)
+                var shape = unsafe_alloc[Int64](1)
+                shape[unsafe_offset=0] = 6
+                var strides = unsafe_alloc[Int64](1)
+                strides[unsafe_offset=0] = 1
+                var t = DLTensor(
+                    data=data.unsafe_bitcast[NoneType](),
+                    device=DLDevice(),
+                    ndim=1,
+                    dtype=DLDataType.from_dtype[DType.float32](),
+                    shape=shape,
+                    strides=strides,
+                )
+                var m = DLManagedTensor(
+                    t, data.unsafe_bitcast[NoneType](), no_op_deleter
+                )
+                print(m.dl_tensor.ndim, m.dl_tensor.shape[unsafe_offset=0])
+            ```
+            Output:
+            ```
+            1 6
+            ```
+        """
         self.dl_tensor = dl_tensor.copy()
         self.manager_ctx = manager_ctx
         self.deleter = deleter
@@ -427,12 +607,69 @@ struct DLPackMetadata[dtype: DType](ImplicitlyCopyable, Movable):
         ndim: Int,
         var data_container: DataContainer[Self.dtype],
     ):
+        """Initializes DLPackMetadata, taking ownership of the data container.
+
+        Args:
+            shape: Pointer to the shape array, freed on destruction.
+            strides: Pointer to the strides array, freed on destruction.
+            ndim: Number of dimensions.
+            data_container: Container keeping the tensor data alive. It is moved
+                into this struct.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.data_container import DataContainer
+            from numojo.core.memory.dlpack import DLPackMetadata
+
+            def main() raises:
+                var shape = unsafe_alloc[Int64](1)
+                shape[unsafe_offset=0] = 6
+                var strides = unsafe_alloc[Int64](1)
+                strides[unsafe_offset=0] = 1
+                var meta = DLPackMetadata[DType.float32](
+                    shape, strides, 1, DataContainer[DType.float32](size=6)
+                )
+                print(meta.ndim, meta.data_container.size)
+            ```
+            Output:
+            ```
+            1 6
+            ```
+        """
         self.shape = shape
         self.strides = strides
         self.ndim = ndim
         self.data_container = data_container^
 
     def __init__(out self, *, copy: Self):
+        """Initializes DLPackMetadata as a copy of another instance.
+
+        Args:
+            copy: The DLPackMetadata to copy from.
+
+        Examples:
+            ```mojo
+            from std.memory.alloc import unsafe_alloc
+            from numojo.core.memory.data_container import DataContainer
+            from numojo.core.memory.dlpack import DLPackMetadata
+
+            def main() raises:
+                var shape = unsafe_alloc[Int64](1)
+                shape[unsafe_offset=0] = 6
+                var strides = unsafe_alloc[Int64](1)
+                strides[unsafe_offset=0] = 1
+                var meta = DLPackMetadata[DType.float32](
+                    shape, strides, 1, DataContainer[DType.float32](size=6)
+                )
+                var meta_copy = DLPackMetadata[DType.float32](copy=meta)
+                print(meta_copy.ndim, meta_copy.data_container.size)
+            ```
+            Output:
+            ```
+            1 6
+            ```
+        """
         self.shape = copy.shape
         self.strides = copy.strides
         self.ndim = copy.ndim
@@ -500,6 +737,22 @@ def to_dlpack[
         - The consumer is responsible for calling the deleter when done.
         - Do not modify the original array while the DLPack tensor is in use.
         - The returned tensor shares memory with the original array.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.core.memory.dlpack import to_dlpack
+
+        def main() raises:
+            var arr = nm.arange[nm.f32](0, 6)
+            var managed = to_dlpack(arr)
+            print(managed[].dl_tensor.ndim)
+            managed[].deleter(managed)
+        ```
+        Output:
+        ```
+        1
+        ```
     """
     var buf = arr._dlpack_buffer_copy()
 
@@ -644,6 +897,22 @@ def from_dlpack[dtype: DType](capsule: PythonObject) raises -> NDArray[dtype]:
         - Only CPU tensors are currently supported.
         - If strides are not provided in the DLPack tensor, C-contiguous strides
             are assumed.
+
+    Examples:
+        ```mojo
+        from std.python import Python
+        from numojo.core.memory.dlpack import from_dlpack
+
+        def main() raises:
+            var np = Python.import_module("numpy")
+            var np_arr = np.arange(6, dtype=np.float32)
+            var arr = from_dlpack[DType.float32](np_arr)
+            print(arr.size)
+        ```
+        Output:
+        ```
+        6
+        ```
     """
     # This assumes that the input Python object has a __dlpack__ method that
     # returns a PyCapsule containing a pointer to a DLManagedTensor.
@@ -746,6 +1015,23 @@ def from_numpy[dtype: DType](array: PythonObject) raises -> NDArray[dtype]:
           either will be visible in both.
         - This uses NumPy's `__array_interface__` instead of the DLPack protocol.
         - Strides are converted from bytes to elements automatically.
+
+    Examples:
+        ```mojo
+        from std.python import Python
+        from numojo.core.memory.dlpack import from_numpy
+
+        def main() raises:
+            var np = Python.import_module("numpy")
+            var np_arr = np.arange(6, dtype=np.float32)
+            var arr = from_numpy[DType.float32](np_arr)
+            print(arr)
+        ```
+        Output:
+        ```
+        [0.0000 1.0000 2.0000 3.0000 4.0000 5.0000]
+        1D-array  Shape: (6)  Strides: (1)  DType: f32  order: C  own data: True
+        ```
     """
     var device_info = array.__dlpack_device__()
     var device_type = Int(py=device_info[0])

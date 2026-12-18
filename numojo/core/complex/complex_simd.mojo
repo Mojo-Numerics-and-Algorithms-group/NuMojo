@@ -18,6 +18,7 @@ absolute value, and other complex number functions.
 Exports
 -------
 - `ComplexSIMD`: SIMD-based complex number type.
+- `ImaginaryUnit`: Imaginary unit type; the `1j` alias is its constant instance.
 
 Notes:
     - ComplexSIMD uses SoA (Struct of Arrays) layout for SIMD efficiency.
@@ -39,7 +40,7 @@ from numojo.core.error import NumojoError
 from numojo.core.type_aliases import ComplexScalar
 
 
-# TODO: add overloads for arithmetic functions to accept Scalar[dtype].
+# TODO: Add overloads for arithmetic functions to accept Scalar[dtype].
 struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
     ImplicitlyCopyable,
     Movable,
@@ -96,6 +97,23 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
         Copy constructor for ComplexSIMD.
 
         Initializes a new ComplexSIMD instance by copying the values from another instance.
+
+        Args:
+            other: The ComplexSIMD instance to copy.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                var a = ComplexSIMD[cf32](1.0, 2.0)
+                var b = ComplexSIMD[cf32](a)
+                print(b)
+            ```
+            Output:
+            ```
+            (1.0 + 2.0 j)
+            ```
         """
         self = other
 
@@ -111,6 +129,19 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
         Args:
             re: SIMD vector containing the real components.
             im: SIMD vector containing the imaginary components.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                var z = ComplexSIMD[cf64](2.0, 3.0)
+                print(z)
+            ```
+            Output:
+            ```
+            (2.0 + 3.0 j)
+            ```
         """
         self.re = re
         self.im = im
@@ -122,6 +153,19 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
 
         Args:
             val: SIMD vector to broadcast to both real and imaginary components.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                var z = ComplexSIMD[cf32, 2](SIMD[f32, 2](1.5))
+                print(z)
+            ```
+            Output:
+            ```
+            [(1.5 + 1.5 j), (1.5 + 1.5 j)]
+            ```
         """
         self.re = val
         self.im = val
@@ -132,10 +176,19 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
         """
         Returns a ComplexSIMD instance with all real and imaginary components set to zero.
 
-        Example:
+        Returns:
+            ComplexSIMD instance with real and imaginary parts set to zero for all lanes.
+
+        Examples:
             ```mojo
             from numojo.prelude import *
-            var comp = ComplexSIMD[cf64].zero()  # (0 + 0j)
+
+            def main() raises:
+                print(ComplexSIMD[cf64].zero())
+            ```
+            Output:
+            ```
+            (0.0 + 0.0 j)
             ```
         """
         return Self(Self._broadcast(0), Self._broadcast(0))
@@ -145,10 +198,19 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
         """
         Returns a ComplexSIMD instance representing the complex number 1 + 0j.
 
-        Example:
+        Returns:
+            ComplexSIMD instance with real part 1 and imaginary part 0 for all lanes.
+
+        Examples:
             ```mojo
             from numojo.prelude import *
-            var comp = ComplexSIMD[cf64].one()  # (1 + 0j)
+
+            def main() raises:
+                print(ComplexSIMD[cf64].one())
+            ```
+            Output:
+            ```
+            (1.0 + 0.0 j)
             ```
         """
         return Self(Self._broadcast(1), Self._broadcast(0))
@@ -185,10 +247,19 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
             re: Scalar value for the real component.
             im: Scalar value for the imaginary component.
 
-        Example:
+        Returns:
+            ComplexSIMD instance with real part `re` and imaginary part `im`.
+
+        Examples:
             ```mojo
             from numojo.prelude import *
-            var comp = ComplexSIMD[cf64].from_real_imag(2.0, 3.0)  # (2.0 + 3.0j)
+
+            def main() raises:
+                print(ComplexSIMD[cf64].from_real_imag(2.0, 3.0))
+            ```
+            Output:
+            ```
+            (2.0 + 3.0 j)
             ```
         """
         return Self(re, im)
@@ -207,10 +278,16 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
         Returns:
             ComplexSIMD instance with real part r * cos(theta) and imaginary part r * sin(theta).
 
-        Example:
+        Examples:
             ```mojo
             from numojo.prelude import *
-            var comp = ComplexSIMD[cf64].from_polar(2.0, 0.5)
+
+            def main() raises:
+                print(ComplexSIMD[cf64].from_polar(2.0, 0.0))
+            ```
+            Output:
+            ```
+            (2.0 + 0.0 j)
             ```
         """
         return Self(
@@ -876,6 +953,28 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
         Returns:
             ComplexSIMD instance representing the reciprocal of each lane:
             1 / (a + bi) = (a / (a^2 + b^2)) + (-b / (a^2 + b^2)).
+
+        Raises:
+            NumojoError: If the norm of the complex number is zero.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                var z = ComplexSIMD[cf64](3.0, 4.0)
+                print(z.reciprocal())
+                var zero = ComplexSIMD[cf64].zero()
+                try:
+                    _ = zero.reciprocal()
+                except e:
+                    print("reciprocal raised")
+            ```
+            Output:
+            ```
+            (0.12 + -0.16 j)
+            reciprocal raised
+            ```
         """
         var d = self.norm()
         if d == 0:
@@ -900,6 +999,20 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
 
         Returns:
             ComplexSIMD instance where each lane is (re^other.re, im^other.im).
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                var base = ComplexSIMD[cf64](2.0, 3.0)
+                var exponent = ComplexSIMD[cf64](2.0, 2.0)
+                print(base.elem_pow(exponent))
+            ```
+            Output:
+            ```
+            (4.0 + 9.0 j)
+            ```
         """
         return Self(self.re**other.re, self.im**other.im)
 
@@ -912,6 +1025,19 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
 
         Returns:
             ComplexSIMD instance where each lane is (re^exponent, im^exponent).
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                var base = ComplexSIMD[cf64](2.0, 3.0)
+                print(base.elem_pow(3.0))
+            ```
+            Output:
+            ```
+            (8.0 + 27.0 j)
+            ```
         """
         return Self(self.re**exponent, self.im**exponent)
 
@@ -1149,8 +1275,24 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
         Returns:
             True if all lanes of both real and imaginary parts are within the specified tolerances, otherwise False.
 
-        Note:
+        Notes:
             For SIMD width > 1, all lanes must satisfy the tolerance criteria.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                var a = ComplexSIMD[cf64](1.0, 2.0)
+                var b = ComplexSIMD[cf64](1.0 + 1e-9, 2.0)
+                print(a.allclose(b))
+                print(a.allclose(ComplexSIMD[cf64](1.1, 2.0)))
+            ```
+            Output:
+            ```
+            True
+            False
+            ```
         """
         # TODO: Optionally return a SIMD[Bool] mask instead of a single Bool.
         var diff_re = Self._abs_simd(self.re - other.re)
@@ -1169,10 +1311,31 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
 
     def write_to[W: Writer](self, mut writer: W):
         """
-        Returns a string representation of the ComplexSIMD instance.
+        Writes a string representation of the ComplexSIMD instance to a writer.
 
         For width == 1, the format is: (re + im j).
         For width > 1, the format is: [(re0 + im0 j), (re1 + im1 j), ...].
+
+        Parameters:
+            W: The writer type.
+
+        Args:
+            writer: The object to write to.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                var z = ComplexSIMD[cf64, 2](SIMD[f64, 2](1.0, 2.0), SIMD[f64, 2](3.0, 4.0))
+                var s = String()
+                z.write_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            [(1.0 + 3.0 j), (2.0 + 4.0 j)]
+            ```
         """
         try:
             comptime if Self.width == 1:
@@ -1210,12 +1373,19 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
         Raises:
             Error if lane index is out of range for the SIMD width.
 
-        Example:
+        Examples:
             ```mojo
             from numojo.prelude import *
-            var c_simd = ComplexSIMD[cf32, 2](SIMD[f32, 2](1, 2), SIMD[f32, 2](3, 4))
-            var c0 = c_simd[0]  # 1 + 3j
-            var c1 = c_simd[1]  # 2 + 4j
+
+            def main() raises:
+                var c_simd = ComplexSIMD[cf32, 2](SIMD[f32, 2](1, 2), SIMD[f32, 2](3, 4))
+                print(c_simd[0])
+                print(c_simd[1])
+            ```
+            Output:
+            ```
+            (1.0 + 3.0 j)
+            (2.0 + 4.0 j)
             ```
         """
         if idx < 0 or idx >= Self.width:
@@ -1241,12 +1411,18 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
         Raises:
             Error if lane index is out of range for the SIMD width.
 
-        Example:
+        Examples:
             ```mojo
             from numojo.prelude import *
-            var c_simd = nm.ComplexSIMD[cf32, 2](SIMD[f32, 2](1, 2), SIMD[f32, 2](3, 4)) # [(1 + 3j), (2 + 4j)]
-            c_simd[0] = nm.CScalar[cf32](5, 6)
-            print(c_simd) # [(1 + 3j), (2 + 4j)] becomes [(5 + 6j), (2 + 4j)]
+
+            def main() raises:
+                var c_simd = ComplexSIMD[cf32, 2](SIMD[f32, 2](1, 2), SIMD[f32, 2](3, 4))
+                c_simd[0] = ComplexScalar[cf32](5, 6)
+                print(c_simd)
+            ```
+            Output:
+            ```
+            [(5.0 + 6.0 j), (2.0 + 4.0 j)]
             ```
         """
         if idx < 0 or idx >= Self.width:
@@ -1277,12 +1453,19 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
             - Error if the component name is invalid.
             - Error if lane index is out of range for the SIMD width.
 
-        Example:
+        Examples:
             ```mojo
             from numojo.prelude import *
-            var c_simd = nm.ComplexSIMD[cf32, 2](SIMD[f32, 2](1, 2), SIMD[f32, 2](3, 4)) # [(1 + 3j), (2 + 4j)]
-            var re0 = c_simd.item["re"](0)  # 1.0
-            var im1 = c_simd.item["im"](1)  # 4.0
+
+            def main() raises:
+                var c_simd = ComplexSIMD[cf32, 2](SIMD[f32, 2](1, 2), SIMD[f32, 2](3, 4))
+                print(c_simd.item["re"](0))
+                print(c_simd.item["im"](1))
+            ```
+            Output:
+            ```
+            1.0
+            4.0
             ```
         """
         if idx < 0 or idx >= Self.width:
@@ -1324,12 +1507,19 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
             - Error if the component name is invalid.
             - Error if lane index is out of range for the SIMD width.
 
-        Example:
+        Examples:
             ```mojo
             from numojo.prelude import *
-            var c_simd = nm.ComplexSIMD[cf32, 2](SIMD[f32, 2](1, 2), SIMD[f32, 2](3, 4)) # [(1 + 3j), (2 + 4j)]
-            c_simd.itemset["re"](0, 5.0)  # Now first complex number is (5 + 3j)
-            c_simd.itemset["im"](1, 6.0)  # Now second complex number is (2 + 6j)
+
+            def main() raises:
+                var c_simd = ComplexSIMD[cf32, 2](SIMD[f32, 2](1, 2), SIMD[f32, 2](3, 4))
+                c_simd.itemset["re"](0, 5.0)
+                c_simd.itemset["im"](1, 6.0)
+                print(c_simd)
+            ```
+            Output:
+            ```
+            [(5.0 + 3.0 j), (2.0 + 6.0 j)]
             ```
         """
         if idx < 0 or idx >= Self.width:
@@ -1360,6 +1550,18 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
 
         Returns:
             SIMD vector containing the real components.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                print(ComplexSIMD[cf64](2.0, 3.0).real())
+            ```
+            Output:
+            ```
+            2.0
+            ```
         """
         return self.re
 
@@ -1369,6 +1571,18 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
 
         Returns:
             SIMD vector containing the imaginary components.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                print(ComplexSIMD[cf64](2.0, 3.0).imag())
+            ```
+            Output:
+            ```
+            3.0
+            ```
         """
         return self.im
 
@@ -1388,6 +1602,18 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
 
         Returns:
             SIMD vector containing the squared magnitude for each lane: re^2 + im^2.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                print(ComplexSIMD[cf64](3.0, 4.0).norm())
+            ```
+            Output:
+            ```
+            25.0
+            ```
         """
         return self.re * self.re + self.im * self.im
 
@@ -1397,6 +1623,18 @@ struct ComplexSIMD[cdtype: ComplexDType = ComplexDType.float64, width: Int = 1](
 
         Returns:
             ComplexSIMD instance with the imaginary part negated: (re, -im).
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                print(ComplexSIMD[cf64](3.0, 4.0).conj())
+            ```
+            Output:
+            ```
+            (3.0 + -4.0 j)
+            ```
         """
         return Self(self.re, -self.im)
 
@@ -1441,6 +1679,19 @@ struct ImaginaryUnit(Boolable, TrivialRegisterPassable, Writable):
         Constructor for ImaginaryUnit.
 
         Creates an instance representing the imaginary unit 1j.
+
+        Examples:
+            ```mojo
+            from numojo.core.complex.complex_simd import ImaginaryUnit
+
+            def main() raises:
+                var unit = ImaginaryUnit()
+                print(unit)
+            ```
+            Output:
+            ```
+            (0 + 1 j)
+            ```
         """
         pass
 
@@ -1456,7 +1707,7 @@ struct ImaginaryUnit(Boolable, TrivialRegisterPassable, Writable):
             from numojo.prelude import *
 
             var conj_i = `1j`.conj()  # -1j
-            print(conj_i)  # (0 - 1j)
+            print(conj_i)  # (0.0 + -1.0 j)
             ```
         """
         return -self
@@ -1883,8 +2134,25 @@ struct ImaginaryUnit(Boolable, TrivialRegisterPassable, Writable):
         """
         Writes the string representation of the imaginary unit to a writer.
 
+        Parameters:
+            W: The writer type.
+
         Args:
             writer: Writer instance to write the string representation to.
+
+        Examples:
+            ```mojo
+            from numojo.prelude import *
+
+            def main() raises:
+                var s = String()
+                `1j`.write_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            (0 + 1 j)
+            ```
         """
         writer.write("(0 + 1 j)")
 

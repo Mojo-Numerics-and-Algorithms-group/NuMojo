@@ -32,6 +32,13 @@ Exports
 - `nanpercentile`: Percentile of array elements, ignoring `NaN`.
 - `nanquantile`: Quantile of array elements, ignoring `NaN`.
 - `nan_to_num`: Replaces `NaN` and infinite elements with finite values.
+- `nanargmax_1d`, `nanargmin_1d`: Flat-buffer backends for `nanargmax`
+  and `nanargmin`.
+- `nanextrema_1d`, `nanextrema_1d_max`, `nanextrema_1d_min`: Flat-buffer
+  backends for `nanmax` and `nanmin`.
+- `nanmean_1d`, `nanmedian_1d`, `nanquantile_1d`: Flat-buffer backends for
+  `nanmean`, `nanmedian`, and `nanquantile`.
+- `nansum_1d`, `nanvar_1d`: Flat-buffer backends for `nansum` and `nanvar`.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -72,6 +79,22 @@ def nansum_1d[dtype: DType, //](a: NDArray[dtype]) raises -> Scalar[dtype]:
 
     Returns:
         The sum of the non-`NaN` elements as a scalar of `dtype`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nansum_1d
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nansum_1d(a))
+        ```
+        Output:
+        ```
+        8.0
+        ```
     """
 
     var total = Scalar[dtype](0)
@@ -101,9 +124,15 @@ def nansum[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nansum(a))  # 4.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nansum(a))
+        ```
+        Output:
+        ```
+        4.0
         ```
     """
     return nansum_1d(ravel(a))
@@ -130,6 +159,22 @@ def nansum[
 
     Raises:
         NumojoError: If the axis is out of bound.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nansum(a, axis=0))
+        ```
+        Output:
+        ```
+        [4.0000 4.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -169,6 +214,22 @@ def nanmean_1d[dtype: DType, //](a: NDArray[dtype]) raises -> Scalar[dtype]:
 
     Raises:
         NumojoError: If all elements are `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nanmean_1d
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nanmean_1d(a))
+        ```
+        Output:
+        ```
+        2.6666666666666665
+        ```
     """
 
     var total = Scalar[dtype](0)
@@ -214,9 +275,15 @@ def nanmean[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanmean(a))  # 2.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanmean(a))
+        ```
+        Output:
+        ```
+        2.0
         ```
     """
     return nanmean_1d(ravel(a))
@@ -243,6 +310,22 @@ def nanmean[
     Raises:
         NumojoError: If the axis is out of bound.
         NumojoError: If a slice along the axis is all `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanmean(a, axis=1))
+        ```
+        Output:
+        ```
+        [1.0000 3.5000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -285,6 +368,24 @@ def nanextrema_1d[
 
     Raises:
         NumojoError: If all elements are `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nanextrema_1d
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nanextrema_1d[is_max=True](a))
+            print(nanextrema_1d[is_max=False](a))
+        ```
+        Output:
+        ```
+        4.0
+        1.0
+        ```
     """
 
     var found = False
@@ -320,14 +421,74 @@ def nanextrema_1d[
 def nanextrema_1d_max[
     dtype: DType, //
 ](a: NDArray[dtype]) raises -> Scalar[dtype]:
-    """Find the max value in a 1-D array, ignoring `NaN` elements."""
+    """
+    Find the max value in a 1-D array, ignoring `NaN` elements.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        a: A 1-d array.
+
+    Returns:
+        The maximum non-`NaN` value as a scalar of `dtype`.
+
+    Raises:
+        NumojoError: If all elements are `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nanextrema_1d_max
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nanextrema_1d_max(a))
+        ```
+        Output:
+        ```
+        4.0
+        ```
+    """
     return nanextrema_1d[is_max=True](a)
 
 
 def nanextrema_1d_min[
     dtype: DType, //
 ](a: NDArray[dtype]) raises -> Scalar[dtype]:
-    """Find the min value in a 1-D array, ignoring `NaN` elements."""
+    """
+    Find the min value in a 1-D array, ignoring `NaN` elements.
+
+    Parameters:
+        dtype: The element type.
+
+    Args:
+        a: A 1-d array.
+
+    Returns:
+        The minimum non-`NaN` value as a scalar of `dtype`.
+
+    Raises:
+        NumojoError: If all elements are `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nanextrema_1d_min
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nanextrema_1d_min(a))
+        ```
+        Output:
+        ```
+        1.0
+        ```
+    """
     return nanextrema_1d[is_max=False](a)
 
 
@@ -353,9 +514,15 @@ def nanmax[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanmax(a))  # 3.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanmax(a))
+        ```
+        Output:
+        ```
+        3.0
         ```
     """
     return nanextrema_1d[is_max=True](ravel(a))
@@ -382,6 +549,22 @@ def nanmax[
     Raises:
         NumojoError: If the axis is out of bound.
         NumojoError: If a slice along the axis is all `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanmax(a, axis=0))
+        ```
+        Output:
+        ```
+        [3.0000 4.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -425,9 +608,15 @@ def nanmin[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanmin(a))  # 1.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanmin(a))
+        ```
+        Output:
+        ```
+        1.0
         ```
     """
     return nanextrema_1d[is_max=False](ravel(a))
@@ -454,6 +643,22 @@ def nanmin[
     Raises:
         NumojoError: If the axis is out of bound.
         NumojoError: If a slice along the axis is all `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanmin(a, axis=1))
+        ```
+        Output:
+        ```
+        [1.0000 3.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -499,6 +704,22 @@ def nanvar_1d[
         NumojoError: If all elements are `NaN`.
         NumojoError: If `ddof` is not smaller than the number of non-`NaN`
             elements.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nanvar_1d
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nanvar_1d(a))
+        ```
+        Output:
+        ```
+        1.5555555555555556
+        ```
     """
 
     var total = Scalar[dtype](0)
@@ -569,9 +790,17 @@ def nanvar[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanvar(a))  # 1.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanvar(a))
+            print(nm.nanvar(a, ddof=1))
+        ```
+        Output:
+        ```
+        1.0
+        2.0
         ```
     """
     return nanvar_1d(ravel(a), ddof=ddof)
@@ -601,6 +830,22 @@ def nanvar[
         NumojoError: If a slice along the axis is all `NaN`.
         NumojoError: If `ddof` is not smaller than the number of non-`NaN`
             elements in a slice.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanvar(a, axis=0))
+        ```
+        Output:
+        ```
+        [1.0000 0.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -658,9 +903,15 @@ def nanstd[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanstd(a))  # 1.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanstd(a))
+        ```
+        Output:
+        ```
+        1.0
         ```
     """
     return nanvar(a, ddof=ddof) ** Scalar[dtype](0.5)
@@ -691,6 +942,22 @@ def nanstd[
         NumojoError: If a slice along the axis is all `NaN`.
         NumojoError: If `ddof` is not smaller than the number of non-`NaN`
             elements in a slice.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanstd(a, axis=0))
+        ```
+        Output:
+        ```
+        [1.0000 0.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
     return nanvar(a, axis=axis, ddof=ddof) ** Scalar[dtype](0.5)
 
@@ -714,6 +981,22 @@ def nanmedian_1d[
 
     Raises:
         NumojoError: If all elements are `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nanmedian_1d
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nanmedian_1d(a))
+        ```
+        Output:
+        ```
+        3.0
+        ```
     """
 
     var count = 0
@@ -769,9 +1052,15 @@ def nanmedian[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanmedian(a))  # 2.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanmedian(a))
+        ```
+        Output:
+        ```
+        2.0
         ```
     """
     return nanmedian_1d(ravel(a))
@@ -798,6 +1087,22 @@ def nanmedian[
     Raises:
         NumojoError: If the axis is out of bound.
         NumojoError: If a slice along the axis is all `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanmedian(a, axis=1))
+        ```
+        Output:
+        ```
+        [1.0000 3.5000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -844,6 +1149,22 @@ def nanargmax_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
 
     Raises:
         NumojoError: If all elements are `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nanargmax_1d
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nanargmax_1d(a))
+        ```
+        Output:
+        ```
+        3
+        ```
     """
 
     var found = False
@@ -891,6 +1212,22 @@ def nanargmin_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
 
     Raises:
         NumojoError: If all elements are `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nanargmin_1d
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nanargmin_1d(a))
+        ```
+        Output:
+        ```
+        0
+        ```
     """
 
     var found = False
@@ -945,9 +1282,15 @@ def nanargmax[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanargmax(a))  # 2
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanargmax(a))
+        ```
+        Output:
+        ```
+        2
         ```
     """
     return nanargmax_1d(ravel(a))
@@ -975,6 +1318,22 @@ def nanargmax[
     Raises:
         NumojoError: If the axis is out of bound.
         NumojoError: If a slice along the axis is all `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanargmax(a, axis=1))
+        ```
+        Output:
+        ```
+        [     0      1]
+        1D-array  Shape: (2)  Strides: (1)  DType: int  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -1021,9 +1380,15 @@ def nanargmin[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanargmin(a))  # 0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanargmin(a))
+        ```
+        Output:
+        ```
+        0
         ```
     """
     return nanargmin_1d(ravel(a))
@@ -1051,6 +1416,22 @@ def nanargmin[
     Raises:
         NumojoError: If the axis is out of bound.
         NumojoError: If a slice along the axis is all `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanargmin(a, axis=0))
+        ```
+        Output:
+        ```
+        [     0      1]
+        1D-array  Shape: (2)  Strides: (1)  DType: int  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -1103,9 +1484,15 @@ def nanprod[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanprod(a))  # 3.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanprod(a))
+        ```
+        Output:
+        ```
+        3.0
         ```
     """
     return prod(_nan_fill(a, Scalar[dtype](1)))
@@ -1132,6 +1519,22 @@ def nanprod[
 
     Raises:
         NumojoError: If the axis is out of bound.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanprod(a, axis=0))
+        ```
+        Output:
+        ```
+        [3.0000 4.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
     return prod(_nan_fill(a, Scalar[dtype](1)), axis)
 
@@ -1157,9 +1560,16 @@ def nancumsum[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nancumsum(a))  # [1.0, 1.0, 4.0]
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nancumsum(a))
+        ```
+        Output:
+        ```
+        [1.0000 1.0000 4.0000]
+        1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
         ```
     """
     return cumsum(_nan_fill(a, Scalar[dtype](0)))
@@ -1186,6 +1596,23 @@ def nancumsum[
 
     Raises:
         NumojoError: If the axis is out of bound.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nancumsum(a, axis=0))
+        ```
+        Output:
+        ```
+        [[1.0000 0.0000]
+        [4.0000 4.0000]]
+        2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return cumsum(_nan_fill(a, Scalar[dtype](0)), axis)
 
@@ -1212,9 +1639,16 @@ def nancumprod[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nancumprod(a))  # [1.0, 1.0, 3.0]
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nancumprod(a))
+        ```
+        Output:
+        ```
+        [1.0000 1.0000 3.0000]
+        1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
         ```
     """
     return cumprod(_nan_fill(a, Scalar[dtype](1)))
@@ -1241,6 +1675,23 @@ def nancumprod[
 
     Raises:
         NumojoError: If the axis is out of bound.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nancumprod(a, axis=1))
+        ```
+        Output:
+        ```
+        [[1.0000 1.0000]
+        [3.0000 12.0000]]
+        2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+        ```
     """
     return cumprod(_nan_fill(a, Scalar[dtype](1)), axis)
 
@@ -1270,6 +1721,22 @@ def nanquantile_1d[
     Raises:
         NumojoError: If `q` is not in the range `[0, 1]`.
         NumojoError: If all elements are `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.nanfunctions import nanquantile_1d
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nanquantile_1d(a, Float64(0.5)))
+        ```
+        Output:
+        ```
+        3.0
+        ```
     """
 
     var count = 0
@@ -1326,9 +1793,15 @@ def nanquantile[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanquantile(a, Float64(0.5)))  # 2.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanquantile(a, Float64(0.5)))
+        ```
+        Output:
+        ```
+        2.0
         ```
     """
     return nanquantile_1d[returned_dtype](ravel(a), q)
@@ -1359,6 +1832,22 @@ def nanquantile[
         NumojoError: If `axis` is out of bounds.
         NumojoError: If `q` is not in the range `[0, 1]`.
         NumojoError: If a slice along the axis is all `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanquantile(a, Float64(0.5), axis=0))
+        ```
+        Output:
+        ```
+        [2.0000 4.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -1417,9 +1906,15 @@ def nanpercentile[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import nan
 
-        var a = nm.array[f64]("[1.0, nan, 3.0]")
-        print(nm.nanpercentile(a, Float64(50)))  # 2.0
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0], shape=[3])
+            print(nm.nanpercentile(a, Float64(50)))
+        ```
+        Output:
+        ```
+        2.0
         ```
     """
 
@@ -1464,6 +1959,22 @@ def nanpercentile[
         NumojoError: If `axis` is out of bounds.
         NumojoError: If `p` is not in the range `[0, 100]`.
         NumojoError: If a slice along the axis is all `NaN`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from std.utils.numerics import nan
+
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), 3.0, 4.0], shape=[2, 2])
+            print(nm.nanpercentile(a, Float64(50), axis=0))
+        ```
+        Output:
+        ```
+        [2.0000 4.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     if (p < 0) or (p > 100):
@@ -1511,9 +2022,16 @@ def nan_to_num[
         ```mojo
         import numojo as nm
         from numojo.prelude import *
+        from std.utils.numerics import inf, nan
 
-        var a = nm.array[f64]("[1.0, nan, inf, -inf]")
-        print(nm.nan_to_num(a))  # [1.0, 0.0, 1.7976931348623157e+308, -1.7976931348623157e+308]
+        def main() raises:
+            var a = nm.array[f64](data=[1.0, nan[f64](), inf[f64](), -inf[f64]()], shape=[4])
+            print(nm.nan_to_num(a, posinf=Float64(100), neginf=Float64(-100)))
+        ```
+        Output:
+        ```
+        [1.0000 0.0000 100.0000 -100.0000]
+        1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
         ```
     """
 

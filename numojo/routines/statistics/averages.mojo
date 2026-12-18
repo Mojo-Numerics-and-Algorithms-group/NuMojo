@@ -17,8 +17,10 @@ Exports
 - `mean`: Arithmetic mean.
 - `median`: Median value.
 - `mode`: Most frequent value.
-- `var`: Variance.
-- `std`: Standard deviation.
+- `var`/`variance`: Variance.
+- `std`/`stddev`: Standard deviation.
+- `mean_1d`, `median_1d`, `mode_1d`: Flat-buffer backend for the three
+  functions above.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -55,6 +57,21 @@ def mean_1d[
 
     Returns:
         A scalar defaulting to float64.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.averages import mean_1d
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(mean_1d(a))
+        ```
+        Output:
+        ```
+        2.5
+        ```
     """
 
     return sum(a).cast[returned_dtype]() / Scalar[returned_dtype](a.size)
@@ -71,10 +88,24 @@ def mean[
         returned_dtype: The returned data type, defaulting to float64.
 
     Args:
-        a: NDArray.
+        a: The input array.
 
     Returns:
         A scalar defaulting to float64.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(nm.mean(a))
+        ```
+        Output:
+        ```
+        2.5
+        ```
     """
     return mean_1d[returned_dtype](a)
 
@@ -90,11 +121,29 @@ def mean[
         returned_dtype: The returned data type, defaulting to float64.
 
     Args:
-        a: NDArray.
+        a: The input array.
         axis: The axis along which the mean is performed.
 
     Returns:
-        An NDArray.
+        An NDArray of `returned_dtype` with the `axis` dimension removed.
+
+    Raises:
+        NumojoError: If `axis` is not in the range [-ndim, ndim).
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(nm.mean(a, axis=0))
+        ```
+        Output:
+        ```
+        [2.0000 3.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -131,7 +180,22 @@ def median_1d[
         a: A 1-d array.
 
     Returns:
-        The median of all of the member values of array as a SIMD Value of `dtype`.
+        The median of all items as a scalar of `returned_dtype`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.averages import median_1d
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(median_1d(a))
+        ```
+        Output:
+        ```
+        2.5
+        ```
     """
 
     var sorted_array = sort(a)
@@ -155,10 +219,24 @@ def median[
          returned_dtype: The returned data type, defaulting to float64.
 
     Args:
-        a: A 1-d array.
+        a: The input array, flattened before the median is computed.
 
     Returns:
-        The median of all of the member values of array as a SIMD Value of `dtype`.
+        The median of all items as a scalar of `returned_dtype`.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(nm.median(a))
+        ```
+        Output:
+        ```
+        2.5
+        ```
     """
 
     return median_1d[returned_dtype](a)
@@ -175,11 +253,29 @@ def median[
          returned_dtype: The returned data type, defaulting to float64.
 
     Args:
-        a: An array.
+        a: The input array.
         axis: The axis along which the median is performed.
 
     Returns:
-        Median of the array elements along the given axis.
+        An NDArray of `returned_dtype` with the `axis` dimension removed.
+
+    Raises:
+        NumojoError: If `axis` is not in the range [-ndim, ndim).
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(nm.median(a, axis=1))
+        ```
+        Output:
+        ```
+        [1.5000 3.5000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
     var normalized_axis = axis
     if axis < 0:
@@ -208,10 +304,26 @@ def mode_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
         dtype: The element type.
 
     Args:
-        a: An NDArray.
+        a: The input array, treated as 1-d.
 
     Returns:
-        The mode of all of the member values of array as a SIMD Value of `dtype`.
+        The most frequent value as a scalar of `dtype`. If several values
+        occur equally often, the smallest of them is returned.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+        from numojo.routines.statistics.averages import mode_1d
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2, 2], [3, 3, 2]]")
+            print(mode_1d(a))
+        ```
+        Output:
+        ```
+        2
+        ```
     """
 
     var sorted_array: NDArray[dtype] = sort(a)
@@ -235,16 +347,32 @@ def mode_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
 
 
 def mode[dtype: DType](array: NDArray[dtype]) raises -> Scalar[dtype]:
-    """Mode of all items of an array.
+    """
+    Mode of all items of an array.
 
     Parameters:
         dtype: The element type.
 
     Args:
-        array: An NDArray.
+        array: The input array, flattened before the mode is computed.
 
     Returns:
-        The mode of all of the member values of array as a SIMD Value of `dtype`.
+        The most frequent value as a scalar of `dtype`. If several values
+        occur equally often, the smallest of them is returned.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2, 2], [3, 3, 2]]")
+            print(nm.mode(a))
+        ```
+        Output:
+        ```
+        2
+        ```
     """
 
     return mode_1d(ravel(array))
@@ -258,11 +386,30 @@ def mode[dtype: DType](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
         dtype: The element type.
 
     Args:
-        a: An NDArray.
+        a: The input array.
         axis: The axis along which the mode is performed.
 
     Returns:
-        Mode of the array elements along the given axis.
+        An NDArray of `dtype` with the `axis` dimension removed. Ties are
+        resolved in favor of the smallest value.
+
+    Raises:
+        NumojoError: If `axis` is not in the range [-ndim, ndim).
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[i64]("[[1, 2, 2], [3, 3, 2]]")
+            print(nm.mode(a, axis=0))
+        ```
+        Output:
+        ```
+        [     1      2      2]
+        1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -288,15 +435,35 @@ def stddev[
     dtype: DType, //, returned_dtype: DType = DType.float64
 ](A: NDArray[dtype], ddof: Int = 0) raises -> Scalar[returned_dtype]:
     """
-    Compute the standard deviation.
+    Compute the standard deviation of all items in the array.
 
     Parameters:
         dtype: The element type.
         returned_dtype: The returned data type, defaulting to float64.
 
     Args:
-        A: An array.
-        ddof: Delta degree of freedom.
+        A: The input array.
+        ddof: Delta degree of freedom. The divisor is `size - ddof`.
+
+    Returns:
+        The standard deviation of all items as a scalar of `returned_dtype`.
+
+    Raises:
+        NumojoError: If `ddof` is not smaller than the number of elements.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(nm.stddev(a))
+        ```
+        Output:
+        ```
+        1.118033988749895
+        ```
     """
 
     if ddof >= A.size:
@@ -326,16 +493,31 @@ def stddev[
         returned_dtype: The returned data type, defaulting to float64.
 
     Args:
-        A: An array.
-        axis: The axis along which the mean is performed.
-        ddof: Delta degree of freedom.
+        A: The input array.
+        axis: The axis along which the standard deviation is computed.
+        ddof: Delta degree of freedom. The divisor is `size - ddof`.
 
     Returns:
-        An array.
+        An NDArray of `returned_dtype` with the `axis` dimension removed.
 
     Raises:
         NumojoError: If the axis is out of bounds.
         NumojoError: If ddof is not smaller than the size of the axis.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(nm.stddev(a, axis=0))
+        ```
+        Output:
+        ```
+        [1.0000 1.0000]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis
@@ -372,15 +554,37 @@ def variance[
     dtype: DType, //, returned_dtype: DType = DType.float64
 ](A: NDArray[dtype], ddof: Int = 0) raises -> Scalar[returned_dtype]:
     """
-    Compute the variance.
+    Compute the variance of all items in the array.
 
     Parameters:
         dtype: The element type.
         returned_dtype: The returned data type, defaulting to float64.
 
     Args:
-        A: An array.
-        ddof: Delta degree of freedom.
+        A: The input array.
+        ddof: Delta degree of freedom. The divisor is `size - ddof`.
+
+    Returns:
+        The variance of all items as a scalar of `returned_dtype`.
+
+    Raises:
+        NumojoError: If `ddof` is not smaller than the number of elements.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(nm.variance(a))
+            print(nm.variance(a, ddof=1))
+        ```
+        Output:
+        ```
+        1.25
+        1.6666666666666667
+        ```
     """
 
     if ddof >= A.size:
@@ -413,16 +617,31 @@ def variance[
         returned_dtype: The returned data type, defaulting to float64.
 
     Args:
-        A: An array.
-        axis: The axis along which the mean is performed.
-        ddof: Delta degree of freedom.
+        A: The input array.
+        axis: The axis along which the variance is computed.
+        ddof: Delta degree of freedom. The divisor is `size - ddof`.
 
     Returns:
-        An array.
+        An NDArray of `returned_dtype` with the `axis` dimension removed.
 
     Raises:
         NumojoError: If the axis is out of bounds.
         NumojoError: If ddof is not smaller than the size of the axis.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+        from numojo.prelude import *
+
+        def main() raises:
+            var a = nm.array[f64]("[[1, 2], [3, 4]]")
+            print(nm.variance(a, axis=1))
+        ```
+        Output:
+        ```
+        [0.2500 0.2500]
+        1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+        ```
     """
 
     var normalized_axis = axis

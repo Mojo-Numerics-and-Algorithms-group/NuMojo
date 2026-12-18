@@ -69,8 +69,7 @@ trait NDArrayLike:
 
 `unsafe_ptr()` always returns `ImmOrigin(o)`, even when `o` is mutable. A
 read-only view stored in a `var` therefore still produces only an immutable
-pointer. Mojo 1.2 does not allow `where` clauses on trait methods, so each
-concrete `unsafe_mut_ptr()` implementation begins with
+pointer. Each concrete `unsafe_mut_ptr()` implementation begins with
 `comptime assert Self.Writable`. The `o: MutOrigin` signature independently
 requires a mutable receiver borrow. Owners set `Writable = True`; views set
 `Writable = Self.mut`, so calling the generic mutable method on a view created
@@ -104,8 +103,7 @@ and context until completion.
 
 ## Tested guarantees and known gaps
 
-These results were checked against Mojo 1.2 on CPU. The tests named below keep
-them true.
+The CPU tests below cover the owner and view guarantees on Mojo 1.3.0 and MAX 26.8.0.
 
 The compiler rejects the following programs. Each is a case in
 `tests/accelerator/compile_fail/`, run by
@@ -117,6 +115,7 @@ The compiler rejects the following programs. Each is a case in
 | `unsafe_mut_ptr()` on a read-only view                    | `read_only_view_unsafe_mut_ptr`    |
 | `view_mut()` on a read-only owner borrow                  | `view_mut_from_read_only_owner`    |
 | An owner passed `mut` together with its view in one call  | `owner_and_view_in_one_call`       |
+| Calling `device_context()` on a CPU array                   | `device_context_on_cpu_array`      |
 | Moving an owner away while a view of it is still used     | `move_owner_while_view_alive`      |
 
 These NumPy-style workflows work and are tested in
@@ -125,19 +124,15 @@ storing a view in a struct parameterized by origin, rebinding a view to a slice
 of itself in a loop, passing owners and views to one `NDArrayLike` function, and
 writing through a transformed mutable view.
 
-The following programs compile today even though they break the model's
-intent. Origins are tracked per owner, not per view, and Mojo checks exclusivity
-only between the arguments of one call:
+NuMojo tracks origins per owner. The following aliasing scenarios need special care:
 
 - **Reassigning an owner while a view is alive.** `var v = a.view()` followed by
   `a = zeros(...)` compiles. The old storage is freed and `v` keeps reading it,
-  which is a use-after-free. `List` and `Span` in the standard library have the
-  same hole. Closing it needs interior origins, which are unstable in Mojo and
-  have no timeline yet.
+  which is a use-after-free. Mojo 1.3 introduced interior origins for several
+  standard library APIs. NuMojo views still use the owner origin.
 - **Several writable views of one region.** `a.view_mut()` called twice on an
   owner, or `w.select(0, 1)` called twice on a mutable view `w`, returns
-  writable views with the same owner origin. Mojo also accepts two mutable
-  `Span`s of one `List`, so this cannot be rejected for now.
+  writable views with the same owner origin.
 - **Mixing owner access and live views.** Reading or writing the owner while a
   mutable view is alive compiles. A read-only view also observes later writes
   to its owner; it forbids writes through itself and does not freeze the

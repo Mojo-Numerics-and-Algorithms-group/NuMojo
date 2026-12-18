@@ -618,8 +618,30 @@ def randint[
     dtype
 ] where dtype.is_integral():
     """
-    Overloads the function `randint(shape: NDArrayShape, low, high)`.
-    Return an array of random integers from low (inclusive) to high (exclusive).
+    Return random integers from `low` (inclusive) to `high` (exclusive).
+
+    Overload of `randint(shape: NDArrayShape, low, high)` taking the shape as a
+    list.
+
+    Parameters:
+        dtype: Integer element type of the result.
+
+    Args:
+        shape: Shape of the result as a list of dimension sizes.
+        low: Lowest value (inclusive).
+        high: Upper bound (exclusive).
+
+    Returns:
+        An array of the given shape filled with random integers.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var a = nm.random.randint[nm.i64]([2, 3], low=0, high=10)
+            print(a)
+        ```
     """
 
     return randint[dtype](NDArrayShape(shape), low=low, high=high)
@@ -732,8 +754,28 @@ def randint[
     dtype
 ] where dtype.is_integral():
     """
-    Overloads the function `randint(shape: NDArrayShape, high)`.
-    Return an array of random integers from 0 (inclusive) to high (exclusive).
+    Return random integers from 0 (inclusive) to `high` (exclusive).
+
+    Overload of `randint(shape: NDArrayShape, high)` taking the shape as a list.
+
+    Parameters:
+        dtype: Integer element type of the result.
+
+    Args:
+        shape: Shape of the result as a list of dimension sizes.
+        high: Upper bound (exclusive).
+
+    Returns:
+        An array of the given shape filled with random integers.
+
+    Examples:
+        ```mojo
+        import numojo as nm
+
+        def main() raises:
+            var a = nm.random.randint[nm.i64]([2, 3], high=10)
+            print(a)
+        ```
     """
 
     return randint[dtype](NDArrayShape(shape), high=high)

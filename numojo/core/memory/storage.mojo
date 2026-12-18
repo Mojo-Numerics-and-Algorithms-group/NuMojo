@@ -1182,9 +1182,7 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
         self.device_storage = None
 
     @always_inline
-    def __init__(
-        out self, var host_storage: HostStorage[Self.dtype]
-    ) where Self.device.type == "cpu":
+    def __init__(out self, var host_storage: HostStorage[Self.dtype]):
         """Create a CPU container from an existing `HostStorage` handle.
 
         Args:
@@ -1204,6 +1202,9 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
             AcceleratorDataContainer(cpu, HostStorage(managed, size=4, refcount=1))
             ```
         """
+        comptime assert (
+            Self.device.type == "cpu"
+        ), "This method is only valid for CPU devices"
         self.size = host_storage.size
         self.host_storage = host_storage^
         self.device_storage = None
@@ -1211,7 +1212,7 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
     @always_inline
     def __init__(
         out self, var device_storage: DeviceStorage[Self.dtype, Self.device]
-    ) where Self.device.type == "gpu":
+    ):
         """Create a GPU container from an existing `DeviceStorage` handle.
 
         Args:
@@ -1234,6 +1235,9 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
             4 True
             ```
         """
+        comptime assert (
+            Self.device.type == "gpu"
+        ), "This method is only valid for GPU devices"
         self.size = device_storage.size
         self.host_storage = None
         self.device_storage = device_storage^
@@ -1303,9 +1307,7 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
     @always_inline
     def offset(
         self, offset: Int
-    ) -> Pointer[Scalar[Self.dtype], MutUntrackedOrigin] where (
-        Self.device.type == "cpu"
-    ):
+    ) -> Pointer[Scalar[Self.dtype], MutUntrackedOrigin]:
         """Return a pointer advanced by `offset` elements.
 
         Args:
@@ -1333,12 +1335,13 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
             5.5
             ```
         """
+        comptime assert (
+            Self.device.type == "cpu"
+        ), "This method is only valid for CPU devices"
         return self.host_storage.unsafe_value().ptr.unsafe_offset(offset)
 
     @always_inline
-    def __getitem__(
-        self, idx: Int
-    ) -> Scalar[Self.dtype] where Self.device.type == "cpu":
+    def __getitem__(self, idx: Int) -> Scalar[Self.dtype]:
         """Return the element at index `idx`.
 
         No bounds checking is performed.
@@ -1352,12 +1355,13 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
         Constraints:
             CPU containers only.
         """
+        comptime assert (
+            Self.device.type == "cpu"
+        ), "This method is only valid for CPU devices"
         return self.host_storage.unsafe_value().ptr[unsafe_offset=idx]
 
     @always_inline
-    def __setitem__(
-        mut self, idx: Int, val: Scalar[Self.dtype]
-    ) where Self.device.type == "cpu":
+    def __setitem__(mut self, idx: Int, val: Scalar[Self.dtype]):
         """Set the element at index `idx` to `val`.
 
         No bounds checking is performed.
@@ -1369,14 +1373,13 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
         Constraints:
             CPU containers only.
         """
+        comptime assert (
+            Self.device.type == "cpu"
+        ), "This method is only valid for CPU devices"
         self.host_storage.unsafe_value().ptr[unsafe_offset=idx] = val
 
     @always_inline
-    def load[
-        width: Int
-    ](self, offset: Int) -> SIMD[Self.dtype, width] where (
-        Self.device.type == "cpu"
-    ):
+    def load[width: Int](self, offset: Int) -> SIMD[Self.dtype, width]:
         """Load a SIMD vector of `width` elements starting at `offset`.
 
         No bounds checking is performed.
@@ -1409,6 +1412,9 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
             [2.0, 3.0]
             ```
         """
+        comptime assert (
+            Self.device.type == "cpu"
+        ), "This method is only valid for CPU devices"
         return self.host_storage.unsafe_value().ptr.unsafe_load[width=width](
             offset
         )
@@ -1416,9 +1422,7 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
     @always_inline
     def store[
         width: Int = 1
-    ](mut self, offset: Int, value: SIMD[Self.dtype, width]) where (
-        Self.device.type == "cpu"
-    ):
+    ](mut self, offset: Int, value: SIMD[Self.dtype, width]):
         """Store a SIMD vector of `width` elements starting at `offset`.
 
         No bounds checking is performed.
@@ -1448,6 +1452,9 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
             9.0 8.0
             ```
         """
+        comptime assert (
+            Self.device.type == "cpu"
+        ), "This method is only valid for CPU devices"
         self.host_storage.unsafe_value().ptr.unsafe_store[width=width](
             offset, value
         )
@@ -1677,9 +1684,7 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
 
     def host_ptr(
         self,
-    ) -> Pointer[Scalar[Self.dtype], MutAnyOrigin] where (
-        Self.device == Device.CPU
-    ):
+    ) -> Pointer[Scalar[Self.dtype], MutAnyOrigin]:
         """Return the raw host pointer to the CPU allocation.
 
         Returns:
@@ -1704,17 +1709,16 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
             5.5
             ```
         """
+        comptime assert (
+            Self.device.type == "cpu"
+        ), "This method is only valid for CPU devices"
         return (
             self.host_storage.unsafe_value().unsafe_ptr().as_unsafe_any_origin()
         )
 
     def device_ptr(
         self,
-    ) -> Pointer[Scalar[Self.dtype], MutAnyOrigin] where (
-        Self.device == Device.CUDA
-        or Self.device == Device.ROCM
-        or Self.device == Device.MPS
-    ):
+    ) -> Pointer[Scalar[Self.dtype], MutAnyOrigin]:
         """Return the raw device pointer to the GPU allocation.
 
         Returns:
@@ -1737,11 +1741,14 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
             True
             ```
         """
+        comptime assert (
+            Self.device.type == "gpu"
+        ), "This method is only valid for GPU devices"
         return self.device_storage.unsafe_value().unsafe_ptr()
 
     def host_buffer(
         self,
-    ) -> HostStorage[Self.dtype] where Self.device == Device.CPU:
+    ) -> HostStorage[Self.dtype]:
         """Return a deep copy of the underlying `HostStorage`.
 
         The copy owns a new buffer and refcount. Use `share()` on the
@@ -1770,15 +1777,14 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
             1.5 7.0 1
             ```
         """
+        comptime assert (
+            Self.device.type == "cpu"
+        ), "This method is only valid for CPU devices"
         return self.host_storage.unsafe_value().copy()
 
     def device_buffer(
         self,
-    ) -> DeviceStorage[Self.dtype, Self.device] where (
-        Self.device == Device.CUDA
-        or Self.device == Device.ROCM
-        or Self.device == Device.MPS
-    ):
+    ) -> DeviceStorage[Self.dtype, Self.device]:
         """Return a deep copy of the underlying `DeviceStorage`.
 
         The copy allocates a new device buffer and copies the data.
@@ -1805,4 +1811,7 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
             4
             ```
         """
+        comptime assert (
+            Self.device.type == "gpu"
+        ), "This method is only valid for GPU devices"
         return self.device_storage.unsafe_value().copy()

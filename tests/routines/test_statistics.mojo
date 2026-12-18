@@ -1,5 +1,5 @@
 from std.python import Python, PythonObject
-from std.testing.testing import assert_raises, assert_true
+from std.testing.testing import assert_equal, assert_raises, assert_true
 from std.utils.numerics import inf, nan, neg_inf
 from utils_for_test import check, check_is_close, check_values_close
 from std.testing import TestSuite
@@ -497,6 +497,40 @@ def test_nanargmax_nanargmin() raises:
     with assert_raises():
         var all_nan = nm.array[f64](data=[nan[f64](), nan[f64]()], shape=[2])
         _ = nm.nanargmin(all_nan)
+
+
+def test_nanargmax_nanargmin_all_nan_axis_slice() raises:
+    var missing = nan[f64]()
+    var a = nm.array[f64](
+        data=[3, missing, 1, missing, missing, missing, 2, missing, missing],
+        shape=[3, 3],
+    )
+
+    for axis in range(a.ndim):
+        with assert_raises(
+            contains="Error in `nanargmax`: All-NaN slice encountered."
+        ):
+            _ = nm.nanargmax(a, axis=axis)
+        with assert_raises(
+            contains="Error in `nanargmin`: All-NaN slice encountered."
+        ):
+            _ = nm.nanargmin(a, axis=axis)
+
+
+def test_nanargmax_nanargmin_empty_axis_slices() raises:
+    var a = nm.empty[f64](Shape(2, 0))
+
+    with assert_raises():
+        _ = nm.nanargmax(a, axis=1)
+    with assert_raises():
+        _ = nm.nanargmin(a, axis=1)
+
+    var max_indices = nm.nanargmax(a, axis=0)
+    var min_indices = nm.nanargmin(a, axis=0)
+    assert_equal(max_indices.ndim, 1)
+    assert_equal(max_indices.shape[0], 0)
+    assert_equal(min_indices.ndim, 1)
+    assert_equal(min_indices.shape[0], 0)
 
 
 def test_nanprod() raises:

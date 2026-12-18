@@ -64,6 +64,9 @@ def extrema_1d[
     Returns:
         The extreme value.
 
+    Raises:
+        NumojoError: If the array is empty.
+
     Examples:
     ```mojo
     import numojo as nm
@@ -74,6 +77,18 @@ def extrema_1d[
         print(extrema_1d[is_max=False](a))  # 1.0
     ```
     """
+
+    if a.size == 0:
+        comptime operation = "max" if is_max else "min"
+        raise Error(
+            NumojoError(
+                category="value",
+                message=String(
+                    "Cannot apply `", operation, "` to an empty array."
+                ),
+                location=operation,
+            )
+        )
 
     if not a.is_c_contiguous():
         return extrema_1d[is_max](a.contiguous())

@@ -414,6 +414,8 @@ def ravel[
                 location="ravel",
             )
         )
+    if a.size == 0:
+        return NDArray[dtype](Shape(0))
     var iterator = a.iter_along_axis(axis=axis, order=order)
     var res: NDArray[dtype] = NDArray[dtype](Shape(a.size))
     var length_of_elements = a.shape[axis]

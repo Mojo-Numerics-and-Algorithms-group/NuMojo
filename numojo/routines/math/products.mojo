@@ -30,10 +30,9 @@ from std.sys import simd_width_of
 # ===----------------------------------------------------------------------=== #
 from numojo.core.error import NumojoError
 from numojo.core.indexing import TraverseMethods
-from numojo.core.layout.ndshape import NDArrayShape
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
-from numojo.routines.creation import ones
+from numojo.routines.functional import _sum_or_prod_axis
 
 
 def prod[dtype: DType](A: NDArray[dtype]) raises -> Scalar[dtype]:
@@ -87,6 +86,7 @@ def prod[
 
     Returns:
         An array with `axis` removed, holding the product along it.
+        Reducing a vector returns a 0-D array.
 
     Raises:
         NumojoError: If `axis` is out of range for `A.ndim`.
@@ -100,36 +100,10 @@ def prod[
     ```
     """
 
-    if axis < 0:
-        axis += A.ndim
-    if (axis < 0) or (axis >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Invalid index: index out of bound [0, {})."
-                ).format(A.ndim),
-                location="prod",
-            )
-        )
+    def reduce(line: NDArray[dtype]) raises -> Scalar[dtype]:
+        return prod(line)
 
-    var result_shape: List[Int] = List[Int]()
-    var size_of_axis: Int = A.shape[axis]
-    var slices: List[Slice] = List[Slice]()
-    for i in range(A.ndim):
-        if i != axis:
-            result_shape.append(A.shape[i])
-            slices.append(Slice(0, A.shape[i]))
-        else:
-            slices.append(Slice(0, 0))  # Temp value
-    var result: NDArray[dtype] = ones[dtype](NDArrayShape(result_shape))
-    for i in range(size_of_axis):
-        slices[axis] = Slice(i, i + 1)
-        # TODO: Modify slicing getter to avoid a copy.
-        var arr_slice: NDArray[dtype] = A._getitem_list_slices(slices.copy())
-        result *= arr_slice
-
-    return result^
+    return _sum_or_prod_axis[dtype, product=True](A, axis, reduce)
 
 
 def cumprod[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:

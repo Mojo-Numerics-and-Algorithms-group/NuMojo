@@ -30,10 +30,9 @@ from std.sys import simd_width_of
 # ===----------------------------------------------------------------------=== #
 from numojo.core.error import NumojoError
 from numojo.core.indexing import TraverseMethods
-from numojo.core.layout.ndshape import NDArrayShape
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
-from numojo.routines.creation import zeros
+from numojo.routines.functional import _sum_or_prod_axis
 
 
 def sum[dtype: DType](A: NDArray[dtype]) raises -> Scalar[dtype]:
@@ -75,23 +74,20 @@ def sum[dtype: DType](A: NDArray[dtype]) raises -> Scalar[dtype]:
 def sum[dtype: DType](A: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
     """Return the sum of `A`'s elements along `axis`.
 
-    Only defined for `A.ndim >= 2`; call the flat overload above for a
-    1-D array instead of passing `axis=0`.
-
     Parameters:
         dtype: The element type.
 
     Args:
-        A: An NDArray, with at least 2 dimensions.
+        A: An NDArray with at least one dimension.
         axis: The axis to reduce over. Negative values count from the
             end.
 
     Returns:
         An array with `axis` removed, holding the sum along it.
+        Reducing a vector returns a 0-D array.
 
     Raises:
         NumojoError: If `axis` is out of range for `A.ndim`.
-        NumojoError: If `A.ndim == 1`.
 
     Examples:
     ```mojo
@@ -102,49 +98,10 @@ def sum[dtype: DType](A: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
     ```
     """
 
-    var normalized_axis: Int = axis
-    if normalized_axis < 0:
-        normalized_axis += A.ndim
+    def reduce(line: NDArray[dtype]) raises -> Scalar[dtype]:
+        return sum(line)
 
-    if (normalized_axis < 0) or (normalized_axis >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=(
-                    "Axis out of range: got {}, expected 0 <= axis < {}."
-                    .format(axis, A.ndim)
-                ),
-                location=String("routines.math.sums.sum(A, axis)"),
-            )
-        )
-    if A.ndim == 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "Cannot use axis with 1D array. Call `sum(A)` without axis,"
-                    " or reshape A to 2D or higher."
-                ),
-                location=String("routines.math.sums.sum(A, axis)"),
-            )
-        )
-
-    var result_shape: List[Int] = List[Int]()
-    var size_of_axis: Int = A.shape[normalized_axis]
-    var slices: List[Slice] = List[Slice]()
-    for i in range(A.ndim):
-        if i != normalized_axis:
-            result_shape.append(A.shape[i])
-            slices.append(Slice(0, A.shape[i]))
-        else:
-            slices.append(Slice(0, 0))  # Temp value
-    var result: NDArray[dtype] = zeros[dtype](NDArrayShape(result_shape))
-    for i in range(size_of_axis):
-        slices[normalized_axis] = Slice(i, i + 1)
-        var arr_slice: NDArray[dtype] = A._getitem_list_slices(slices.copy())
-        result += arr_slice
-
-    return result^
+    return _sum_or_prod_axis[dtype, product=False](A, axis, reduce)
 
 
 def cumsum[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:

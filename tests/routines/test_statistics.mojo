@@ -1,5 +1,10 @@
 from std.python import Python, PythonObject
-from std.testing.testing import assert_equal, assert_raises, assert_true
+from std.testing.testing import (
+    assert_almost_equal,
+    assert_equal,
+    assert_raises,
+    assert_true,
+)
 from std.utils.numerics import inf, nan, neg_inf
 from utils_for_test import check, check_is_close, check_values_close
 from std.testing import TestSuite
@@ -82,6 +87,60 @@ def test_mean_median_var_std() raises:
             np.std(Anp, axis),
             String("`std` is broken for axis {}").format(axis),
         )
+
+
+def test_integer_averages_widen_before_adding() raises:
+    var a = nm.array[i8]("[[100, 100], [100, 101]]")
+    assert_equal(nm.mean(a), Float64(100.25))
+    assert_equal(nm.mean[f32](a, axis=1).item(0), Float32(100))
+    assert_equal(nm.mean(a, axis=-1).item(1), Float64(100.5))
+    assert_equal(nm.median(a, axis=1).item(1), Float64(100.5))
+
+    var b = nm.array[u8]("[200, 201]")
+    assert_equal(nm.mean[f32](b), Float32(200.5))
+    assert_equal(nm.median(b), Float64(200.5))
+
+
+def test_ddof_uses_reduced_extent() raises:
+    var values = nm.arange[f64](4)
+    var row = values.reshape(Shape(1, 4))
+    assert_equal(nm.variance(row, axis=1).item(0), Float64(1.25))
+    assert_almost_equal(
+        nm.variance(row, axis=1, ddof=1).item(0), Float64(5) / 3
+    )
+    assert_almost_equal(
+        nm.stddev(row, axis=-1, ddof=1).item(0), Float64(1.2909944487358056)
+    )
+    with assert_raises():
+        _ = nm.variance(row, axis=-1, ddof=4)
+    with assert_raises():
+        _ = nm.stddev(row, axis=0, ddof=1)
+
+    var variance = nm.variance(values, axis=0, ddof=1)
+    var stddev = nm.stddev(values, axis=-1, ddof=1)
+    assert_equal(variance.ndim, 0)
+    assert_equal(stddev.ndim, 0)
+    assert_almost_equal(variance.item(), Float64(5) / 3)
+    assert_almost_equal(stddev.item(), Float64(1.2909944487358056))
+
+
+def test_empty_averages() raises:
+    var a = nm.empty[f64](Shape(0, 3))
+    assert_true(Bool(nm.isnan(nm.mean(a))))
+    assert_true(Bool(nm.isnan(nm.median(a))))
+    assert_true(Bool(nm.isnan(nm.mean(a, axis=0).item(0))))
+    assert_true(Bool(nm.isnan(nm.median(a, axis=0).item(0))))
+    with assert_raises():
+        _ = nm.mode(a, axis=0)
+    with assert_raises():
+        _ = nm.variance(a, axis=0)
+    with assert_raises():
+        _ = nm.mean[i32](a)
+    with assert_raises():
+        _ = nm.median[i32](a)
+    assert_equal(nm.mean(a, axis=1).size, 0)
+    assert_equal(nm.variance(a, axis=1, ddof=1).size, 0)
+    assert_equal(nm.stddev(a, axis=1).size, 0)
 
 
 def test_quantile_percentile() raises:

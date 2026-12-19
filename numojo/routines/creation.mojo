@@ -70,7 +70,7 @@ from numojo.core.complex.complex_ndarray import ComplexNDArray
 from numojo.core.complex.complex_simd import ComplexSIMD
 from numojo.core.dtype.complex_dtype import ComplexDType
 from numojo.core.error import NumojoError
-from numojo.core.layout import Flags, NDArrayShape
+from numojo.core.layout import Flags, NDArrayShape, NDLayout
 from numojo.core.layout.ndstrides import NDArrayStrides
 from numojo.core.memory import DataContainer
 from numojo.core.ndarray import NDArray
@@ -2939,8 +2939,9 @@ def astype[
         a: NDArray to be casted.
 
     Returns:
-        A NDArray with the same shape and strides as `a`
-        but with elements casted to `target`.
+        A dense array with the same shape and logical values cast to
+        `target`. Dense inputs retain their order. Strided views are
+        returned in C order.
     Examples:
         ```mojo
         import numojo as nm
@@ -2957,45 +2958,33 @@ def astype[
         1D-array  Shape: (4)  Strides: (1)  DType: f32  order: C  own data: True
         ```
     """
-    var array_order: String = "C" if a.is_c_contiguous() else "F"
-    var result: NDArray[target] = NDArray[target](a.shape, order=array_order)
+    var dense_c = a.is_c_contiguous()
+    var dense_f = not dense_c and a.is_f_contiguous()
+    var result = NDArray[target](a.shape, order="F" if dense_f else "C")
 
-    comptime if target == DType.bool:
+    if not (dense_c or dense_f):
+        # Resolve each row once. unsafe_get already includes the view offset.
+        var layout = NDLayout(a.shape.tolist(), a.strides.tolist())
+        var width = Int(a.shape[a.ndim - 1])
+        var stride = Int(a.strides[a.ndim - 1])
+        for row in range(0, a.size, width):
+            var base = layout.flat_position(row)
+            for col in range(width):
+                result.unsafe_set(
+                    row + col, a.unsafe_get(base + col * stride).cast[target]()
+                )
+        return result^
 
-        def vectorized_astype[
-            simd_width: Int
-        ](idx: Int) {mut result, imm a} -> None:
-            (result.unsafe_ptr().unsafe_offset(idx)).unsafe_strided_store[
-                width=simd_width
-            ](a.unsafe_load[width=simd_width](idx).cast[target](), 1)
-
-        vectorize[a.width](a.size, vectorized_astype)
-
-    else:
+    def vectorized_astype[simd_width: Int](idx: Int) {mut result, imm a}:
+        var values = a.unsafe_load[width=simd_width](idx).cast[target]()
         comptime if target == DType.bool:
-
-            def vectorized_astypenb_from_b[
-                simd_width: Int
-            ](idx: Int) {mut result, imm a} -> None:
-                result.unsafe_store[width=simd_width](
-                    idx,
-                    a.unsafe_load[width=simd_width](idx).cast[target](),
-                )
-
-            vectorize[a.width](a.size, vectorized_astypenb_from_b)
-
+            result.unsafe_ptr().unsafe_offset(idx).unsafe_strided_store[
+                width=simd_width
+            ](values, 1)
         else:
+            result.unsafe_store[width=simd_width](idx, values)
 
-            def vectorized_astypenb[
-                simd_width: Int
-            ](idx: Int) {mut result, imm a} -> None:
-                result.unsafe_store[width=simd_width](
-                    idx,
-                    a.unsafe_load[width=simd_width](idx).cast[target](),
-                )
-
-            vectorize[a.width](a.size, vectorized_astypenb)
-
+    vectorize[a.width](a.size, vectorized_astype)
     return result^
 
 

@@ -85,6 +85,35 @@ Constraints:
 """
 ```
 
+### Typed errors in indexing validation
+
+The indexing validators raise the type in `numojo.core.typed_error`.
+Use `NumojoError.index(...)` for invalid indices and axes or
+`NumojoError.shape(...)` for invalid reshapes. A wrapper that declares
+`raises NumojoError` preserves the kind for its caller.
+
+```mojo
+from numojo.core.typed_error import NumojoError
+from numojo.core.indexing import Validator
+
+def main() raises:
+    try:
+        Validator.check_bounds(3, 3)
+    except NumojoError as e:
+        match e.kind:
+            case .index:
+                print(e.message)
+            case _:
+                raise e
+```
+
+The top-level `from numojo import NumojoError` still imports the legacy
+type from `numojo.core.error`. Its string categories and colored output
+remain available. Use `as LegacyError` if both types occur in one file.
+A generic `Error` handler receives a plain diagnostic from the new validators.
+Catch the typed error before conversion when recovery depends on its kind.
+Keep the legacy module until all callers have migrated.
+
 ## Structs
 Structs should be CamelCase and describe what they do in as few words as possible, such that in addition to the docstring no further info is required.
 

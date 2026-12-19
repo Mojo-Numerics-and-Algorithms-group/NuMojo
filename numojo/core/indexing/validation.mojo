@@ -21,8 +21,8 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
 from numojo.core.layout import NDArrayShape
+from numojo.core.typed_error import NumojoError
 
 
 struct Validator:
@@ -51,7 +51,7 @@ struct Validator:
         return index if index >= 0 else index + dim
 
     @staticmethod
-    def check_bounds(index: Int, dim: Int, axis: Int = 0) raises:
+    def check_bounds(index: Int, dim: Int, axis: Int = 0) raises NumojoError:
         """Check that an index falls within `[-dim, dim)`.
 
         Takes an already-normalized-or-not index, so negative indices
@@ -75,21 +75,15 @@ struct Validator:
         ```
         """
         if index >= dim or index < -dim:
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message="Index "
-                    + String(index)
-                    + " out of bounds for axis "
-                    + String(axis)
-                    + " with size "
-                    + String(dim),
-                    location="Validator.check_bounds",
-                )
+            raise NumojoError.index(
+                t"Index {index} out of bounds for axis {axis} with size {dim}",
+                location="Validator.check_bounds",
             )
 
     @staticmethod
-    def validate_reshape(current_size: Int, new_shape: NDArrayShape) raises:
+    def validate_reshape(
+        current_size: Int, new_shape: NDArrayShape
+    ) raises NumojoError:
         """Check that `new_shape` holds exactly `current_size` elements.
 
         Args:
@@ -110,21 +104,18 @@ struct Validator:
         ```
         """
         if current_size != new_shape.size():
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message="Cannot reshape array of size "
-                    + String(current_size)
-                    + " into shape "
-                    + String(new_shape),
-                    location="Validator.validate_reshape",
-                )
+            raise NumojoError.shape(
+                (
+                    t"Cannot reshape array of size {current_size} into shape"
+                    t" {new_shape}"
+                ),
+                location="Validator.validate_reshape",
             )
 
     @staticmethod
     def validate_and_normalize_axes(
         rank: Int, axes: List[Int]
-    ) raises -> List[Int]:
+    ) raises NumojoError -> List[Int]:
         """Validate and normalize a list of reduction axes.
 
         An empty `axes` list means "reduce over every axis," so it
@@ -162,22 +153,14 @@ struct Validator:
         for axis in axes:
             var a = axis if axis >= 0 else axis + rank
             if a < 0 or a >= rank:
-                raise Error(
-                    NumojoError(
-                        category="index",
-                        message="Axis " + String(axis) + " out of range",
-                        location="Validator.validate_and_normalize_axes",
-                    )
+                raise NumojoError.index(
+                    t"Axis {axis} out of range",
+                    location="Validator.validate_and_normalize_axes",
                 )
             if seen[a]:
-                raise Error(
-                    NumojoError(
-                        category="index",
-                        message="Duplicate axis "
-                        + String(axis)
-                        + " in reduction",
-                        location="Validator.validate_and_normalize_axes",
-                    )
+                raise NumojoError.index(
+                    t"Duplicate axis {axis} in reduction",
+                    location="Validator.validate_and_normalize_axes",
                 )
             seen[a] = True
             normalized.append(a)

@@ -17,6 +17,74 @@ from numojo.prelude import *
 # ===-----------------------------------------------------------------------===#
 
 
+def test_vector_axis_reductions() raises:
+    var a = nm.fromstring[nm.f64]("[2, 3, 4]")
+    for axis in [0, -1]:
+        var total = nm.sum(a, axis=axis)
+        var product = a.prod(axis=axis)
+        assert_true(total.ndim == 0 and total.size == 1)
+        assert_true(product.ndim == 0 and product.size == 1)
+        assert_true(total.item() == 9 and product.item() == 24)
+        total.unsafe_set(0, 7)
+        assert_true(total.item() == 7 and a.item(0) == 2)
+    with assert_raises():
+        _ = a.sum(axis=1)
+    with assert_raises():
+        _ = nm.prod(a, axis=-2)
+
+
+def test_singleton_axis_results() raises:
+    var a = nm.arange[nm.f64](1, 5)
+    var row = a.reshape(nm.Shape(1, 4))
+    var col = a.reshape(nm.Shape(4, 1))
+    assert_true(row.sum(axis=1).item(0) == 10)
+    assert_true(row.prod(axis=1).item(0) == 24)
+    assert_true(col.sum(axis=0).item(0) == 10)
+    assert_true(col.prod(axis=0).item(0) == 24)
+
+    var view = a.view_with_layout(nm.Shape(1, 3), nm.NDArrayStrides(0, 1), 1)
+    assert_true(view.sum(axis=0).item(2) == 4)
+    assert_true(view.prod(axis=0).item(0) == 2)
+
+
+def test_short_axis_blocks() raises:
+    var a = nm.arange[nm.f64](1, 13).reshape(nm.Shape(2, 2, 3))
+    var totals = a.sum(axis=-2)
+    var products = a.prod(axis=1)
+    for i in range(2):
+        for j in range(3):
+            var first = a.item(i, 0, j)
+            var second = a.item(i, 1, j)
+            assert_true(totals.item(i, j) == first + second)
+            assert_true(products.item(i, j) == first * second)
+
+
+def test_strided_and_long_axis_reductions() raises:
+    var a = nm.arange[nm.f64](0, 12)
+    var view = a.view_with_layout(nm.Shape(2, 3), nm.NDArrayStrides(6, 2), 1)
+    assert_true(view.sum(axis=1).item(1) == 27)
+    assert_true(view.prod(axis=0).item(1) == 27)
+
+    var long_rows = nm.ones[nm.f64](nm.Shape(2, 257))
+    assert_true(long_rows.sum(axis=1).item(0) == 257)
+    assert_true(long_rows.prod(axis=1).item(1) == 1)
+
+
+def test_empty_sum_prod() raises:
+    var empty = nm.zeros[nm.f64](nm.Shape(0))
+    assert_true(empty.sum(axis=0).item() == 0)
+    assert_true(nm.prod(empty, axis=-1).item() == 1)
+
+    var a = nm.zeros[nm.f64](nm.Shape(3, 0))
+    var totals = a.sum(axis=-1)
+    var products = a.prod(axis=1)
+    assert_true(totals.size == 3 and products.size == 3)
+    for i in range(3):
+        assert_true(totals.item(i) == 0 and products.item(i) == 1)
+    assert_true(a.sum(axis=0).size == 0)
+    assert_true(a.prod(axis=0).size == 0)
+
+
 def test_sum_prod() raises:
     var np = Python.import_module("numpy")
     var A = nm.random.randn(2, 3, 4)

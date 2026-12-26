@@ -24,10 +24,18 @@ Exports
 """
 
 # ===----------------------------------------------------------------------=== #
+# Stdlib
+# ===----------------------------------------------------------------------=== #
+from std.algorithm import vectorize
+from std.sys import simd_width_of
+from std.utils.numerics import nan
+
+# ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
 from numojo.core.error import NumojoError
 from numojo.core.ndarray import NDArray
+from numojo.routines.creation import _0darray
 from numojo.routines.functional import (
     apply_along_axis_reduce,
     apply_along_axis_reduce_with_dtype,
@@ -38,6 +46,19 @@ from numojo.routines.manipulation import (
 )
 from numojo.routines.math.sums import sum
 from numojo.routines.sorting import sort
+
+
+def _empty_average[dtype: DType](name: StringLiteral) raises -> Scalar[dtype]:
+    comptime if dtype.is_floating_point():
+        return nan[dtype]()
+    else:
+        raise Error(
+            NumojoError(
+                category="value",
+                message="Empty average requires a floating-point result",
+                location=name,
+            )
+        )
 
 
 def mean_1d[
@@ -74,7 +95,25 @@ def mean_1d[
         ```
     """
 
-    return sum(a).cast[returned_dtype]() / Scalar[returned_dtype](a.size)
+    if a.size == 0:
+        return _empty_average[returned_dtype]("mean")
+
+    comptime if dtype.is_integral() or dtype == DType.bool:
+        if not a.is_c_contiguous():
+            return mean_1d[returned_dtype](a.contiguous())
+
+        # Widen each lane before summing, including the SIMD reduction.
+        var total = Float64(0)
+
+        def accumulate[width: Int](i: Int) {mut total, a}:
+            total += (
+                a.unsafe_load[width=width](i).cast[DType.float64]().reduce_add()
+            )
+
+        vectorize[simd_width_of[DType.float64]()](a.size, accumulate)
+        return (total / Float64(a.size)).cast[returned_dtype]()
+    else:
+        return sum(a).cast[returned_dtype]() / Scalar[returned_dtype](a.size)
 
 
 def mean[
@@ -82,6 +121,9 @@ def mean[
 ](a: NDArray[dtype]) raises -> Scalar[returned_dtype]:
     """
     Calculate the arithmetic average of all items in the array.
+
+    Empty slices yield NaN for floating-point outputs.
+    Integer inputs use Float64 for accumulation.
 
     Parameters:
         dtype: The element type.
@@ -92,6 +134,9 @@ def mean[
 
     Returns:
         A scalar defaulting to float64.
+
+    Raises:
+        NumojoError: If an empty slice requires an integer result.
 
     Examples:
         ```mojo
@@ -116,6 +161,9 @@ def mean[
     """
     Mean of array elements over a given axis.
 
+    Empty slices yield NaN for floating-point outputs.
+    Integer inputs use Float64 for accumulation.
+
     Parameters:
         dtype: The element type.
         returned_dtype: The returned data type, defaulting to float64.
@@ -129,6 +177,7 @@ def mean[
 
     Raises:
         NumojoError: If `axis` is not in the range [-ndim, ndim).
+        NumojoError: If an empty slice requires an integer result.
 
     Examples:
         ```mojo
@@ -198,14 +247,19 @@ def median_1d[
         ```
     """
 
+    if a.size == 0:
+        return _empty_average[returned_dtype]("median")
+
     var sorted_array = sort(a)
 
     if a.size % 2 == 1:
         return sorted_array.item(a.size // 2).cast[returned_dtype]()
-    else:
-        return (
-            sorted_array.item(a.size // 2 - 1) + sorted_array.item(a.size // 2)
-        ).cast[returned_dtype]() / 2
+
+    var left = sorted_array.item(a.size // 2 - 1)
+    var right = sorted_array.item(a.size // 2)
+    return (
+        (left.cast[DType.float64]() + right.cast[DType.float64]()) / 2
+    ).cast[returned_dtype]()
 
 
 def median[
@@ -213,6 +267,9 @@ def median[
 ](a: NDArray[dtype]) raises -> Scalar[returned_dtype]:
     """
     Median value of all items of an array.
+
+    Empty slices yield NaN for floating-point outputs.
+    Integer inputs use Float64 for the middle-pair average.
 
     Parameters:
          dtype: The element type.
@@ -223,6 +280,9 @@ def median[
 
     Returns:
         The median of all items as a scalar of `returned_dtype`.
+
+    Raises:
+        NumojoError: If an empty slice requires an integer result.
 
     Examples:
         ```mojo
@@ -248,6 +308,9 @@ def median[
     """
     Returns median of the array elements along the given axis.
 
+    Empty slices yield NaN for floating-point outputs.
+    Integer inputs use Float64 for the middle-pair average.
+
     Parameters:
          dtype: The element type.
          returned_dtype: The returned data type, defaulting to float64.
@@ -261,6 +324,7 @@ def median[
 
     Raises:
         NumojoError: If `axis` is not in the range [-ndim, ndim).
+        NumojoError: If an empty slice requires an integer result.
 
     Examples:
         ```mojo
@@ -310,6 +374,9 @@ def mode_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
         The most frequent value as a scalar of `dtype`. If several values
         occur equally often, the smallest of them is returned.
 
+    Raises:
+        NumojoError: If the input is empty.
+
     Examples:
         ```mojo
         import numojo as nm
@@ -326,6 +393,14 @@ def mode_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
         ```
     """
 
+    if a.size == 0:
+        raise Error(
+            NumojoError(
+                category="value",
+                message="Cannot compute the mode of an empty array",
+                location="mode",
+            )
+        )
     var sorted_array: NDArray[dtype] = sort(a)
     var max_count = 0
     var mode_value = sorted_array.item(0)
@@ -466,17 +541,6 @@ def stddev[
         ```
     """
 
-    if ddof >= A.size:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String("ddof {} should be smaller than size {}").format(
-                    ddof, A.size
-                ),
-                location="stddev",
-            )
-        )
-
     return variance[returned_dtype](A, ddof=ddof) ** 0.5
 
 
@@ -495,7 +559,7 @@ def stddev[
     Args:
         A: The input array.
         axis: The axis along which the standard deviation is computed.
-        ddof: Delta degree of freedom. The divisor is `size - ddof`.
+        ddof: Delta degree of freedom. The divisor is `A.shape[axis] - ddof`.
 
     Returns:
         An NDArray of `returned_dtype` with the `axis` dimension removed.
@@ -520,34 +584,9 @@ def stddev[
         ```
     """
 
-    var normalized_axis = axis
-    if normalized_axis < 0:
-        normalized_axis += A.ndim
-    if (normalized_axis >= A.ndim) or (normalized_axis < 0):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String("Axis {} out of bounds!").format(axis),
-                location="stddev",
-            )
-        )
-
-    for i in range(A.ndim):
-        if ddof >= A.shape[i]:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=String(
-                        "ddof ({}) should be smaller than size ({}) of axis"
-                        " ({})"
-                    ).format(ddof, A.shape[i], i),
-                    location="stddev",
-                )
-            )
-
-    return variance[returned_dtype](
-        A, axis=normalized_axis, ddof=ddof
-    ) ** Scalar[returned_dtype](0.5)
+    return variance[returned_dtype](A, axis=axis, ddof=ddof) ** Scalar[
+        returned_dtype
+    ](0.5)
 
 
 def variance[
@@ -598,10 +637,8 @@ def variance[
             )
         )
 
-    return sum(
-        (A.astype[returned_dtype]() - mean[returned_dtype](A))
-        * (A.astype[returned_dtype]() - mean[returned_dtype](A))
-    ) / Scalar[returned_dtype](A.size - ddof)
+    var deviations = A.astype[returned_dtype]() - mean[returned_dtype](A)
+    return sum(deviations * deviations) / Scalar[returned_dtype](A.size - ddof)
 
 
 def variance[
@@ -619,7 +656,7 @@ def variance[
     Args:
         A: The input array.
         axis: The axis along which the variance is computed.
-        ddof: Delta degree of freedom. The divisor is `size - ddof`.
+        ddof: Delta degree of freedom. The divisor is `A.shape[axis] - ddof`.
 
     Returns:
         An NDArray of `returned_dtype` with the `axis` dimension removed.
@@ -656,35 +693,30 @@ def variance[
             )
         )
 
-    for i in range(A.ndim):
-        if ddof >= A.shape[i]:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=String(
-                        "ddof ({}) should be smaller than size ({}) of axis"
-                        " ({})"
-                    ).format(ddof, A.shape[i], i),
-                    location="variance",
-                )
-            )
+    if A.ndim == 1:
+        return _0darray[returned_dtype](variance[returned_dtype](A, ddof=ddof))
 
-    return sum(
-        (
-            A.astype[returned_dtype]()
-            - _broadcast_back_to(
-                mean[returned_dtype](A, axis=normalized_axis),
-                A.shape,
-                axis=normalized_axis,
+    var extent = A.shape[normalized_axis]
+    if A.size == 0:
+        var result_shape = A.shape.pop(axis=normalized_axis)
+        if result_shape.size() == 0:
+            return NDArray[returned_dtype](result_shape)
+
+    if ddof >= extent:
+        raise Error(
+            NumojoError(
+                category="value",
+                message=String(
+                    "ddof ({}) should be smaller than size ({}) of axis ({})"
+                ).format(ddof, extent, normalized_axis),
+                location="variance",
             )
         )
-        * (
-            A.astype[returned_dtype]()
-            - _broadcast_back_to(
-                mean[returned_dtype](A, axis=normalized_axis),
-                A.shape,
-                axis=normalized_axis,
-            )
-        ),
-        axis=normalized_axis,
-    ) / Scalar[returned_dtype](A.shape[normalized_axis] - ddof)
+
+    var averages = mean[returned_dtype](A, axis=normalized_axis)
+    var deviations = A.astype[returned_dtype]() - _broadcast_back_to(
+        averages, A.shape, axis=normalized_axis
+    )
+    return sum(deviations * deviations, axis=normalized_axis) / Scalar[
+        returned_dtype
+    ](extent - ddof)

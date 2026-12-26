@@ -269,5 +269,36 @@ def test_setitem_corder_source_count_correct() raises:
     assert_equal(Int(a.item(3, 3)), 0)
 
 
+def test_astype_strided_views() raises:
+    var a = nm.arange[nm.i32](0, 8)
+    var stepped = a.view_with_layout(Shape(2, 2), nm.NDArrayStrides(4, 2), 0)
+    var cast = nm.astype[nm.f64](stepped)
+    assert_equal(Int(cast.item(1, 0)), 4)
+    assert_equal(Int(cast.item(0, 1)), 2)
+
+    var reversed = a.view_with_layout(Shape(2, 2), nm.NDArrayStrides(4, -2), 3)
+    var rev = reversed.astype[nm.f64]()
+    assert_equal(Int(rev.item(0, 1)), 1)
+    assert_equal(Int(rev.item(1, 0)), 7)
+    assert_equal(Int(rev.item(1, 1)), 5)
+
+    var repeated = a.view_with_layout(Shape(2, 2), nm.NDArrayStrides(1, 0), 0)
+    var mask = repeated.astype[DType.bool]()
+    assert_equal(Bool(mask.item(0, 1)), False)
+    assert_equal(Bool(mask.item(1, 0)), True)
+
+
+def test_astype_dense_views() raises:
+    var a = nm.arange[nm.i32](0, 8)
+    var dense = a.view_with_layout(Shape(2, 3), nm.NDArrayStrides(3, 1), 1)
+    var cast = dense.astype[nm.f64]()
+    assert_equal(Int(cast.item(1, 0)), 4)
+    var transposed = a.view_with_layout(Shape(3, 2), nm.NDArrayStrides(1, 3), 1)
+    var col_major = transposed.astype[nm.f64]()
+    assert_equal(col_major.is_f_contiguous(), True)
+    assert_equal(Int(col_major.item(0, 1)), 4)
+    assert_equal(Int(col_major.item(2, 1)), 6)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

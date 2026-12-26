@@ -141,6 +141,46 @@ def _reduce_axis[
     return result^
 
 
+def _sum_or_prod_axis[
+    dtype: DType, product: Bool
+](
+    a: NDArray[dtype],
+    axis: Int,
+    reduce: Some[def(NDArray[dtype]) raises -> Scalar[dtype]],
+) raises -> NDArray[dtype]:
+    """Reduce short dense lines directly to avoid allocating one array per line.
+    """
+    var dim = _normalize_axis(axis, a.ndim)
+    var extent = a.shape[dim]
+    # For longer lines, parallel dispatch and SIMD amortize the slice copy.
+    comptime direct_limit = 256
+    if (
+        a.ndim == 1
+        or a.size == 0
+        or extent > direct_limit
+        or not a.is_c_contiguous()
+    ):
+        return _reduce_axis[dtype, dtype](a, dim, reduce)
+
+    # Each outer block contains extent rows of stride adjacent elements.
+    # Splitting the output into blocks keeps division out of the hot loop.
+    var result = NDArray[dtype](a.shape.pop(axis=dim))
+    # Contiguity permits arbitrary strides on singleton dimensions.
+    var stride = 1 if extent == 1 else Int(a.strides.unsafe_load(dim))
+    for block in range(result.size // stride):
+        var start = block * stride * extent
+        for j in range(stride):
+            var acc = a.unsafe_get(start + j)
+            for k in range(1, extent):
+                var value = a.unsafe_get(start + j + k * stride)
+                comptime if product:
+                    acc *= value
+                else:
+                    acc += value
+            result.unsafe_set(block * stride + j, acc)
+    return result^
+
+
 def apply_along_axis_reduce_to_int[
     dtype: DType,
     func1d: def[dtype_func: DType](NDArray[dtype_func]) thin raises -> Scalar[

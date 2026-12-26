@@ -44,7 +44,7 @@ from std.sys.info import size_of
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import NDArrayShape
 from numojo.core.ndarray import NDArray
 
@@ -168,24 +168,16 @@ def _npy_header_dict_value(header: String, key: String) raises -> String:
     """
     var key_pos_opt = header.find(String("'", key, "'"))
     if not key_pos_opt:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String("`.npy` header has no '{}' key.").format(key),
-                location="npy._npy_header_dict_value()",
-            )
+        raise NumojoError.value(
+            t"`.npy` header has no '{key}' key.",
+            location="npy._npy_header_dict_value()",
         )
     var key_pos = key_pos_opt.value()
     var colon_pos_opt = header.find(":", key_pos)
     if not colon_pos_opt:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String("Malformed '{}' entry in .npy header.").format(
-                    key
-                ),
-                location="npy._npy_header_dict_value()",
-            )
+        raise NumojoError.value(
+            t"Malformed '{key}' entry in .npy header.",
+            location="npy._npy_header_dict_value()",
         )
     var colon_pos = colon_pos_opt.value()
 
@@ -194,14 +186,9 @@ def _npy_header_dict_value(header: String, key: String) raises -> String:
     while value_start < len(bytes) and bytes[value_start] == UInt8(ord(" ")):
         value_start += 1
     if value_start >= len(bytes):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String("Malformed '{}' entry in .npy header.").format(
-                    key
-                ),
-                location="npy._npy_header_dict_value()",
-            )
+        raise NumojoError.value(
+            t"Malformed '{key}' entry in .npy header.",
+            location="npy._npy_header_dict_value()",
         )
 
     var opener = bytes[value_start]
@@ -221,14 +208,9 @@ def _npy_header_dict_value(header: String, key: String) raises -> String:
     while value_end < len(bytes) and bytes[value_end] != closer:
         value_end += 1
     if value_end >= len(bytes) and closer != UInt8(ord(",")):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String("Malformed '{}' entry in .npy header.").format(
-                    key
-                ),
-                location="npy._npy_header_dict_value()",
-            )
+        raise NumojoError.value(
+            t"Malformed '{key}' entry in .npy header.",
+            location="npy._npy_header_dict_value()",
         )
 
     if strip_opener:
@@ -337,14 +319,12 @@ def save_npy[dtype: DType](path: String, A: NDArray[dtype]) raises:
     """
     comptime descr = _npy_convert_dtype[dtype]()
     comptime if descr == "":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "{} has no NumPy dtype, so it has no .npy representation."
-                ).format(String(dtype)),
-                location="npy.save_npy()",
-            )
+        raise NumojoError.value(
+            (
+                t"{String(dtype)} has no NumPy dtype, so it has no .npy"
+                t" representation."
+            ),
+            location="npy.save_npy()",
         )
 
     var Ac = A.contiguous()
@@ -367,15 +347,12 @@ def save_npy[dtype: DType](path: String, A: NDArray[dtype]) raises:
     header += "\n"
 
     if header.byte_length() > 65535:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "`.npy` header is too large for format version 1.0"
-                    " (shape has too many dimensions)."
-                ),
-                location="npy.save_npy()",
-            )
+        raise NumojoError.value(
+            (
+                "`.npy` header is too large for format version 1.0"
+                " (shape has too many dimensions)."
+            ),
+            location="npy.save_npy()",
         )
 
     var out = _npy_magic()
@@ -430,14 +407,9 @@ def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
     """
     comptime expected_descr = _npy_convert_dtype[dtype]()
     comptime if expected_descr == "":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "{} has no NumPy dtype, so no .npy file can hold it."
-                ).format(String(dtype)),
-                location="npy.load_npy()",
-            )
+        raise NumojoError.value(
+            t"{String(dtype)} has no NumPy dtype, so no .npy file can hold it.",
+            location="npy.load_npy()",
         )
 
     var f = open(path, "r")
@@ -446,38 +418,28 @@ def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
 
     var magic = _npy_magic()
     if len(data) < 10:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="File is too short to be a .npy file.",
-                location="npy.load_npy()",
-            )
+        raise NumojoError.value(
+            "File is too short to be a .npy file.", location="npy.load_npy()"
         )
     for i in range(len(magic)):
         if data[i] != magic[i]:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=(
-                        "Bad magic bytes -- not a .npy file. A .npz archive"
-                        " is a zip container, not a .npy file: unzip it, or"
-                        " re-save each array with numpy.save."
-                    ),
-                    location="npy.load_npy()",
-                )
+            raise NumojoError.value(
+                (
+                    "Bad magic bytes -- not a .npy file. A .npz archive"
+                    " is a zip container, not a .npy file: unzip it, or"
+                    " re-save each array with numpy.save."
+                ),
+                location="npy.load_npy()",
             )
 
     var major = Int(data[6])
     if major != 1 and major != 2:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "Unsupported .npy format version {} -- only versions 1.x"
-                    " and 2.x are understood."
-                ).format(major),
-                location="npy.load_npy()",
-            )
+        raise NumojoError.value(
+            (
+                "Unsupported .npy format version {} -- only versions 1.x"
+                " and 2.x are understood."
+            ).format(major),
+            location="npy.load_npy()",
         )
 
     var header_len: Int
@@ -487,12 +449,8 @@ def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
         header_start = 10
     else:
         if len(data) < 12:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="Truncated .npy version-2 header.",
-                    location="npy.load_npy()",
-                )
+            raise NumojoError.value(
+                "Truncated .npy version-2 header.", location="npy.load_npy()"
             )
         header_len = (
             Int(data[8])
@@ -502,12 +460,8 @@ def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
         )
         header_start = 12
     if len(data) < header_start + header_len:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Truncated .npy header.",
-                location="npy.load_npy()",
-            )
+        raise NumojoError.value(
+            "Truncated .npy header.", location="npy.load_npy()"
         )
 
     var header = String(
@@ -521,26 +475,19 @@ def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
     var file_descr = _npy_header_dict_value(header, "descr")
     if not _same_npy_dtype_layout(file_descr, expected_descr):
         if file_descr.startswith(">"):
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=(
-                        "Big-endian .npy (descr '{}') -- nothing here"
-                        " byte-swaps; re-save it native, e.g. with"
-                        " arr.astype(arr.dtype.newbyteorder('<'))."
-                    ).format(file_descr),
-                    location="npy.load_npy()",
-                )
-            )
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "dtype mismatch -- the file holds '{}' but '{}' was"
-                    " requested."
-                ).format(file_descr, expected_descr),
+            raise NumojoError.value(
+                (
+                    "Big-endian .npy (descr '{}') -- nothing here"
+                    " byte-swaps; re-save it native, e.g. with"
+                    " arr.astype(arr.dtype.newbyteorder('<'))."
+                ).format(file_descr),
                 location="npy.load_npy()",
             )
+        raise NumojoError.value(
+            (
+                "dtype mismatch -- the file holds '{}' but '{}' was requested."
+            ).format(file_descr, expected_descr),
+            location="npy.load_npy()",
         )
 
     var fortran_order = _npy_header_dict_value(header, "fortran_order")
@@ -552,12 +499,9 @@ def load_npy[dtype: DType](path: String) raises -> NDArray[dtype]:
     var offset = header_start + header_len
     var nbytes = result.size * size_of[Scalar[dtype]]()
     if len(data) - offset != nbytes:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Payload size doesn't match the .npy header.",
-                location="npy.load_npy()",
-            )
+        raise NumojoError.value(
+            "Payload size doesn't match the .npy header.",
+            location="npy.load_npy()",
         )
 
     var item_size = size_of[Scalar[dtype]]()

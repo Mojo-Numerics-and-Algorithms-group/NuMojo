@@ -46,7 +46,7 @@ from std.random import random as builtin_random
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.core.dtype.default_dtype import f64
 from numojo.core.layout.ndshape import NDArrayShape
@@ -551,12 +551,8 @@ def randint[
     """
 
     if high <= low:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="High must be greater than low.",
-                location="randint",
-            )
+        raise NumojoError.value(
+            "High must be greater than low.", location="randint"
         )
 
     var result: NDArray[dtype] = NDArray[dtype](shape)
@@ -689,12 +685,8 @@ def randint[
     """
 
     if high <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="High must be greater than 0.",
-                location="randint",
-            )
+        raise NumojoError.value(
+            "High must be greater than 0.", location="randint"
         )
 
     var result: NDArray[dtype] = NDArray[dtype](shape)
@@ -1267,12 +1259,9 @@ def randbool(
     """
 
     if p < 0.0 or p > 1.0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="p must be in the range [0.0, 1.0], got " + String(p),
-                location="randbool",
-            )
+        raise NumojoError.value(
+            "p must be in the range [0.0, 1.0], got " + String(p),
+            location="randbool",
         )
 
     var result = NDArray[DType.bool](shape)
@@ -1394,20 +1383,12 @@ def binomial[
         ```
     """
     if n < 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`n` must be non-negative.",
-                location="binomial",
-            )
+        raise NumojoError.value(
+            "`n` must be non-negative.", location="binomial"
         )
     if p < 0.0 or p > 1.0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`p` must be in the range [0.0, 1.0].",
-                location="binomial",
-            )
+        raise NumojoError.value(
+            "`p` must be in the range [0.0, 1.0].", location="binomial"
         )
 
     var result = NDArray[dtype](shape)
@@ -1550,12 +1531,8 @@ def poisson[
         ```
     """
     if lam < 0.0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`lam` must be non-negative.",
-                location="poisson",
-            )
+        raise NumojoError.value(
+            "`lam` must be non-negative.", location="poisson"
         )
 
     var result = NDArray[dtype](shape)
@@ -1739,21 +1716,9 @@ def gamma[
         ```
     """
     if k <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`k` must be positive.",
-                location="gamma",
-            )
-        )
+        raise NumojoError.value("`k` must be positive.", location="gamma")
     if scale <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`scale` must be positive.",
-                location="gamma",
-            )
-        )
+        raise NumojoError.value("`scale` must be positive.", location="gamma")
 
     var result = NDArray[dtype](shape)
     for i in range(result.size):
@@ -1891,21 +1856,9 @@ def beta[
         ```
     """
     if a <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`a` must be positive.",
-                location="beta",
-            )
-        )
+        raise NumojoError.value("`a` must be positive.", location="beta")
     if b <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`b` must be positive.",
-                location="beta",
-            )
-        )
+        raise NumojoError.value("`b` must be positive.", location="beta")
 
     var result = NDArray[dtype](shape)
     for i in range(result.size):
@@ -2043,13 +1996,7 @@ def chisquare[
         ```
     """
     if df <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`df` must be positive.",
-                location="chisquare",
-            )
-        )
+        raise NumojoError.value("`df` must be positive.", location="chisquare")
 
     return gamma[dtype](shape, k=df / 2, scale=2)
 
@@ -2189,14 +2136,9 @@ def shuffle[dtype: DType](mut A: NDArray[dtype]) raises:
         return
 
     if not A.is_c_contiguous():
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "`shuffle` requires a C-contiguous array for N-D input."
-                ),
-                location="shuffle",
-            )
+        raise NumojoError.value(
+            "`shuffle` requires a C-contiguous array for N-D input.",
+            location="shuffle",
         )
 
     var row_size = A.size // n
@@ -2335,13 +2277,7 @@ def choice[
         ```
     """
     if A.size == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`A` must be non-empty.",
-                location="choice",
-            )
-        )
+        raise NumojoError.value("`A` must be non-empty.", location="choice")
 
     var result = NDArray[dtype](shape)
     var pool = A.flatten()
@@ -2352,15 +2288,12 @@ def choice[
             result.unsafe_set(i, pool.unsafe_get(idx))
     else:
         if result.size > A.size:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=(
-                        "Cannot take a sample larger than the population"
-                        " when `replace=False`."
-                    ),
-                    location="choice",
-                )
+            raise NumojoError.value(
+                (
+                    "Cannot take a sample larger than the population"
+                    " when `replace=False`."
+                ),
+                location="choice",
             )
         shuffle(pool)
         for i in range(result.size):

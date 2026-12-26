@@ -45,7 +45,7 @@ from std.sys import simd_width_of
 # ===----------------------------------------------------------------------=== #
 import numojo.routines.manipulation as manipulation
 from numojo import broadcast_to
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.indexing import IndexMethods
 from numojo.core.layout import NDArrayShape, NDArrayStrides
 from numojo.core.ndarray import NDArray
@@ -104,14 +104,9 @@ def `where`[
 
     """
     if x.shape != y.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Shape mismatch error: x and y must have the same shape"
-                ),
-                location="where",
-            )
+        raise NumojoError.shape(
+            "Shape mismatch error: x and y must have the same shape",
+            location="where",
         )
 
     var mask_c = mask.contiguous()
@@ -344,15 +339,12 @@ def fancy_index[
     """
     var n_idx = len(index_arrays)
     if n_idx != a.ndim:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `fancy_index`: expected {} index arrays (one"
-                    " per axis), got {}."
-                ).format(a.ndim, n_idx),
-                location="fancy_index",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `fancy_index`: expected {a.ndim} index arrays (one"
+                t" per axis), got {n_idx}."
+            ),
+            location="fancy_index",
         )
 
     # Broadcast all index arrays to a common shape.
@@ -361,16 +353,13 @@ def fancy_index[
         try:
             out_shape = out_shape.broadcast(index_arrays[k].shape)
         except e:
-            raise Error(
-                NumojoError(
-                    category="broadcast",
-                    message=String(
-                        "\nError in `fancy_index`: index arrays are not"
-                        " broadcast-compatible: "
-                    )
-                    + String(e),
-                    location="fancy_index",
+            raise NumojoError.broadcast(
+                String(
+                    "\nError in `fancy_index`: index arrays are not"
+                    " broadcast-compatible: "
                 )
+                + String(e),
+                location="fancy_index",
             )
 
     # Materialise each broadcast index array as a contiguous buffer.
@@ -387,15 +376,12 @@ def fancy_index[
             var raw = Int(bc_indices[k].unsafe_get(i))
             var ax_size = a.shape[k]
             if raw < -ax_size or raw >= ax_size:
-                raise Error(
-                    NumojoError(
-                        category="index",
-                        message=String(
-                            "\nError in `fancy_index`: index {} is out of"
-                            " bounds for axis {} with size {}."
-                        ).format(raw, k, ax_size),
-                        location="fancy_index",
-                    )
+                raise NumojoError.index(
+                    (
+                        t"\nError in `fancy_index`: index {raw} is out of"
+                        t" bounds for axis {k} with size {ax_size}."
+                    ),
+                    location="fancy_index",
                 )
             if raw < 0:
                 raw += ax_size
@@ -499,37 +485,30 @@ def compress[
     if normalized_axis < 0:
         normalized_axis = a.ndim + normalized_axis
     if (normalized_axis >= a.ndim) or (normalized_axis < 0):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "\nError in `compress`: Axis {} is out of bound for array"
-                    " with {} dimensions"
-                ).format(axis, a.ndim),
-                location="compress",
-            )
+        raise NumojoError.index(
+            (
+                t"\nError in `compress`: Axis {axis} is out of bound for array"
+                t" with {a.ndim} dimensions"
+            ),
+            location="compress",
         )
 
     if condition.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `compress`: Condition must be 1-D array, got {}"
-                ).format(condition.ndim),
-                location="compress",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `compress`: Condition must be 1-D array, got"
+                t" {condition.ndim}"
+            ),
+            location="compress",
         )
     if condition.size > a.shape[normalized_axis]:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `compress`: Condition length {} is out of bound"
-                    " for axis {} with size {}"
-                ).format(condition.size, axis, a.shape[normalized_axis]),
-                location="compress",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `compress`: Condition length {condition.size} is"
+                t" out of bound for axis {axis} with size"
+                t" {a.shape[normalized_axis]}"
+            ),
+            location="compress",
         )
 
     var number_of_true: Int = 0
@@ -627,14 +606,12 @@ def compress[
     """
 
     if condition.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `compress`: Condition must be 1-D array, got {}"
-                ).format(condition.ndim),
-                location="compress",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `compress`: Condition must be 1-D array, got"
+                t" {condition.ndim}"
+            ),
+            location="compress",
         )
 
     if a.ndim == 1:
@@ -692,28 +669,22 @@ def take_along_axis[
     if normalized_axis < 0:
         normalized_axis = arr.ndim + normalized_axis
     if (normalized_axis >= arr.ndim) or (normalized_axis < 0):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "\nError in `take_along_axis`: Axis {} is out of bound for"
-                    " array with {} dimensions"
-                ).format(axis, arr.ndim),
-                location="take_along_axis",
-            )
+        raise NumojoError.index(
+            (
+                t"\nError in `take_along_axis`: Axis {axis} is out of bound for"
+                t" array with {arr.ndim} dimensions"
+            ),
+            location="take_along_axis",
         )
 
     # Check if the ndim of arr and indices are same
     if arr.ndim != indices.ndim:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "\nError in `take_along_axis`: The ndim of arr and indices"
-                    " must be same. Got {} and {}."
-                ).format(arr.ndim, indices.ndim),
-                location="take_along_axis",
-            )
+        raise NumojoError.shape(
+            (
+                t"\nError in `take_along_axis`: The ndim of arr and indices"
+                t" must be same. Got {arr.ndim} and {indices.ndim}."
+            ),
+            location="take_along_axis",
         )
 
     # broadcast indices to the shape of arr if necessary
@@ -731,16 +702,13 @@ def take_along_axis[
         try:
             broadcasted_indices = broadcast_to(indices, arr_shape_new)
         except e:
-            raise Error(
-                NumojoError(
-                    category="broadcast",
-                    message=String(
-                        "\nError in `take_along_axis`: Shape of indices must"
-                        " match shape of array except along the given axis. "
-                        + String(e)
-                    ),
-                    location="take_along_axis",
-                )
+            raise NumojoError.broadcast(
+                String(
+                    "\nError in `take_along_axis`: Shape of indices must"
+                    " match shape of array except along the given axis. "
+                    + String(e)
+                ),
+                location="take_along_axis",
             )
 
     # Create output array with same shape as broadcasted_indices
@@ -840,15 +808,12 @@ def take[
     if norm_axis < 0:
         norm_axis = a.ndim + norm_axis
     if norm_axis < 0 or norm_axis >= a.ndim:
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "\nError in `take`: axis {} is out of bounds for array with"
-                    " {} dimensions."
-                ).format(axis, a.ndim),
-                location="take",
-            )
+        raise NumojoError.index(
+            (
+                t"\nError in `take`: axis {axis} is out of bounds for array"
+                t" with {a.ndim} dimensions."
+            ),
+            location="take",
         )
 
     # a.shape[:axis] + indices.shape + a.shape[axis+1:]
@@ -879,15 +844,12 @@ def take[
         for i in range(n_idx):
             var raw = Int(indices_c.unsafe_get(i))
             if raw < -axis_size or raw >= axis_size:
-                raise Error(
-                    NumojoError(
-                        category="index",
-                        message=String(
-                            "\nError in `take`: index {} is out of bounds for"
-                            " axis {} with size {}."
-                        ).format(raw, norm_axis, axis_size),
-                        location="take",
-                    )
+                raise NumojoError.index(
+                    (
+                        t"\nError in `take`: index {raw} is out of bounds for"
+                        t" axis {norm_axis} with size {axis_size}."
+                    ),
+                    location="take",
                 )
             var norm_idx = raw
             if norm_idx < 0:
@@ -1029,15 +991,12 @@ def put[
         return
 
     if values.size == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `put`: values is empty but indices has {}"
-                    " element(s)."
-                ).format(indices.size),
-                location="put",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `put`: values is empty but indices has"
+                t" {indices.size} element(s)."
+            ),
+            location="put",
         )
 
     var indices_c = indices.contiguous()
@@ -1046,15 +1005,12 @@ def put[
     for i in range(indices_c.size):
         var raw = Int(indices_c.unsafe_get(i))
         if raw < -a.size or raw >= a.size:
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message=String(
-                        "\nError in `put`: index {} is out of bounds for array"
-                        " of size {}."
-                    ).format(raw, a.size),
-                    location="put",
-                )
+            raise NumojoError.index(
+                (
+                    t"\nError in `put`: index {raw} is out of bounds for array"
+                    t" of size {a.size}."
+                ),
+                location="put",
             )
         var norm_idx = raw
         if norm_idx < 0:
@@ -1107,15 +1063,12 @@ def put[
     for i in range(indices_c.size):
         var raw = Int(indices_c.unsafe_get(i))
         if raw < -a.size or raw >= a.size:
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message=String(
-                        "\nError in `put`: index {} is out of bounds for array"
-                        " of size {}."
-                    ).format(raw, a.size),
-                    location="put",
-                )
+            raise NumojoError.index(
+                (
+                    t"\nError in `put`: index {raw} is out of bounds for array"
+                    t" of size {a.size}."
+                ),
+                location="put",
             )
         var norm_idx = raw
         if norm_idx < 0:
@@ -1163,26 +1116,20 @@ def unravel_index(
     """
     var size = shape.size()
     if order != "C" and order != "F":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `unravel_index`: order must be 'C' or 'F', got"
-                    " '{}'."
-                ).format(order),
-                location="unravel_index",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `unravel_index`: order must be 'C' or 'F', got"
+                t" '{order}'."
+            ),
+            location="unravel_index",
         )
     if index < 0 or index >= size:
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "\nError in `unravel_index`: index {} is out of bounds for"
-                    " array with size {}."
-                ).format(index, size),
-                location="unravel_index",
-            )
+        raise NumojoError.index(
+            (
+                t"\nError in `unravel_index`: index {index} is out of bounds"
+                t" for array with size {size}."
+            ),
+            location="unravel_index",
         )
 
     var result = List[Int](capacity=shape.ndim)
@@ -1245,15 +1192,12 @@ def unravel_index(
     """
     var size = shape.size()
     if order != "C" and order != "F":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `unravel_index`: order must be 'C' or 'F', got"
-                    " '{}'."
-                ).format(order),
-                location="unravel_index",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `unravel_index`: order must be 'C' or 'F', got"
+                t" '{order}'."
+            ),
+            location="unravel_index",
         )
     var indices_c = indices.contiguous()
 
@@ -1264,15 +1208,12 @@ def unravel_index(
     for i in range(indices_c.size):
         var raw = Int(indices_c.unsafe_get(i))
         if raw < 0 or raw >= size:
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message=String(
-                        "\nError in `unravel_index`: index {} is out of bounds"
-                        " for array with size {}."
-                    ).format(raw, size),
-                    location="unravel_index",
-                )
+            raise NumojoError.index(
+                (
+                    t"\nError in `unravel_index`: index {raw} is out of bounds"
+                    t" for array with size {size}."
+                ),
+                location="unravel_index",
             )
 
         var rem = raw
@@ -1418,38 +1359,29 @@ def ravel_multi_index(
     """
     var n_idx = len(multi_index)
     if n_idx != shape.ndim:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `ravel_multi_index`: expected {} coordinate"
-                    " arrays, got {}."
-                ).format(shape.ndim, n_idx),
-                location="ravel_multi_index",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `ravel_multi_index`: expected"
+                t" {shape.ndim} coordinate arrays, got {n_idx}."
+            ),
+            location="ravel_multi_index",
         )
 
     if order != "C" and order != "F":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `ravel_multi_index`: order must be 'C' or 'F',"
-                    " got '{}'."
-                ).format(order),
-                location="ravel_multi_index",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `ravel_multi_index`: order must be 'C' or 'F', got"
+                t" '{order}'."
+            ),
+            location="ravel_multi_index",
         )
     if n_idx == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "\nError in `ravel_multi_index`: expected at least one"
-                    " coordinate array."
-                ),
-                location="ravel_multi_index",
-            )
+        raise NumojoError.value(
+            (
+                "\nError in `ravel_multi_index`: expected at least one"
+                " coordinate array."
+            ),
+            location="ravel_multi_index",
         )
 
     var out_shape = multi_index[0].shape
@@ -1457,16 +1389,13 @@ def ravel_multi_index(
         try:
             out_shape = out_shape.broadcast(multi_index[k].shape)
         except e:
-            raise Error(
-                NumojoError(
-                    category="broadcast",
-                    message=String(
-                        "\nError in `ravel_multi_index`: coordinate arrays are"
-                        " not broadcast-compatible: "
-                    )
-                    + String(e),
-                    location="ravel_multi_index",
+            raise NumojoError.broadcast(
+                String(
+                    "\nError in `ravel_multi_index`: coordinate arrays are"
+                    " not broadcast-compatible: "
                 )
+                + String(e),
+                location="ravel_multi_index",
             )
 
     var bc_indices = List[NDArray[DType.int]](capacity=n_idx)
@@ -1481,15 +1410,13 @@ def ravel_multi_index(
                 var coord = Int(bc_indices[d].unsafe_get(i))
                 var dim = shape[d]
                 if coord < 0 or coord >= dim:
-                    raise Error(
-                        NumojoError(
-                            category="index",
-                            message=String(
-                                "\nError in `ravel_multi_index`: coordinate {}"
-                                " is out of bounds for axis {} with size {}."
-                            ).format(coord, d, dim),
-                            location="ravel_multi_index",
-                        )
+                    raise NumojoError.index(
+                        (
+                            t"\nError in `ravel_multi_index`: coordinate"
+                            t" {coord} is out of bounds for axis {d} with size"
+                            t" {dim}."
+                        ),
+                        location="ravel_multi_index",
                     )
                 flat = flat * dim + coord
         elif order == "F":
@@ -1498,15 +1425,13 @@ def ravel_multi_index(
                 var coord = Int(bc_indices[d].unsafe_get(i))
                 var dim = shape[d]
                 if coord < 0 or coord >= dim:
-                    raise Error(
-                        NumojoError(
-                            category="index",
-                            message=String(
-                                "\nError in `ravel_multi_index`: coordinate {}"
-                                " is out of bounds for axis {} with size {}."
-                            ).format(coord, d, dim),
-                            location="ravel_multi_index",
-                        )
+                    raise NumojoError.index(
+                        (
+                            t"\nError in `ravel_multi_index`: coordinate"
+                            t" {coord} is out of bounds for axis {d} with size"
+                            t" {dim}."
+                        ),
+                        location="ravel_multi_index",
                     )
                 flat += coord * stride
                 stride *= dim
@@ -1716,26 +1641,20 @@ def searchsorted[
         .
     """
     if a.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "\nError in `searchsorted`: `a` must be a 1-D array, got {}"
-                    " dimensions."
-                ).format(a.ndim),
-                location="searchsorted",
-            )
+        raise NumojoError.shape(
+            (
+                t"\nError in `searchsorted`: `a` must be a 1-D array, got"
+                t" {a.ndim} dimensions."
+            ),
+            location="searchsorted",
         )
     if side != "left" and side != "right":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `searchsorted`: `side` must be 'left' or"
-                    " 'right', got '{}'."
-                ).format(side),
-                location="searchsorted",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `searchsorted`: `side` must be 'left' or 'right',"
+                t" got '{side}'."
+            ),
+            location="searchsorted",
         )
 
     var a_c = a.contiguous()
@@ -1803,26 +1722,20 @@ def searchsorted[
         .
     """
     if a.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "\nError in `searchsorted`: `a` must be a 1-D array, got {}"
-                    " dimensions."
-                ).format(a.ndim),
-                location="searchsorted",
-            )
+        raise NumojoError.shape(
+            (
+                t"\nError in `searchsorted`: `a` must be a 1-D array, got"
+                t" {a.ndim} dimensions."
+            ),
+            location="searchsorted",
         )
     if side != "left" and side != "right":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `searchsorted`: `side` must be 'left' or"
-                    " 'right', got '{}'."
-                ).format(side),
-                location="searchsorted",
-            )
+        raise NumojoError.value(
+            (
+                t"\nError in `searchsorted`: `side` must be 'left' or 'right',"
+                t" got '{side}'."
+            ),
+            location="searchsorted",
         )
 
     var a_c = a.contiguous()
@@ -1941,15 +1854,12 @@ def ix_[
     var result = List[NDArray[dtype]]()
     for k in range(n):
         if arrays[k].ndim != 1:
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message=String(
-                        "\nError in `ix_`: array {} must be 1-D, got {}"
-                        " dimensions."
-                    ).format(k, arrays[k].ndim),
-                    location="ix_",
-                )
+            raise NumojoError.shape(
+                (
+                    t"\nError in `ix_`: array {k} must be 1-D, got"
+                    t" {arrays[k].ndim} dimensions."
+                ),
+                location="ix_",
             )
         var shape_list = List[Int](capacity=n)
         for j in range(n):
@@ -2022,27 +1932,18 @@ def diag_indices_from[
         .
     """
     if a.ndim < 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "\nError in `diag_indices_from`: array must be at least"
-                    " 2-D."
-                ),
-                location="diag_indices_from",
-            )
+        raise NumojoError.shape(
+            "\nError in `diag_indices_from`: array must be at least 2-D.",
+            location="diag_indices_from",
         )
     for d in range(1, a.ndim):
         if a.shape[d] != a.shape[0]:
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message=(
-                        "\nError in `diag_indices_from`: all dimensions of"
-                        " the input must be of equal length."
-                    ),
-                    location="diag_indices_from",
-                )
+            raise NumojoError.shape(
+                (
+                    "\nError in `diag_indices_from`: all dimensions of"
+                    " the input must be of equal length."
+                ),
+                location="diag_indices_from",
             )
     return diag_indices(a.shape[0], a.ndim)
 
@@ -2165,12 +2066,9 @@ def tril_indices_from[
         .
     """
     if a.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="\nError in `tril_indices_from`: array must be 2-D.",
-                location="tril_indices_from",
-            )
+        raise NumojoError.shape(
+            "\nError in `tril_indices_from`: array must be 2-D.",
+            location="tril_indices_from",
         )
     return tril_indices(a.shape[0], k, a.shape[1])
 
@@ -2207,12 +2105,9 @@ def triu_indices_from[
         .
     """
     if a.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="\nError in `triu_indices_from`: array must be 2-D.",
-                location="triu_indices_from",
-            )
+        raise NumojoError.shape(
+            "\nError in `triu_indices_from`: array must be 2-D.",
+            location="triu_indices_from",
         )
     return triu_indices(a.shape[0], k, a.shape[1])
 
@@ -2344,14 +2239,9 @@ def fill_diagonal[
         .
     """
     if a.ndim < 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "\nError in `fill_diagonal`: array must be at least 2-D."
-                ),
-                location="fill_diagonal",
-            )
+        raise NumojoError.shape(
+            "\nError in `fill_diagonal`: array must be at least 2-D.",
+            location="fill_diagonal",
         )
 
     var step: Int
@@ -2366,15 +2256,12 @@ def fill_diagonal[
     else:
         for d in range(1, a.ndim):
             if a.shape[d] != a.shape[0]:
-                raise Error(
-                    NumojoError(
-                        category="shape",
-                        message=(
-                            "\nError in `fill_diagonal`: all dimensions must"
-                            " be of equal length for ndim > 2."
-                        ),
-                        location="fill_diagonal",
-                    )
+                raise NumojoError.shape(
+                    (
+                        "\nError in `fill_diagonal`: all dimensions must"
+                        " be of equal length for ndim > 2."
+                    ),
+                    location="fill_diagonal",
                 )
         var cumulative = 1
         step = 1
@@ -2469,15 +2356,12 @@ def insert[
     if norm_axis < 0:
         norm_axis += a.ndim
     if norm_axis < 0 or norm_axis >= a.ndim:
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "\nError in `insert`: axis {} is out of bounds for array"
-                    " with {} dimensions."
-                ).format(axis.value(), a.ndim),
-                location="insert",
-            )
+        raise NumojoError.index(
+            (
+                t"\nError in `insert`: axis {axis.value()} is out of bounds for"
+                t" array with {a.ndim} dimensions."
+            ),
+            location="insert",
         )
 
     var axis_size = a.shape[norm_axis]
@@ -2567,14 +2451,9 @@ def place[
         .
     """
     if a.shape != mask.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "\nError in `place`: mask must have the same shape as a."
-                ),
-                location="place",
-            )
+        raise NumojoError.shape(
+            "\nError in `place`: mask must have the same shape as a.",
+            location="place",
         )
 
     var mask_c = mask.contiguous()
@@ -2582,15 +2461,12 @@ def place[
     if vals.size == 0:
         for i in range(a.size):
             if mask_c.unsafe_get(i):
-                raise Error(
-                    NumojoError(
-                        category="value",
-                        message=(
-                            "\nError in `place`: vals is empty but mask"
-                            " selects at least one position."
-                        ),
-                        location="place",
-                    )
+                raise NumojoError.value(
+                    (
+                        "\nError in `place`: vals is empty but mask"
+                        " selects at least one position."
+                    ),
+                    location="place",
                 )
         return
 
@@ -2682,26 +2558,20 @@ def put_along_axis[
     if norm_axis < 0:
         norm_axis += a.ndim
     if norm_axis < 0 or norm_axis >= a.ndim:
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "\nError in `put_along_axis`: axis {} is out of bounds"
-                    " for array with {} dimensions."
-                ).format(axis, a.ndim),
-                location="put_along_axis",
-            )
+        raise NumojoError.index(
+            (
+                t"\nError in `put_along_axis`: axis {axis} is out of bounds for"
+                t" array with {a.ndim} dimensions."
+            ),
+            location="put_along_axis",
         )
     if indices.ndim != a.ndim:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "\nError in `put_along_axis`: the ndim of a and indices"
-                    " must be same. Got {} and {}."
-                ).format(a.ndim, indices.ndim),
-                location="put_along_axis",
-            )
+        raise NumojoError.shape(
+            (
+                t"\nError in `put_along_axis`: the ndim of a and indices must"
+                t" be same. Got {a.ndim} and {indices.ndim}."
+            ),
+            location="put_along_axis",
         )
 
     var bc_shape = a.shape
@@ -2722,15 +2592,12 @@ def put_along_axis[
 
         var raw = Int(indices_bc.unsafe_get(flat))
         if raw < -axis_size or raw >= axis_size:
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message=String(
-                        "\nError in `put_along_axis`: index {} is out of"
-                        " bounds for axis {} with size {}."
-                    ).format(raw, norm_axis, axis_size),
-                    location="put_along_axis",
-                )
+            raise NumojoError.index(
+                (
+                    t"\nError in `put_along_axis`: index {raw} is out of bounds"
+                    t" for axis {norm_axis} with size {axis_size}."
+                ),
+                location="put_along_axis",
             )
         if raw < 0:
             raw += axis_size
@@ -2777,14 +2644,9 @@ def putmask[
         .
     """
     if a.shape != mask.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "\nError in `putmask`: mask must have the same shape as a."
-                ),
-                location="putmask",
-            )
+        raise NumojoError.shape(
+            "\nError in `putmask`: mask must have the same shape as a.",
+            location="putmask",
         )
 
     var mask_c = mask.contiguous()
@@ -2792,15 +2654,12 @@ def putmask[
     if values.size == 0:
         for i in range(a.size):
             if mask_c.unsafe_get(i):
-                raise Error(
-                    NumojoError(
-                        category="value",
-                        message=(
-                            "\nError in `putmask`: values is empty but mask"
-                            " selects at least one position."
-                        ),
-                        location="putmask",
-                    )
+                raise NumojoError.value(
+                    (
+                        "\nError in `putmask`: values is empty but mask"
+                        " selects at least one position."
+                    ),
+                    location="putmask",
                 )
         return
 
@@ -2854,12 +2713,8 @@ def choose[
     """
     var n = len(choices)
     if n == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="\nError in `choose`: choices must not be empty.",
-                location="choose",
-            )
+        raise NumojoError.value(
+            "\nError in `choose`: choices must not be empty.", location="choose"
         )
 
     var out_shape = a.shape
@@ -2867,16 +2722,13 @@ def choose[
         try:
             out_shape = out_shape.broadcast(choices[k].shape)
         except e:
-            raise Error(
-                NumojoError(
-                    category="broadcast",
-                    message=String(
-                        "\nError in `choose`: a and choices are not"
-                        " broadcast-compatible: "
-                    )
-                    + String(e),
-                    location="choose",
+            raise NumojoError.broadcast(
+                String(
+                    "\nError in `choose`: a and choices are not"
+                    " broadcast-compatible: "
                 )
+                + String(e),
+                location="choose",
             )
 
     var a_bc = broadcast_to(a, out_shape).contiguous()
@@ -2888,15 +2740,12 @@ def choose[
     for i in range(result.size):
         var sel = Int(a_bc.unsafe_get(i))
         if sel < 0 or sel >= n:
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message=String(
-                        "\nError in `choose`: index {} is out of bounds for"
-                        " {} choices."
-                    ).format(sel, n),
-                    location="choose",
-                )
+            raise NumojoError.index(
+                (
+                    t"\nError in `choose`: index {sel} is out of bounds for"
+                    t" {n} choices."
+                ),
+                location="choose",
             )
         result.unsafe_set(i, bc_choices[sel].unsafe_get(i))
 

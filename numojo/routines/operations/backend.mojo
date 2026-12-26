@@ -33,7 +33,7 @@ from max.algorithm import parallelize
 # ===----------------------------------------------------------------------=== #
 # numojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import NDArrayShape, NDArrayStrides
 from numojo.core.ndarray import NDArray
 from numojo.routines.creation import _0darray
@@ -2197,15 +2197,9 @@ struct HostExecutor:
             )
 
         if array1.shape != array2.shape and array1.shape != array3.shape:
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message=(
-                        "Shape Mismatch error shapes must match for this"
-                        " function"
-                    ),
-                    location="HostExecutor.apply_ternary",
-                )
+            raise NumojoError.shape(
+                "Shape Mismatch error shapes must match for this function",
+                location="HostExecutor.apply_ternary",
             )
 
         var result_array: NDArray[dtype] = NDArray[dtype](array1.shape)
@@ -2303,15 +2297,9 @@ struct HostExecutor:
             )
 
         if array1.shape != array2.shape:
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message=(
-                        "Shape Mismatch error shapes must match for this"
-                        " function"
-                    ),
-                    location="HostExecutor.apply_ternary",
-                )
+            raise NumojoError.shape(
+                "Shape Mismatch error shapes must match for this function",
+                location="HostExecutor.apply_ternary",
             )
 
         var result_array: NDArray[dtype] = NDArray[dtype](array1.shape)

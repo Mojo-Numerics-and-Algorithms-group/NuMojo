@@ -29,7 +29,7 @@ import std.math as math
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.indexing.item import Item
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
@@ -79,30 +79,20 @@ def convolve[
     """
 
     if (a.ndim != 1) or (v.ndim != 1):
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`convolve` only supports 1-dimensional arrays.",
-                location="convolve",
-            )
+        raise NumojoError.shape(
+            "`convolve` only supports 1-dimensional arrays.",
+            location="convolve",
         )
     if (a.size == 0) or (v.size == 0):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`convolve` does not support empty arrays.",
-                location="convolve",
-            )
+        raise NumojoError.value(
+            "`convolve` does not support empty arrays.", location="convolve"
         )
     if (mode != "full") and (mode != "same") and (mode != "valid"):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    '`mode` must be "full", "same", or "valid", got "{}"'
-                ).format(mode),
-                location="convolve",
-            )
+        raise NumojoError.value(
+            String(
+                '`mode` must be "full", "same", or "valid", got "{}"'
+            ).format(mode),
+            location="convolve",
         )
 
     var m = a.size
@@ -185,30 +175,20 @@ def correlate[
     """
 
     if (a.ndim != 1) or (v.ndim != 1):
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`correlate` only supports 1-dimensional arrays.",
-                location="correlate",
-            )
+        raise NumojoError.shape(
+            "`correlate` only supports 1-dimensional arrays.",
+            location="correlate",
         )
     if (a.size == 0) or (v.size == 0):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`correlate` does not support empty arrays.",
-                location="correlate",
-            )
+        raise NumojoError.value(
+            "`correlate` does not support empty arrays.", location="correlate"
         )
     if (mode != "full") and (mode != "same") and (mode != "valid"):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    '`mode` must be "full", "same", or "valid", got "{}"'
-                ).format(mode),
-                location="correlate",
-            )
+        raise NumojoError.value(
+            String(
+                '`mode` must be "full", "same", or "valid", got "{}"'
+            ).format(mode),
+            location="correlate",
         )
 
     var m = a.size
@@ -302,23 +282,12 @@ def interp[
     """
 
     if (xp.ndim != 1) or (fp.ndim != 1) or (xp.size != fp.size):
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "`xp` and `fp` must be 1-dimensional and the same length."
-                ),
-                location="interp",
-            )
+        raise NumojoError.shape(
+            "`xp` and `fp` must be 1-dimensional and the same length.",
+            location="interp",
         )
     if xp.size == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`xp` must not be empty.",
-                location="interp",
-            )
-        )
+        raise NumojoError.value("`xp` must not be empty.", location="interp")
 
     var n = xp.size
     var xf = x.cast[returned_dtype]()
@@ -556,12 +525,8 @@ def unwrap[
     """
 
     if p.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`unwrap` only supports 1-dimensional arrays.",
-                location="unwrap",
-            )
+        raise NumojoError.shape(
+            "`unwrap` only supports 1-dimensional arrays.", location="unwrap"
         )
 
     var two_pi = Scalar[dtype](2) * Scalar[dtype](Constants.pi)

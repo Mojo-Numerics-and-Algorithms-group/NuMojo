@@ -20,7 +20,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.routines.creation import _0darray
 from numojo.routines.sorting import sort
@@ -63,14 +63,9 @@ def quantile_1d[
     """
 
     if (q < 0) or (q > 1):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`q` must be in the range [0, 1], got {}"
-                ).format(q),
-                location="quantile",
-            )
+        raise NumojoError.value(
+            t"`q` must be in the range [0, 1], got {q}",
+            location="quantile",
         )
 
     var sorted_array = sort(a)
@@ -155,14 +150,12 @@ def quantile[
     if normalized_axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `quantile`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="quantile",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `quantile`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="quantile",
         )
 
     var iterator = a.iter_along_axis(axis=normalized_axis)
@@ -213,14 +206,9 @@ def percentile[
     """
 
     if (p < 0) or (p > 100):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`p` must be in the range [0, 100], got {}"
-                ).format(p),
-                location="percentile",
-            )
+        raise NumojoError.value(
+            t"`p` must be in the range [0, 100], got {p}",
+            location="percentile",
         )
 
     return quantile_1d[returned_dtype](a, p / 100)
@@ -262,14 +250,9 @@ def percentile[
     """
 
     if (p < 0) or (p > 100):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`p` must be in the range [0, 100], got {}"
-                ).format(p),
-                location="percentile",
-            )
+        raise NumojoError.value(
+            t"`p` must be in the range [0, 100], got {p}",
+            location="percentile",
         )
 
     return quantile[returned_dtype](a, p / 100, axis)

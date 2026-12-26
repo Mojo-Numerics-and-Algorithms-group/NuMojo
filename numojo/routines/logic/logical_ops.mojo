@@ -30,7 +30,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 from numojo.core.complex.complex_ndarray import ComplexNDArray
 from numojo.core.dtype.complex_dtype import ComplexDType
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.routines import HostExecutor
 
@@ -73,15 +73,9 @@ def logical_and[
         ```
     """
     if a.shape != b.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Input arrays must have the same shape for logical AND"
-                    " operation."
-                ),
-                location="numojo.routines.logic.logical_and",
-            )
+        raise NumojoError.shape(
+            "Input arrays must have the same shape for logical AND operation.",
+            location="numojo.routines.logic.logical_and",
         )
 
     def kernel[
@@ -127,15 +121,9 @@ def logical_or[
         ```
     """
     if a.shape != b.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Input arrays must have the same shape for logical OR"
-                    " operation."
-                ),
-                location="numojo.routines.logic.logical_or",
-            )
+        raise NumojoError.shape(
+            "Input arrays must have the same shape for logical OR operation.",
+            location="numojo.routines.logic.logical_or",
         )
 
     def kernel[
@@ -222,15 +210,9 @@ def logical_xor[
         ```
     """
     if a.shape != b.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Input arrays must have the same shape for logical XOR"
-                    " operation."
-                ),
-                location="numojo.routines.logic.logical_xor",
-            )
+        raise NumojoError.shape(
+            "Input arrays must have the same shape for logical XOR operation.",
+            location="numojo.routines.logic.logical_xor",
         )
 
     def kernel[
@@ -283,15 +265,9 @@ def logical_and[
         ```
     """
     if a.shape != b.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Input arrays must have the same shape for logical AND"
-                    " operation."
-                ),
-                location="numojo.routines.logic.logical_and",
-            )
+        raise NumojoError.shape(
+            "Input arrays must have the same shape for logical AND operation.",
+            location="numojo.routines.logic.logical_and",
         )
     var res: ComplexNDArray[cdtype] = ComplexNDArray[cdtype](a.shape)
     for i in range(res.size):
@@ -336,15 +312,9 @@ def logical_or[
         ```
     """
     if a.shape != b.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Input arrays must have the same shape for logical OR"
-                    " operation."
-                ),
-                location="numojo.routines.logic.logical_or",
-            )
+        raise NumojoError.shape(
+            "Input arrays must have the same shape for logical OR operation.",
+            location="numojo.routines.logic.logical_or",
         )
     var res: ComplexNDArray[cdtype] = ComplexNDArray[cdtype](a.shape)
     for i in range(res.size):
@@ -425,15 +395,9 @@ def logical_xor[
         ```
     """
     if a.shape != b.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Input arrays must have the same shape for logical XOR"
-                    " operation."
-                ),
-                location="numojo.routines.logic.logical_xor",
-            )
+        raise NumojoError.shape(
+            "Input arrays must have the same shape for logical XOR operation.",
+            location="numojo.routines.logic.logical_xor",
         )
     var res: ComplexNDArray[cdtype] = ComplexNDArray[cdtype](a.shape)
     for i in range(res.size):

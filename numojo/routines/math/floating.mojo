@@ -32,7 +32,7 @@ import std.math as math
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
 from numojo.routines import HostExecutor
@@ -378,12 +378,9 @@ def ldexp[
     ```
     """
     if x.size != exp.size:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`ldexp` requires `x` and `exp` to be the same size.",
-                location="ldexp",
-            )
+        raise NumojoError.shape(
+            "`ldexp` requires `x` and `exp` to be the same size.",
+            location="ldexp",
         )
 
     var x_c = x.contiguous()

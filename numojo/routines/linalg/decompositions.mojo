@@ -35,7 +35,7 @@ from std.utils.numerics import inf
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.indexing.item import Item
 from numojo.core.layout.ndshape import NDArrayShape
 from numojo.core.ndarray import NDArray
@@ -105,23 +105,15 @@ def lu_decomposition[
 
     # Check whether the dimension is 2
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The array is not 2-dimensional!",
-                location="lu_decomposition",
-            )
+        raise NumojoError.shape(
+            "The array is not 2-dimensional!", location="lu_decomposition"
         )
 
     # Check whether the matrix is square
     var shape_of_array: NDArrayShape = A.shape
     if shape_of_array[0] != shape_of_array[1]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The matrix is not square!",
-                location="lu_decomposition",
-            )
+        raise NumojoError.shape(
+            "The matrix is not square!", location="lu_decomposition"
         )
     var n: Int = shape_of_array[0]
 
@@ -216,20 +208,12 @@ def partial_pivoting[
     """
 
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String("Array must be 2d."),
-                location="partial_pivoting",
-            )
+        raise NumojoError.shape(
+            String("Array must be 2d."), location="partial_pivoting"
         )
     if A.shape[0] != A.shape[1]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String("Array is not square."),
-                location="partial_pivoting",
-            )
+        raise NumojoError.shape(
+            String("Array is not square."), location="partial_pivoting"
         )
 
     var n = A.shape[0]
@@ -300,12 +284,8 @@ def qr[
     """
 
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The array is not 2-dimensional!",
-                location="qr",
-            )
+        raise NumojoError.shape(
+            "The array is not 2-dimensional!", location="qr"
         )
 
     var m = A.shape[0]
@@ -407,20 +387,12 @@ def cholesky[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:
     """
 
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The array is not 2-dimensional!",
-                location="cholesky",
-            )
+        raise NumojoError.shape(
+            "The array is not 2-dimensional!", location="cholesky"
         )
     if A.shape[0] != A.shape[1]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The matrix is not square!",
-                location="cholesky",
-            )
+        raise NumojoError.shape(
+            "The matrix is not square!", location="cholesky"
         )
 
     var n = A.shape[0]
@@ -435,12 +407,9 @@ def cholesky[dtype: DType](A: NDArray[dtype]) raises -> NDArray[dtype]:
             if i == j:
                 var diag_val = A.item(i, i) - sum_of_products
                 if diag_val <= 0:
-                    raise Error(
-                        NumojoError(
-                            category="value",
-                            message="The matrix is not positive-definite.",
-                            location="cholesky",
-                        )
+                    raise NumojoError.value(
+                        "The matrix is not positive-definite.",
+                        location="cholesky",
                     )
                 L[Item(i, j)] = sqrt(diag_val)
             else:
@@ -493,21 +462,11 @@ def eigh[
     """
 
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The array is not 2-dimensional!",
-                location="eigh",
-            )
+        raise NumojoError.shape(
+            "The array is not 2-dimensional!", location="eigh"
         )
     if A.shape[0] != A.shape[1]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The matrix is not square!",
-                location="eigh",
-            )
-        )
+        raise NumojoError.shape("The matrix is not square!", location="eigh")
 
     var n = A.shape[0]
     var a = A.copy() if A.is_c_contiguous() else A.contiguous()
@@ -653,21 +612,11 @@ def eig[
     """
 
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The array is not 2-dimensional!",
-                location="eig",
-            )
+        raise NumojoError.shape(
+            "The array is not 2-dimensional!", location="eig"
         )
     if A.shape[0] != A.shape[1]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The matrix is not square!",
-                location="eig",
-            )
-        )
+        raise NumojoError.shape("The matrix is not square!", location="eig")
 
     var n = A.shape[0]
     var A_c = A.copy() if A.is_c_contiguous() else A.contiguous()
@@ -713,16 +662,13 @@ def eig[
             break
 
     if off > Scalar[dtype](1e-4) * (frob + 1):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "`eig` failed to converge to real eigenvalues. The"
-                    " matrix likely has complex eigenvalues, which are"
-                    " not yet supported."
-                ),
-                location="eig",
-            )
+        raise NumojoError.value(
+            (
+                "`eig` failed to converge to real eigenvalues. The"
+                " matrix likely has complex eigenvalues, which are"
+                " not yet supported."
+            ),
+            location="eig",
         )
 
     var w = full[dtype](shape=Shape(n), fill_value=SIMD[dtype, 1](0))
@@ -852,12 +798,8 @@ def svd[
     """
 
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The array is not 2-dimensional!",
-                location="svd",
-            )
+        raise NumojoError.shape(
+            "The array is not 2-dimensional!", location="svd"
         )
 
     var m = A.shape[0]
@@ -869,15 +811,12 @@ def svd[
     var cutoff = s.item(0) * Scalar[dtype](1e-6)
     for i in range(k):
         if s.item(i) <= cutoff:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=(
-                        "`svd` only supports full-rank matrices, but a"
-                        " (near) zero singular value was found."
-                    ),
-                    location="svd",
-                )
+            raise NumojoError.value(
+                (
+                    "`svd` only supports full-rank matrices, but a"
+                    " (near) zero singular value was found."
+                ),
+                location="svd",
             )
 
     var U = matmul(A, V)
@@ -928,12 +867,8 @@ def matrix_rank[
     """
 
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The array is not 2-dimensional!",
-                location="matrix_rank",
-            )
+        raise NumojoError.shape(
+            "The array is not 2-dimensional!", location="matrix_rank"
         )
 
     var s_V = _singular_values_and_vectors(A)
@@ -985,12 +920,8 @@ def cond[
     """
 
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The array is not 2-dimensional!",
-                location="cond",
-            )
+        raise NumojoError.shape(
+            "The array is not 2-dimensional!", location="cond"
         )
 
     var s_V = _singular_values_and_vectors(A)

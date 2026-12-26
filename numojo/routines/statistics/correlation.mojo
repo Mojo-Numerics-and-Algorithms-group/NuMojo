@@ -24,7 +24,7 @@ from std.math import sqrt
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.indexing.item import Item
 from numojo.core.ndarray import NDArray
 from numojo.routines.linalg.products import matmul
@@ -74,26 +74,20 @@ def cov[
     """
 
     if m.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`cov` currently only supports 2-dimensional arrays.",
-                location="cov",
-            )
+        raise NumojoError.shape(
+            "`cov` currently only supports 2-dimensional arrays.",
+            location="cov",
         )
 
     var X = m.copy() if rowvar else transpose(m)
     var n_obs = X.shape[1]
     if ddof >= n_obs:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "ddof ({}) should be smaller than the number of"
-                    " observations ({})"
-                ).format(ddof, n_obs),
-                location="cov",
-            )
+        raise NumojoError.value(
+            (
+                t"ddof ({ddof}) should be smaller than the number of"
+                t" observations ({n_obs})"
+            ),
+            location="cov",
         )
 
     var Xf = X.astype[returned_dtype]()

@@ -38,7 +38,7 @@ from max.algorithm import parallelize
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import NDArrayShape, NDArrayStrides
 from numojo.core.ndarray import NDArray
 from numojo.routines.creation import _0darray
@@ -47,14 +47,9 @@ from numojo.routines.creation import _0darray
 def _normalize_axis(axis: Int, ndim: Int) raises -> Int:
     var normalized = axis + ndim if axis < 0 else axis
     if normalized < 0 or normalized >= ndim:
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis ({}) is not in valid range [{}, {})."
-                ).format(axis, -ndim, ndim),
-                location="apply_along_axis",
-            )
+        raise NumojoError.index(
+            t"Axis ({axis}) is not in valid range [{-ndim}, {ndim}).",
+            location="apply_along_axis",
         )
     return normalized
 
@@ -362,15 +357,9 @@ def _store_axis_slice[
 ) raises:
     var extent = shape[axis]
     if slice.ndim != 1 or slice.size != extent:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Axis callback must return a 1D array matching the slice"
-                    " length."
-                ),
-                location="apply_along_axis",
-            )
+        raise NumojoError.shape(
+            "Axis callback must return a 1D array matching the slice length.",
+            location="apply_along_axis",
         )
 
     var src_stride = slice.strides[0]

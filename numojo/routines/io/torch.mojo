@@ -44,7 +44,7 @@ from std.sys.info import size_of
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import NDArrayShape
 from numojo.core.ndarray import NDArray
 
@@ -219,12 +219,9 @@ def _zip_write_stored(
     standard unzip tool) accepts.
     """
     if len(names) != len(payloads):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`names` and `payloads` must have the same length.",
-                location="torch._zip_write_stored()",
-            )
+        raise NumojoError.value(
+            "`names` and `payloads` must have the same length.",
+            location="torch._zip_write_stored()",
         )
 
     var out = List[UInt8]()
@@ -315,15 +312,12 @@ def _zip_find_eocd(data: List[UInt8]) raises -> Int:
             return pos
         pos -= 1
 
-    raise Error(
-        NumojoError(
-            category="value",
-            message=(
-                "No end-of-central-directory record found -- not a .pt"
-                " (ZIP) file, or the file is truncated."
-            ),
-            location="torch._zip_find_eocd()",
-        )
+    raise NumojoError.value(
+        (
+            "No end-of-central-directory record found -- not a .pt"
+            " (ZIP) file, or the file is truncated."
+        ),
+        location="torch._zip_find_eocd()",
     )
 
 
@@ -337,12 +331,8 @@ def _zip_extract(data: List[UInt8], name_suffix: String) raises -> List[UInt8]:
     var central_offset = _get_u32(data, eocd + 16)
 
     if record_count == 0xFFFF or central_offset == 0xFFFFFFFF:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="ZIP64 archives are not supported.",
-                location="torch._zip_extract()",
-            )
+        raise NumojoError.value(
+            "ZIP64 archives are not supported.", location="torch._zip_extract()"
         )
 
     var pos = central_offset
@@ -353,12 +343,9 @@ def _zip_extract(data: List[UInt8], name_suffix: String) raises -> List[UInt8]:
             or data[pos + 2] != UInt8(0x01)
             or data[pos + 3] != UInt8(0x02)
         ):
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="Malformed ZIP central directory entry.",
-                    location="torch._zip_extract()",
-                )
+            raise NumojoError.value(
+                "Malformed ZIP central directory entry.",
+                location="torch._zip_extract()",
             )
         var method = _get_u16(data, pos + 10)
         var comp_size = _get_u32(data, pos + 20)
@@ -374,15 +361,12 @@ def _zip_extract(data: List[UInt8], name_suffix: String) raises -> List[UInt8]:
 
         if name.endswith(name_suffix):
             if method != 0:
-                raise Error(
-                    NumojoError(
-                        category="value",
-                        message=String(
-                            "Entry '{}' is compressed -- only uncompressed"
-                            " (STORED) .pt archives are supported."
-                        ).format(name),
-                        location="torch._zip_extract()",
-                    )
+                raise NumojoError.value(
+                    (
+                        t"Entry '{name}' is compressed -- only uncompressed"
+                        t" (STORED) .pt archives are supported."
+                    ),
+                    location="torch._zip_extract()",
                 )
             var local_name_len = _get_u16(data, local_offset + 26)
             var local_extra_len = _get_u16(data, local_offset + 28)
@@ -396,14 +380,9 @@ def _zip_extract(data: List[UInt8], name_suffix: String) raises -> List[UInt8]:
 
         pos += 46 + name_len + extra_len + comment_len
 
-    raise Error(
-        NumojoError(
-            category="value",
-            message=String(
-                "No entry ending in '{}' found in the .pt archive."
-            ).format(name_suffix),
-            location="torch._zip_extract()",
-        )
+    raise NumojoError.value(
+        t"No entry ending in '{name_suffix}' found in the .pt archive.",
+        location="torch._zip_extract()",
     )
 
 
@@ -437,16 +416,13 @@ def _pickle_expect(
     data: List[UInt8], mut pos: Int, op: UInt8, what: String
 ) raises:
     if pos >= len(data) or data[pos] != op:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Unexpected .pt pickle opcode while reading {} at byte"
-                    " {}. load_torch only reads the fixed opcode shape a"
-                    " plain torch.save(tensor, path) produces."
-                ).format(what, pos),
-                location="torch._pickle_expect()",
-            )
+        raise NumojoError.value(
+            (
+                t"Unexpected .pt pickle opcode while reading {what} at byte"
+                t" {pos}. load_torch only reads the fixed opcode shape a plain"
+                t" torch.save(tensor, path) produces."
+            ),
+            location="torch._pickle_expect()",
         )
     pos += 1
 
@@ -465,12 +441,9 @@ def _pickle_skip_binput(data: List[UInt8], mut pos: Int):
 
 def _pickle_read_binint(data: List[UInt8], mut pos: Int) raises -> Int:
     if pos >= len(data):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Truncated .pt pickle stream while reading an int.",
-                location="torch._pickle_read_binint()",
-            )
+        raise NumojoError.value(
+            "Truncated .pt pickle stream while reading an int.",
+            location="torch._pickle_read_binint()",
         )
     var op = data[pos]
     pos += 1
@@ -497,12 +470,9 @@ def _pickle_read_binint(data: List[UInt8], mut pos: Int) raises -> Int:
         pos += n
         return v
     else:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Expected an integer opcode in the .pt pickle stream.",
-                location="torch._pickle_read_binint()",
-            )
+        raise NumojoError.value(
+            "Expected an integer opcode in the .pt pickle stream.",
+            location="torch._pickle_read_binint()",
         )
 
 
@@ -515,12 +485,9 @@ def _pickle_read_line(data: List[UInt8], mut pos: Int) raises -> String:
     while pos < len(data) and data[pos] != UInt8(ord("\n")):
         pos += 1
     if pos >= len(data):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Truncated .pt pickle stream while reading a GLOBAL.",
-                location="torch._pickle_read_line()",
-            )
+        raise NumojoError.value(
+            "Truncated .pt pickle stream while reading a GLOBAL.",
+            location="torch._pickle_read_line()",
         )
     var s = String(StringSpan(unsafe_from_utf8=Span(data)[start:pos]))
     pos += 1
@@ -539,12 +506,9 @@ def _pickle_read_global(
 def _pickle_read_binunicode(data: List[UInt8], mut pos: Int) raises -> String:
     _pickle_expect(data, pos, _PICKLE_BINUNICODE, "a string")
     if pos + 4 > len(data):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Truncated .pt pickle stream while reading a string.",
-                location="torch._pickle_read_binunicode()",
-            )
+        raise NumojoError.value(
+            "Truncated .pt pickle stream while reading a string.",
+            location="torch._pickle_read_binunicode()",
         )
     var n = _get_u32(data, pos)
     pos += 4
@@ -561,12 +525,9 @@ def _pickle_read_int_tuple(data: List[UInt8], mut pos: Int) raises -> List[Int]:
     a tensor's `size` and `stride` always are.
     """
     if pos >= len(data):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Truncated .pt pickle stream while reading a tuple.",
-                location="torch._pickle_read_int_tuple()",
-            )
+        raise NumojoError.value(
+            "Truncated .pt pickle stream while reading a tuple.",
+            location="torch._pickle_read_int_tuple()",
         )
     if data[pos] == _PICKLE_EMPTY_TUPLE:
         pos += 1
@@ -580,14 +541,9 @@ def _pickle_read_int_tuple(data: List[UInt8], mut pos: Int) raises -> List[Int]:
     var out = List[Int]()
     while True:
         if pos >= len(data):
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=(
-                        "Truncated .pt pickle stream while reading a tuple."
-                    ),
-                    location="torch._pickle_read_int_tuple()",
-                )
+            raise NumojoError.value(
+                "Truncated .pt pickle stream while reading a tuple.",
+                location="torch._pickle_read_int_tuple()",
             )
         var op = data[pos]
         if (
@@ -611,24 +567,18 @@ def _pickle_read_int_tuple(data: List[UInt8], mut pos: Int) raises -> List[Int]:
                 expected = 3
             if expected > 0:
                 if len(out) != expected:
-                    raise Error(
-                        NumojoError(
-                            category="value",
-                            message=(
-                                "Malformed tuple in .pt pickle stream: opcode"
-                                " expects {} element(s) but {} were read."
-                            ).format(expected, len(out)),
-                            location="torch._pickle_read_int_tuple()",
-                        )
+                    raise NumojoError.value(
+                        (
+                            "Malformed tuple in .pt pickle stream: opcode"
+                            " expects {} element(s) but {} were read."
+                        ).format(expected, len(out)),
+                        location="torch._pickle_read_int_tuple()",
                     )
                 pos += 1
                 return out^
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Unexpected opcode while reading a .pt pickle tuple.",
-                location="torch._pickle_read_int_tuple()",
-            )
+        raise NumojoError.value(
+            "Unexpected opcode while reading a .pt pickle tuple.",
+            location="torch._pickle_read_int_tuple()",
         )
 
 
@@ -647,37 +597,30 @@ def _parse_rebuild_tensor_pickle(
     var pos = 0
     _pickle_expect(data, pos, _PICKLE_PROTO, "the pickle protocol marker")
     if pos >= len(data):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Truncated .pt pickle stream.",
-                location="torch._parse_rebuild_tensor_pickle()",
-            )
+        raise NumojoError.value(
+            "Truncated .pt pickle stream.",
+            location="torch._parse_rebuild_tensor_pickle()",
         )
     var proto_version = Int(data[pos])
     pos += 1
     if proto_version < 2:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Unsupported pickle protocol {} (need protocol 2 or later)."
-                ).format(proto_version),
-                location="torch._parse_rebuild_tensor_pickle()",
-            )
+        raise NumojoError.value(
+            (
+                t"Unsupported pickle protocol {proto_version} (need protocol 2"
+                t" or later)."
+            ),
+            location="torch._parse_rebuild_tensor_pickle()",
         )
 
     var top_call = _pickle_read_global(data, pos)
     if top_call[0] != "torch._utils" or top_call[1] != "_rebuild_tensor_v2":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "'{}.{}' does not hold a single torch.Tensor. load_torch"
-                    " only reads files saved as torch.save(tensor, path)."
-                ).format(top_call[0], top_call[1]),
-                location="torch._parse_rebuild_tensor_pickle()",
-            )
+        raise NumojoError.value(
+            (
+                t"'{top_call[0]}.{top_call[1]}' does not hold a single"
+                t" torch.Tensor. load_torch only reads files saved as"
+                t" torch.save(tensor, path)."
+            ),
+            location="torch._parse_rebuild_tensor_pickle()",
         )
     _pickle_skip_binput(data, pos)
 
@@ -688,27 +631,20 @@ def _parse_rebuild_tensor_pickle(
 
     var persistent_kind = _pickle_read_binunicode(data, pos)
     if persistent_kind != "storage":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Unrecognized persistent-id kind '{}' in .pt file."
-                ).format(persistent_kind),
-                location="torch._parse_rebuild_tensor_pickle()",
-            )
+        raise NumojoError.value(
+            t"Unrecognized persistent-id kind '{persistent_kind}' in .pt file.",
+            location="torch._parse_rebuild_tensor_pickle()",
         )
     _pickle_skip_binput(data, pos)
 
     var storage_class = _pickle_read_global(data, pos)
     if storage_class[0] != "torch" or not storage_class[1].endswith("Storage"):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Unrecognized storage type '{}.{}' in .pt file."
-                ).format(storage_class[0], storage_class[1]),
-                location="torch._parse_rebuild_tensor_pickle()",
-            )
+        raise NumojoError.value(
+            (
+                t"Unrecognized storage type"
+                t" '{storage_class[0]}.{storage_class[1]}' in .pt file."
+            ),
+            location="torch._parse_rebuild_tensor_pickle()",
         )
     var suffix_len = storage_class[1].byte_length() - 7  # drop "Storage"
     var storage_kind = String(storage_class[1][byte=0:suffix_len])
@@ -738,12 +674,9 @@ def _parse_rebuild_tensor_pickle(
     _pickle_skip_binput(data, pos)
 
     if pos >= len(data):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Truncated .pt pickle stream.",
-                location="torch._parse_rebuild_tensor_pickle()",
-            )
+        raise NumojoError.value(
+            "Truncated .pt pickle stream.",
+            location="torch._parse_rebuild_tensor_pickle()",
         )
     var requires_grad: Bool
     if data[pos] == _PICKLE_NEWTRUE:
@@ -753,25 +686,19 @@ def _parse_rebuild_tensor_pickle(
         requires_grad = False
         pos += 1
     else:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Expected a requires_grad flag in .pt pickle stream.",
-                location="torch._parse_rebuild_tensor_pickle()",
-            )
+        raise NumojoError.value(
+            "Expected a requires_grad flag in .pt pickle stream.",
+            location="torch._parse_rebuild_tensor_pickle()",
         )
 
     var hooks_class = _pickle_read_global(data, pos)
     if hooks_class[0] != "collections" or hooks_class[1] != "OrderedDict":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Unrecognized backward_hooks constructor '{}.{}' in .pt"
-                    " file."
-                ).format(hooks_class[0], hooks_class[1]),
-                location="torch._parse_rebuild_tensor_pickle()",
-            )
+        raise NumojoError.value(
+            (
+                t"Unrecognized backward_hooks constructor"
+                t" '{hooks_class[0]}.{hooks_class[1]}' in .pt file."
+            ),
+            location="torch._parse_rebuild_tensor_pickle()",
         )
     _pickle_skip_binput(data, pos)
     _pickle_expect(
@@ -935,15 +862,12 @@ def load_torch[dtype: DType](path: String) raises -> NDArray[dtype]:
     """
     comptime expected_kind = _torch_storage_kind[dtype]()
     comptime if expected_kind == "":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "{} has no PyTorch storage type, so no .pt file can hold"
-                    " it."
-                ).format(String(dtype)),
-                location="torch.load_torch()",
-            )
+        raise NumojoError.value(
+            (
+                t"{String(dtype)} has no PyTorch storage type, so no .pt file"
+                t" can hold it."
+            ),
+            location="torch.load_torch()",
         )
 
     var f = open(path, "r")
@@ -961,53 +885,42 @@ def load_torch[dtype: DType](path: String) raises -> NDArray[dtype]:
     var stride = parsed[6].copy()
 
     if device != "cpu":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Tensor is on device '{}' -- load_torch only reads"
-                    " 'cpu' tensors."
-                ).format(device),
-                location="torch.load_torch()",
-            )
+        raise NumojoError.value(
+            (
+                t"Tensor is on device '{device}' -- load_torch only reads 'cpu'"
+                t" tensors."
+            ),
+            location="torch.load_torch()",
         )
     if storage_kind != expected_kind:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "dtype mismatch -- the file holds a torch.{}Storage but"
-                    " {} ('{}Storage') was requested."
-                ).format(storage_kind, String(dtype), expected_kind),
-                location="torch.load_torch()",
-            )
+        raise NumojoError.value(
+            (
+                t"dtype mismatch -- the file holds a"
+                t" torch.{storage_kind}Storage but"
+                t" {String(dtype)} ('{expected_kind}Storage') was requested."
+            ),
+            location="torch.load_torch()",
         )
 
     var raw = _zip_extract(data, String("data/", storage_key))
     var item_size = size_of[Scalar[dtype]]()
     if len(raw) != numel * item_size:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "Storage byte length doesn't match its declared element"
-                    " count in the .pt file."
-                ),
-                location="torch.load_torch()",
-            )
+        raise NumojoError.value(
+            (
+                "Storage byte length doesn't match its declared element"
+                " count in the .pt file."
+            ),
+            location="torch.load_torch()",
         )
 
     var ndim = len(shape)
     if ndim == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "0-d (scalar) tensors are not supported: NuMojo's"
-                    " NDArray does not support rank-0 arrays yet."
-                ),
-                location="torch.load_torch()",
-            )
+        raise NumojoError.value(
+            (
+                "0-d (scalar) tensors are not supported: NuMojo's"
+                " NDArray does not support rank-0 arrays yet."
+            ),
+            location="torch.load_torch()",
         )
 
     var result = NDArray[dtype](NDArrayShape(shape), order="C")
@@ -1056,27 +969,21 @@ def save_torch[dtype: DType](path: String, A: NDArray[dtype]) raises:
     """
     comptime storage_kind = _torch_storage_kind[dtype]()
     comptime if storage_kind == "":
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "{} has no PyTorch storage type, so it has no .pt"
-                    " representation."
-                ).format(String(dtype)),
-                location="torch.save_torch()",
-            )
+        raise NumojoError.value(
+            (
+                t"{String(dtype)} has no PyTorch storage type, so it has no .pt"
+                t" representation."
+            ),
+            location="torch.save_torch()",
         )
 
     if A.ndim == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "0-d (scalar) tensors are not supported: NuMojo's"
-                    " NDArray does not support rank-0 arrays yet."
-                ),
-                location="torch.save_torch()",
-            )
+        raise NumojoError.value(
+            (
+                "0-d (scalar) tensors are not supported: NuMojo's"
+                " NDArray does not support rank-0 arrays yet."
+            ),
+            location="torch.save_torch()",
         )
 
     var Ac = A.contiguous()

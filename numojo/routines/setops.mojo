@@ -34,7 +34,7 @@ Notes
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import NDArrayShape
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
@@ -196,14 +196,12 @@ def _normalize_axis(axis: Int, ndim: Int, location: String) raises -> Int:
     if ax < 0:
         ax += ndim
     if (ax < 0) or (ax >= ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis, -ndim, ndim),
-                location=location,
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis}, expected {-ndim} <= axis <"
+                t" {ndim}."
+            ),
+            location=location,
         )
     return ax
 

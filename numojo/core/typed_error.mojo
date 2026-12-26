@@ -129,6 +129,90 @@ struct NumojoError(Copyable, Movable, Writable):
         """
         return Self(ErrorKind.shape, message, location^)
 
+    @staticmethod
+    def broadcast(
+        message: Some[Writable], var location: Optional[String] = None
+    ) -> Self:
+        """Create a broadcast error.
+
+        Args:
+            message: The error description.
+            location: Where the error occurred, if known.
+
+        Returns:
+            An error of kind `ErrorKind.broadcast`.
+
+        Examples:
+        ```mojo
+        from numojo.core.typed_error import NumojoError
+        var err = NumojoError.broadcast("Incompatible shapes")
+        ```
+        """
+        return Self(ErrorKind.broadcast, message, location^)
+
+    @staticmethod
+    def memory(
+        message: Some[Writable], var location: Optional[String] = None
+    ) -> Self:
+        """Create a memory error.
+
+        Args:
+            message: The error description.
+            location: Where the error occurred, if known.
+
+        Returns:
+            An error of kind `ErrorKind.memory`.
+
+        Examples:
+        ```mojo
+        from numojo.core.typed_error import NumojoError
+        var err = NumojoError.memory("Invalid memory layout")
+        ```
+        """
+        return Self(ErrorKind.memory, message, location^)
+
+    @staticmethod
+    def value(
+        message: Some[Writable], var location: Optional[String] = None
+    ) -> Self:
+        """Create a value error.
+
+        Args:
+            message: The error description.
+            location: Where the error occurred, if known.
+
+        Returns:
+            An error of kind `ErrorKind.value`.
+
+        Examples:
+        ```mojo
+        from numojo.core.typed_error import NumojoError
+        var err = NumojoError.value("Invalid value")
+        ```
+        """
+        return Self(ErrorKind.value, message, location^)
+
+    @staticmethod
+    def arithmetic(
+        message: Some[Writable], var location: Optional[String] = None
+    ) -> Self:
+        """Create an arithmetic error.
+
+        Args:
+            message: The error description.
+            location: Where the error occurred, if known.
+
+        Returns:
+            An error of kind `ErrorKind.arithmetic`.
+
+        Examples:
+        ```mojo
+        from numojo.core.typed_error import NumojoError
+        var err = NumojoError.arithmetic("Division by zero")
+        ```
+        """
+        return Self(ErrorKind.arithmetic, message, location^)
+
     def write_to(self, mut writer: Some[Writer]):
         """Write the error label, message and optional location.
 

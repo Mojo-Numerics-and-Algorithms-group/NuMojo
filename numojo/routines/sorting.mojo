@@ -48,7 +48,7 @@ from std.algorithm import vectorize
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import NDArrayShape
 from numojo.core.ndarray import NDArray
 from numojo.routines.creation import arange
@@ -148,14 +148,9 @@ def sort[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `mean`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="sort",
-            )
+        raise NumojoError.index(
+            t"Error in `mean`: Axis {axis} not in bound [-{a.ndim}, {a.ndim})",
+            location="sort",
         )
 
     if (a.ndim == 1) and (normalized_axis == 0):
@@ -217,14 +212,9 @@ def sort_inplace[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `mean`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="sort_inplace",
-            )
+        raise NumojoError.index(
+            t"Error in `mean`: Axis {axis} not in bound [-{a.ndim}, {a.ndim})",
+            location="sort_inplace",
         )
 
     if (a.ndim == 1) and (normalized_axis == 0):
@@ -330,14 +320,9 @@ def argsort[
     if normalized_axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis >= a.ndim) or (normalized_axis < 0):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `mean`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="argsort",
-            )
+        raise NumojoError.index(
+            t"Error in `mean`: Axis {axis} not in bound [-{a.ndim}, {a.ndim})",
+            location="argsort",
         )
 
     if (a.ndim == 1) and (normalized_axis == 0):
@@ -403,14 +388,9 @@ def partition[
     if k < 0:
         k += n
     if (k < 0) or (k >= n):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `partition`: kth {} not in bound [-{}, {})"
-                ).format(kth, n, n),
-                location="partition",
-            )
+        raise NumojoError.index(
+            t"Error in `partition`: kth {kth} not in bound [-{n}, {n})",
+            location="partition",
         )
 
     _quickselect_inplace(flat, k)
@@ -466,14 +446,9 @@ def argpartition[
     if k < 0:
         k += n
     if (k < 0) or (k >= n):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `argpartition`: kth {} not in bound [-{}, {})"
-                ).format(kth, n, n),
-                location="argpartition",
-            )
+        raise NumojoError.index(
+            t"Error in `argpartition`: kth {kth} not in bound [-{n}, {n})",
+            location="argpartition",
         )
 
     var indices = arange[DType.int](Scalar[DType.int](n))
@@ -529,30 +504,18 @@ def lexsort[
         ```
     """
     if len(keys) == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "Error in `lexsort`: `keys` must contain at least one"
-                    " array."
-                ),
-                location="lexsort",
-            )
+        raise NumojoError.value(
+            "Error in `lexsort`: `keys` must contain at least one array.",
+            location="lexsort",
         )
 
     var num_keys = len(keys)
     var n = keys[0].size
     for k in range(1, num_keys):
         if keys[k].size != n:
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message=(
-                        "Error in `lexsort`: All key arrays must have the"
-                        " same length."
-                    ),
-                    location="lexsort",
-                )
+            raise NumojoError.shape(
+                "Error in `lexsort`: All key arrays must have the same length.",
+                location="lexsort",
             )
 
     var order = List[Int]()
@@ -860,15 +823,12 @@ def quick_sort_inplace_1d[dtype: DType](mut a: NDArray[dtype]) raises:
         ```
     """
     if a.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Error in `quick_sort_inplace_1d`: "
-                    "The input array must be 1-d array."
-                ),
-                location="quick_sort_inplace_1d",
-            )
+        raise NumojoError.shape(
+            (
+                "Error in `quick_sort_inplace_1d`: "
+                "The input array must be 1-d array."
+            ),
+            location="quick_sort_inplace_1d",
         )
     _quick_sort_inplace(a)
     return
@@ -906,15 +866,12 @@ def quick_sort_stable_inplace_1d[dtype: DType](mut a: NDArray[dtype]) raises:
         ```
     """
     if a.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "Error in `quick_sort_inplace_1d`: "
-                    "The input array must be 1-d array."
-                ),
-                location="quick_sort_stable_inplace_1d",
-            )
+        raise NumojoError.shape(
+            String(
+                "Error in `quick_sort_inplace_1d`: "
+                "The input array must be 1-d array."
+            ),
+            location="quick_sort_stable_inplace_1d",
         )
     _quick_sort_stable_inplace(a, a.size)
     return
@@ -1156,15 +1113,12 @@ def _quick_sort_inplace[dtype: DType](mut A: NDArray[dtype]) raises:
     """
 
     if not A.flags.FORC:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `_quick_sort_inplace`:"
-                    "The array must be contiguous to perform in-place sorting."
-                ),
-                location="_quick_sort_inplace",
-            )
+        raise NumojoError.value(
+            String(
+                "\nError in `_quick_sort_inplace`:"
+                "The array must be contiguous to perform in-place sorting."
+            ),
+            location="_quick_sort_inplace",
         )
 
     _quick_sort_in_range(
@@ -1195,15 +1149,12 @@ def _quick_sort_inplace[
     """
 
     if not A.flags.FORC:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `_quick_sort_inplace`:"
-                    "The array must be contiguous to perform in-place sorting."
-                ),
-                location="_quick_sort_inplace",
-            )
+        raise NumojoError.value(
+            String(
+                "\nError in `_quick_sort_inplace`:"
+                "The array must be contiguous to perform in-place sorting."
+            ),
+            location="_quick_sort_inplace",
         )
 
     _quick_sort_in_range(
@@ -1237,15 +1188,12 @@ def _quick_sort_stable_inplace[
         return
 
     if not a.flags.FORC:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `_quick_sort_stable_inplace`:"
-                    "The array must be contiguous to perform in-place sorting."
-                ),
-                location="_quick_sort_stable_inplace",
-            )
+        raise NumojoError.value(
+            String(
+                "\nError in `_quick_sort_stable_inplace`:"
+                "The array must be contiguous to perform in-place sorting."
+            ),
+            location="_quick_sort_stable_inplace",
         )
 
     var pivot_index = size // 2

@@ -37,7 +37,7 @@ import std.math as math
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.routines import HostExecutor
 
@@ -579,17 +579,12 @@ def allclose[
         ```
     """
     if a.shape != b.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Shape Mismatch error shapes must match for this function"
-                ),
-                location=(
-                    "numojo.routines.logic.comparison.allclose(a: NDArray, b:"
-                    " NDArray)"
-                ),
-            )
+        raise NumojoError.shape(
+            "Shape Mismatch error shapes must match for this function",
+            location=(
+                "numojo.routines.logic.comparison.allclose(a: NDArray, b:"
+                " NDArray)"
+            ),
         )
 
     for i in range(a.size):
@@ -647,17 +642,12 @@ def isclose[
         ```
     """
     if a.shape != b.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Shape Mismatch error shapes must match for this function"
-                ),
-                location=(
-                    "numojo.routines.logic.comparison.isclose(a: NDArray, b:"
-                    " NDArray)"
-                ),
-            )
+        raise NumojoError.shape(
+            "Shape Mismatch error shapes must match for this function",
+            location=(
+                "numojo.routines.logic.comparison.isclose(a: NDArray, b:"
+                " NDArray)"
+            ),
         )
 
     var res: NDArray[DType.bool] = NDArray[DType.bool](a.shape)

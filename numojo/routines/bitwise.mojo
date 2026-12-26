@@ -30,7 +30,7 @@ from std.sys import size_of
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import NDArrayShape
 from numojo.core.ndarray import NDArray
 from numojo.routines.manipulation import broadcast_to, ravel
@@ -338,12 +338,8 @@ def packbits[
         ```
     """
     if (bitorder != "big") and (bitorder != "little"):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`bitorder` must be 'big' or 'little'.",
-                location="packbits",
-            )
+        raise NumojoError.value(
+            "`bitorder` must be 'big' or 'little'.", location="packbits"
         )
 
     if not axis:
@@ -354,14 +350,12 @@ def packbits[
     if ax < 0:
         ax += a.ndim
     if (ax < 0) or (ax >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis.value(), -a.ndim, a.ndim),
-                location="packbits",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis.value()}, expected {-a.ndim} <="
+                t" axis < {a.ndim}."
+            ),
+            location="packbits",
         )
 
     var A = a.contiguous()
@@ -446,12 +440,8 @@ def unpackbits(
         ```
     """
     if (bitorder != "big") and (bitorder != "little"):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`bitorder` must be 'big' or 'little'.",
-                location="unpackbits",
-            )
+        raise NumojoError.value(
+            "`bitorder` must be 'big' or 'little'.", location="unpackbits"
         )
 
     if not axis:
@@ -462,14 +452,12 @@ def unpackbits(
     if ax < 0:
         ax += a.ndim
     if (ax < 0) or (ax >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis.value(), -a.ndim, a.ndim),
-                location="unpackbits",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis.value()}, expected {-a.ndim} <="
+                t" axis < {a.ndim}."
+            ),
+            location="unpackbits",
         )
 
     var A = a.contiguous()
@@ -484,14 +472,9 @@ def unpackbits(
         else:
             out_n = c
         if (out_n < 0) or (out_n > full_n):
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=String(
-                        "`count` must resolve to a value in [0, {}]."
-                    ).format(full_n),
-                    location="unpackbits",
-                )
+            raise NumojoError.value(
+                t"`count` must resolve to a value in [0, {full_n}].",
+                location="unpackbits",
             )
 
     var new_shape_list = List[Int]()

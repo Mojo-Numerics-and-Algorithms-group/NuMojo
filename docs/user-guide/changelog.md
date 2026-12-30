@@ -27,9 +27,10 @@ This is a list of RELEASED changes for the NuMojo Package.
 
 ### 🛠️ Fixed in v0.13.0
 
-- Fixed silent error handling in parallel axis operations via a shared parallel dispatcher that deterministically propagates the earliest failing slice's error, and guarded empty reductions. [PR #446]
-- Fixed non-terminating iterators (`NDArray`, `NDArrayShape`, `NDArrayStrides`, `IndexBuffer`, `Item`) to raise `StopIteration` when exhausted, fixed strided-view printing, and added `List[Int]` overloads to `randint`. [PR #448]
-- Fixed `astype` on strided, reversed, broadcast, and offset views; widened integer accumulation in `mean` and `median` to prevent overflow; validated `ddof` against axis size in `variance`/`stddev`; and supported 0-D results when reducing 1-D arrays with an explicit axis in `sum` and `prod`. [PR #451]
+- Fixed 0-D shapes to report size 1 and treated empty arrays as contiguous to avoid recursive materialization in `contiguous()`. [PR #428]
+- Fixed silent error handling in parallel axis operations via a shared parallel dispatcher that deterministically propagates the earliest failing slice's error, respected destination strides during in-place axis operations, and guarded `min`, `max`, `argmin`, `argmax`, and empty reductions against empty inputs. [PR #446]
+- Fixed non-terminating iterators (`NDArray`, `NDArrayShape`, `NDArrayStrides`, `IndexBuffer`, `Item`) to raise `StopIteration` when exhausted, fixed strided-view printing for both `NDArray` and `ComplexNDArray`, fixed flattened `random.choice(..., replace=False)` sampling, and added `List[Int]` overloads to `randint`. [PR #448]
+- Fixed `astype` on strided, reversed, broadcast, and offset views; widened integer accumulation in `mean` and `median` to prevent overflow; validated `ddof` against axis size and removed redundant mean computations in `variance`/`stddev`; supported 0-D results when reducing 1-D arrays with an explicit axis in `sum` and `prod`; and added a fast path for short, dense axis reductions. [PR #451]
 
 ## 20261025 (v0.12.0)
 

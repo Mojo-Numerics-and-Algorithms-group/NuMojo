@@ -1518,9 +1518,9 @@ struct AcceleratorNDArray[
         Raises:
             NumojoError: If GPU operands are not C-contiguous.
         """
-        return elementwise[
-            out_dtype=out_dtype, step=step, threaded=threaded
-        ](self)
+        return elementwise[out_dtype=out_dtype, step=step, threaded=threaded](
+            self
+        )
 
     def elementwise[
         RhsType: NDArrayLike,
@@ -1576,9 +1576,9 @@ struct AcceleratorNDArray[
         Raises:
             NumojoError: If shapes differ or GPU operands are not C-contiguous.
         """
-        return elementwise[
-            out_dtype=out_dtype, step=step, threaded=threaded
-        ](self, other)
+        return elementwise[out_dtype=out_dtype, step=step, threaded=threaded](
+            self, other
+        )
 
     def __add__(self, other: Self) raises -> Self:
         """Elementwise addition (asynchronous on GPU)."""

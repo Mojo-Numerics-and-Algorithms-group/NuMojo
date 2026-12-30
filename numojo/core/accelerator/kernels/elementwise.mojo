@@ -71,7 +71,8 @@ def launch_config(size: Int) -> Tuple[Int, Int]:
 
 @always_inline
 def _relative_flat_offset(layout: NDLayout, var index: Int) -> Int:
-    """Compute physical offset relative to `layout.offset` for a C-order flat index."""
+    """Compute physical offset relative to `layout.offset` for a C-order flat index.
+    """
     var result = 0
     for reverse_axis in range(len(layout)):
         var axis = len(layout) - 1 - reverse_axis
@@ -87,7 +88,9 @@ def _num_cpu_tasks(size: Int) -> Int:
     if size < _THREADED_FROM:
         return 1
     var max_tasks = max(1, num_logical_cores())
-    var by_work = max(1, (size + _MIN_ELEMENTS_PER_TASK - 1) // _MIN_ELEMENTS_PER_TASK)
+    var by_work = max(
+        1, (size + _MIN_ELEMENTS_PER_TASK - 1) // _MIN_ELEMENTS_PER_TASK
+    )
     return min(max_tasks, by_work)
 
 
@@ -116,9 +119,9 @@ def _elementwise_binary_gpu_kernel[
     lhs_dtype: DType,
     rhs_dtype: DType,
     out_dtype: DType,
-    step: def[w: Int](
-        SIMD[lhs_dtype, w], SIMD[rhs_dtype, w]
-    ) thin -> SIMD[out_dtype, w],
+    step: def[w: Int](SIMD[lhs_dtype, w], SIMD[rhs_dtype, w]) thin -> SIMD[
+        out_dtype, w
+    ],
 ](
     lhs_ptr: Pointer[Scalar[lhs_dtype], ImmAnyOrigin],
     rhs_ptr: Pointer[Scalar[rhs_dtype], ImmAnyOrigin],
@@ -146,10 +149,7 @@ def elementwise_into[
         DstType.ElementType, w
     ],
     threaded: Bool = True,
-](
-    x: SrcType,
-    mut out: DstType,
-) raises:
+](x: SrcType, mut out: DstType,) raises:
     """Apply unary `step` elementwise from `x` into `out` on CPU or GPU.
 
     Dispatches at compile time on `SrcType.DeviceType`:
@@ -243,9 +243,7 @@ def elementwise_into[
                         var count = end - start
 
                         @always_inline
-                        def body[
-                            w: Int
-                        ](offset: Int) {start, in_ptr, out_ptr}:
+                        def body[w: Int](offset: Int) {start, in_ptr, out_ptr}:
                             var idx = start + offset
                             var v = in_ptr.unsafe_load[width=w](idx)
                             out_ptr.unsafe_store(idx, step[w](v))
@@ -307,11 +305,7 @@ def elementwise_into[
         SIMD[LhsType.ElementType, w], SIMD[RhsType.ElementType, w]
     ) thin -> SIMD[DstType.ElementType, w],
     threaded: Bool = True,
-](
-    lhs: LhsType,
-    rhs: RhsType,
-    mut out: DstType,
-) raises:
+](lhs: LhsType, rhs: RhsType, mut out: DstType,) raises:
     """Apply binary `step` elementwise from `lhs` and `rhs` into `out`.
 
     Dispatches at compile time on `LhsType.DeviceType`:
@@ -430,7 +424,7 @@ def elementwise_into[
                     ) * simd_w
 
                     def worker(
-                        tid: Int
+                        tid: Int,
                     ) {chunk_size, n, lhs_ptr, rhs_ptr, out_ptr}:
                         var start = tid * chunk_size
                         var end = min(start + chunk_size, n)

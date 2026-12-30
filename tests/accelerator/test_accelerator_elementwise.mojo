@@ -41,9 +41,9 @@ from numojo.core.layout.ndlayout import LayoutIndex, Shape
 
 
 @always_inline
-def _square_plus_one[w: Int](x: SIMD[DType.float32, w]) -> SIMD[
-    DType.float32, w
-]:
+def _square_plus_one[
+    w: Int
+](x: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
     return x * x + 1.0
 
 

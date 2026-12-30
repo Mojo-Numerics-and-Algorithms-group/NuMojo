@@ -34,16 +34,16 @@ backend = {name = "pixi-build-mojo", version = ">=0.2.10.20261221", channels = [
 name = "numojo"
 
 [package.host-dependencies]
-mojo = ">=1.3.0,<1.4.0.dev0"
-max-core = ">=26.8.0,<26.9.0.dev0"
+mojo = "==1.3.0"
+max-core = "==26.8.0"
 
 [package.build-dependencies]
-mojo = ">=1.3.0,<1.4.0.dev0"
-max-core = ">=26.8.0,<26.9.0.dev0"
+mojo = "==1.3.0"
+max-core = "==26.8.0"
 
 [package.run-dependencies]
-mojo = ">=1.3.0,<1.4.0.dev0"
-max-core = ">=26.8.0,<26.9.0.dev0"
+mojo = "==1.3.0"
+max-core = "==26.8.0"
 
 [tasks]
 # compile the package and copy it to the tests folder

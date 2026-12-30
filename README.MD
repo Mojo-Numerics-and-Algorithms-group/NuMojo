@@ -214,7 +214,7 @@ The package will be automatically available in your Pixi environment, and VSCode
 | NuMojo Version | Required Mojo Version |
 | -------------- | --------------------- |
 | `main`         | ==1.3.0               |
-| v0.13.0        | >=1.3.0,<1.4.0.dev0   |
+| v0.13.0        | ==1.3.0               |
 | v0.12.0        | ==1.2.0               |
 | v0.11.0        | ==1.1.0               |
 | v0.10.0        | ==1.0.0               |

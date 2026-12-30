@@ -23,7 +23,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # Stdlib
 # ===----------------------------------------------------------------------=== #
-from std.sys.info import default_accelerator
+from std.sys.info import CompilationTarget
 
 # ===----------------------------------------------------------------------=== #
 # NuMojo
@@ -182,11 +182,11 @@ def main() raises:
     """
     cpu_examples()
 
-    comptime if default_accelerator().is_nvidia_gpu():
+    comptime if CompilationTarget().is_nvidia_gpu():
         gpu_example[Device.CUDA]()
-    elif default_accelerator().is_amd_gpu():
+    elif CompilationTarget().is_amd_gpu():
         gpu_example[Device.ROCM]()
-    elif default_accelerator().is_apple_gpu():
+    elif CompilationTarget().is_apple_gpu():
         gpu_example[Device.MPS]()
     else:
         print("No GPU accelerator available; GPU example skipped.")

@@ -7,13 +7,16 @@ Available functions and objects by topics (also see imports within `__init__` fi
   - arange, linspace, logspace, geomspace
   - *_like helpers
 - Array manipulation routines (`numojo.routines.manipulation`)
-  - reshape, ravel, transpose, swapaxes, moveaxis, roll
-  - concatenate/stack helpers, split/array_split, append, delete
-  - repeat, pad, flip helpers, expand_dims, atleast_1d/2d/3d
+  - reshape, ravel, transpose, permute_dims, matrix_transpose, swapaxes, moveaxis, squeeze, roll
+  - broadcast_arrays, broadcast_shapes, astype
+  - concatenate/stack helpers (`stack`, `hstack`, `vstack`, `dstack`, `column_stack`, `row_stack`), split helpers (`split`, `array_split`, `hsplit`, `vsplit`, `dsplit`), append, delete
+  - repeat, tile, rot90, pad, flip helpers, expand_dims, atleast_1d/2d/3d
 - Bitwise operations (`numojo.routines.bitwise`)
-  - bitwise_and, bitwise_or, bitwise_xor, invert, left_shift, right_shift
+  - bitwise_and, bitwise_or, bitwise_xor, invert, left_shift, right_shift, bitwise_count, packbits, unpackbits
 - Constants (`numojo.routines.constants`)
 - Indexing routines (`numojo.routines.indexing`)
+  - indices, ix_, diag_indices/diag_indices_from, tril_indices/tril_indices_from, triu_indices/triu_indices_from, mask_indices
+  - argwhere, nonzero, flatnonzero, where, take, put, put_along_axis, putmask, place, extract, insert, fill_diagonal, choose
 - Functional utilities (`numojo.routines.functional`)
 - Input and output (`numojo.routines.io`)
   - Text files (`numojo.routines.io.files`)
@@ -22,7 +25,7 @@ Available functions and objects by topics (also see imports within `__init__` fi
   - Formatting (`numojo.routines.io.formatting`)
 - Linear algebra (`numojo.routines.linalg`)
   - Decompositions: cholesky, eig/eigh, lu_decomposition, qr, svd
-  - Products: cross, dot, kron, matmul, outer, tensordot
+  - Products: cross, dot, inner, vdot, vecdot, matvec, vecmat, kron, matmul, outer, tensordot
   - Norms and matrix properties: cond, det, matrix_rank, norm, trace
   - Solving: inv, lstsq, pinv, solve
   - Misc (`numojo.routines.linalg.misc`)
@@ -32,31 +35,32 @@ Available functions and objects by topics (also see imports within `__init__` fi
   - Logical ops (`numojo.routines.logic.logical_ops`)
   - Truth value testing (`numojo.routines.logic.truth`)
 - Mathematical functions (`numojo.routines.math`)
-  - Arithmetic (`numojo.routines.math.arithmetic`)
+  - Arithmetic (`numojo.routines.math.arithmetic`) — including `divmod`, `reciprocal`, `float_power`, `gcd`, `lcm`
   - Differences (`numojo.routines.math.differences`)
   - Element-wise operations (`numojo.routines.math.elementwise`)
-  - Exponents and logarithms (`numojo.routines.math.exponents`)
+  - Exponents and logarithms (`numojo.routines.math.exponents`) — including `logaddexp`, `logaddexp2`
   - Extrema (`numojo.routines.math.extrema`)
-  - Floating point (`numojo.routines.math.floating`)
+  - Floating point (`numojo.routines.math.floating`) — including `modf`, `frexp`, `ldexp`, `spacing`, `signbit`
   - Hyperbolic (`numojo.routines.math.hyper`)
-  - Miscellaneous (`numojo.routines.math.misc`)
+  - Miscellaneous (`numojo.routines.math.misc`) — including `heaviside`, `nan_to_num`
   - Products (`numojo.routines.math.products`)
   - Rounding (`numojo.routines.math.rounding`)
   - Integration (`numojo.routines.math.integrate`)
-  - Convolution and interpolation (`numojo.routines.math.signal`)
+  - Signal helpers (`numojo.routines.math.signal`) — `convolve`, `correlate`, `interp`, `sinc`, `i0`, `unwrap`
+  - Window functions (`numojo.routines.math.windows`) — `hanning`, `hamming`, `bartlett`, `blackman`, `kaiser`
   - Sums (`numojo.routines.math.sums`)
-  - Trigonometric (`numojo.routines.math.trig`)
+  - Trigonometric (`numojo.routines.math.trig`) — including `degrees`/`rad2deg`, `radians`/`deg2rad`
 - Random sampling (`numojo.routines.random`)
   - reproducible seeding, common distributions, choice, shuffle, permutation
 - Sorting and searching (`numojo.routines.sorting`, `numojo.routines.searching`)
   - sort, argsort, partition, argpartition, lexsort, argmin/argmax, count_nonzero
 - Set operations (`numojo.routines.setops`)
-  - unique family and isin
+  - unique family, isin, union1d, intersect1d, setdiff1d, setxor1d
 - Statistics (`numojo.routines.statistics`)
   - Averages (`numojo.routines.statistics.averages`)
-  - NaN-aware reductions (`numojo.routines.statistics.nanfunctions`)
+  - NaN-aware reductions (`numojo.routines.statistics.nanfunctions`) — `nansum`, `nanprod`, `nancumsum`, `nancumprod`, `nanmean`, `nanmedian`, `nanmin`, `nanmax`, `nanargmin`, `nanargmax`, `nanvar`, `nanstd`, `nanpercentile`, `nanquantile`
   - Quantiles and percentiles (`numojo.routines.statistics.percentiles`)
   - Covariance and correlation (`numojo.routines.statistics.correlation`)
-  - Bincount and histograms (`numojo.routines.statistics.histograms`)
+  - Bincount and histograms (`numojo.routines.statistics.histograms`) — `bincount`, `digitize`, `histogram`, `histogram_bin_edges`, `histogram2d`, `histogramdd`
 
 For planned work and missing items, see `roadmap.md`.

@@ -154,24 +154,23 @@ def main() raises:
 
 NuMojo offers several installation methods to suit different development needs. Choose the method that best fits your workflow:
 
-### Method 1: Git Installation with pixi-build-mojo (Recommended)
+### Method 1: Stable Release via Pixi (Mojo Forge) (Recommended)
 
-Install NuMojo directly from the GitHub repository to access both stable releases and cutting-edge features. This method is perfect for developers who want the latest functionality or need to work with the most recent stable version.
+For most users, we recommend installing a stable release from [Mojo Forge](https://forge.mojolang.org) through Pixi for guaranteed compatibility and reproducibility.
 
-Add the following to your existing `pixi.toml`:
+Add the following to your `pixi.toml` file:
 
 ```toml
 [workspace]
 channels = [
+  "https://forge.mojolang.org",
   "https://conda.modular.com/max",
   "conda-forge",
-  "https://repo.prefix.dev/modular-community",
 ]
 platforms = ["osx-arm64", "linux-64"]
-preview = ["pixi-build"]
 
 [dependencies]
-numojo = { git = "https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo", tag = "v0.12.0" }
+numojo = "=0.13.0"
 ```
 
 Then run:
@@ -181,27 +180,24 @@ pixi install
 
 `numojo` brings its compatible `mojo` and `max-core` versions into the environment through its package runtime dependencies. The MAX and conda-forge channels are still required so Pixi can resolve those transitive packages.
 
-For development snapshots, replace `tag = "v0.12.0"` with `branch = "main"`. The `main` branch requires Mojo 1.3.0 and MAX 26.8.0.
+### Method 2: Git Installation with pixi-build-mojo
 
-The package will be automatically available in your Pixi environment, and VSCode LSP will provide intelligent code hints.
+Install NuMojo directly from the GitHub repository to access both stable releases and cutting-edge features. This method is useful for developers who want the latest `main` snapshot or need to test unreleased changes.
 
-### Method 2: Stable Release via Pixi (prefix.dev)
-
-For most users, we recommend installing a stable release through Pixi for guaranteed compatibility and reproducibility.
-
-Add the following to your `pixi.toml` file:
+Add the following to your existing `pixi.toml`:
 
 ```toml
 [workspace]
 channels = [
+  "https://forge.mojolang.org",
   "https://conda.modular.com/max",
   "conda-forge",
-  "https://repo.prefix.dev/modular-community",
 ]
 platforms = ["osx-arm64", "linux-64"]
+preview = ["pixi-build"]
 
 [dependencies]
-numojo = "=0.12.0"
+numojo = { git = "https://github.com/Mojo-Numerics-and-Algorithms-group/NuMojo", tag = "v0.13.0" }
 ```
 
 Then run:
@@ -209,11 +205,16 @@ Then run:
 pixi install
 ```
 
+For development snapshots, replace `tag = "v0.13.0"` with `branch = "main"`. The `main` branch requires Mojo 1.3.0 and MAX 26.8.0.
+
+The package will be automatically available in your Pixi environment, and VSCode LSP will provide intelligent code hints.
+
 **Version Compatibility:**
 
 | NuMojo Version | Required Mojo Version |
 | -------------- | --------------------- |
 | `main`         | ==1.3.0               |
+| v0.13.0        | ==1.3.0               |
 | v0.12.0        | ==1.2.0               |
 | v0.11.0        | ==1.1.0               |
 | v0.10.0        | ==1.0.0               |

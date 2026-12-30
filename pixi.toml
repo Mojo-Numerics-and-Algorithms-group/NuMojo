@@ -9,9 +9,9 @@ authors = [
   "sauterp <>",
 ]
 channels = [
+  "https://forge.mojolang.org",
   "https://conda.modular.com/max",
   "conda-forge",
-  "https://repo.prefix.dev/modular-community",
 ]
 description = "NuMojo is a library for numerical computing written in Mojo 🔥"
 license = "Apache-2.0"
@@ -19,16 +19,16 @@ name = "NuMojo"
 platforms = ["osx-arm64", "linux-64"]
 preview = ["pixi-build"]
 readme = "README.MD"
-version = "0.12.0"
+version = "0.13.0"
 
 [package]
 name = "numojo"
-version = "0.12.0"
+version = {workspace = true}
 
 [package.build]
-backend = {name = "pixi-build-mojo", version = "0.*", channels = [
+backend = {name = "pixi-build-mojo", version = ">=0.2.10.20261221", channels = [
   "https://prefix.dev/pixi-build-backends",
-  "https://prefix.dev/conda-forge",
+  "conda-forge",
 ]}
 [package.build.config.pkg]
 name = "numojo"

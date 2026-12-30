@@ -2,6 +2,36 @@
 
 This is a list of RELEASED changes for the NuMojo Package.
 
+## 20261230 (v0.13.0)
+
+### ⭐️ New in v0.13.0
+
+- Added broadcasting and layout manipulation APIs: `broadcast_arrays`, `broadcast_shapes`, `squeeze`, `permute_dims`, and `matrix_transpose`. [PR #428]
+- Added linear algebra vector product routines: `inner`, `vdot`, `vecdot`, `matvec`, and `vecmat`. [PR #430]
+- Added small-buffer-optimized `NDLayout`, origin-safe borrowed `AcceleratorNDArrayView` (`view()` / `view_mut()`), shared process-wide device contexts with `synchronize()`, and compile-fail tests for `AcceleratorNDArray`. [PR #431] [PR #432] [PR #435] [PR #436]
+- Added set operations (`union1d`, `intersect1d`, `setdiff1d`, `setxor1d`) and remaining NaN-aware reductions (`nanargmax`, `nanargmin`, `nanprod`, `nancumsum`, `nancumprod`, `nanpercentile`, `nanquantile`, `nan_to_num`). [PR #433] [PR #434]
+- Added indexing generators and helpers: `indices`, `ix_`, `diag_indices`/`diag_indices_from`, `tril_indices`/`tril_indices_from`, `triu_indices`/`triu_indices_from`, `mask_indices`, `argwhere`, `fill_diagonal`, `insert`, `place`, `extract`, `put_along_axis`, `putmask`, and `choose`. [PR #438]
+- Added array manipulation, integer math, and bit-packing routines: `tile`, `rot90`, `gcd`, `lcm`, `bitwise_count`, `packbits`, and `unpackbits`. [PR #439]
+- Exported `astype` at the top level and added histogram helpers (`digitize`, `histogram_bin_edges`, `histogram2d`, `histogramdd`) and angle conversions (`degrees`/`rad2deg`, `radians`/`deg2rad`). [PR #440]
+- Added floating-point and math routines: `modf`, `frexp`, `ldexp`, `divmod`, `heaviside`, `spacing`, `float_power`, `logaddexp`, `logaddexp2`, `reciprocal`, and `signbit`. [PR #441]
+- Added signal helpers (`correlate`, `sinc`, `i0`, `unwrap`) and window functions (`hanning`, `hamming`, `bartlett`, `blackman`, `kaiser`) in `numojo.routines.math.windows`. [PR #442]
+- Introduced enum-based typed errors (`ErrorKind` and structured `NumojoError` in `numojo.core.typed_error`), with `Validator` migrated as the initial consumer. [PR #450]
+- Configured Mojo Forge (`https://forge.mojolang.org`) packaging and automated release publishing via GitHub Actions.
+
+### 🦋 Changed in v0.13.0
+
+- Updated the release baseline to Mojo 1.3.0 and MAX 26.8.0. [PR #444] [PR #449]
+- Added a stride-0 broadcast fast path to `HostExecutor` to avoid materializing broadcast views during elementwise operations. [PR #443]
+- **Breaking change:** `random.exponential(..., scale=s)` now treats `scale` as the mean (`s`) rather than the rate (`1/s`), matching NumPy's `Generator.exponential`. Callers previously passing a rate should pass `1/rate`. [PR #448]
+- Standardized docstrings and API documentation across functions and structs. [PR #445]
+
+### 🛠️ Fixed in v0.13.0
+
+- Fixed 0-D shapes to report size 1 and treated empty arrays as contiguous to avoid recursive materialization in `contiguous()`. [PR #428]
+- Fixed silent error handling in parallel axis operations via a shared parallel dispatcher that deterministically propagates the earliest failing slice's error, respected destination strides during in-place axis operations, and guarded `min`, `max`, `argmin`, `argmax`, and empty reductions against empty inputs. [PR #446]
+- Fixed non-terminating iterators (`NDArray`, `NDArrayShape`, `NDArrayStrides`, `IndexBuffer`, `Item`) to raise `StopIteration` when exhausted, fixed strided-view printing for both `NDArray` and `ComplexNDArray`, fixed flattened `random.choice(..., replace=False)` sampling, and added `List[Int]` overloads to `randint`. [PR #448]
+- Fixed `astype` on strided, reversed, broadcast, and offset views; widened integer accumulation in `mean` and `median` to prevent overflow; validated `ddof` against axis size and removed redundant mean computations in `variance`/`stddev`; supported 0-D results when reducing 1-D arrays with an explicit axis in `sum` and `prod`; and added a fast path for short, dense axis reductions. [PR #451]
+
 ## 20261025 (v0.12.0)
 
 ### ⭐️ New in v0.12.0

@@ -1,0 +1,16 @@
+name: Publish to Mojo Forge
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write  # publish without an API key
+    steps:
+      - uses: actions/checkout@v4
+      - uses: prefix-dev/setup-pixi@v0.11.3
+      - run: pixi workspace version set ${GITHUB_REF_NAME#v}
+      - run: pixi publish --target-channel https://prefix.dev/mojo-forge --generate-attestation

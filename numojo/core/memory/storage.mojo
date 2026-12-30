@@ -824,11 +824,10 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
         try:
             var context = self.handle.device_context()
             self.buffer = context.enqueue_create_buffer[Self.dtype](copy.size)
+            self.size = copy.size
             copy.buffer.enqueue_copy_to(self.buffer)
-            context.synchronize()
         except e:
             abort("DeviceStorage: deep copy failed: " + String(e))
-        self.size = copy.size
 
     def __init__(out self, *, deinit move: Self):
         """Move constructor.
@@ -966,6 +965,14 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
             .unsafe_mut_cast[True]()
             .as_unsafe_any_origin()
         )
+
+    def synchronize(self) raises:
+        """Wait for work queued on this storage's device context.
+
+        Examples:
+            `storage.synchronize()` establishes a host observation boundary.
+        """
+        self.handle.synchronize()
 
     def share(self) raises -> DeviceStorage[Self.dtype, Self.device]:
         """Create a shallow handle sharing this device buffer.

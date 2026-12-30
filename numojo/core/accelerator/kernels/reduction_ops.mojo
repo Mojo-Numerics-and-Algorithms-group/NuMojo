@@ -42,7 +42,7 @@ from max.gpu.sync import barrier
 # ===----------------------------------------------------------------------=== #
 # Local
 # ===----------------------------------------------------------------------=== #
-from .binary_ops import launch_config
+from .elementwise import launch_config
 
 
 def sum_reduce_kernel[

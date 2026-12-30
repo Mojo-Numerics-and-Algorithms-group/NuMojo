@@ -23,6 +23,8 @@ Exports
 - `zeros`, `zeros_like`: Create zero-filled accelerator arrays.
 - `ones`, `ones_like`: Create ones-filled accelerator arrays.
 - `arange`: Create accelerator arrays of evenly spaced values.
+- `elementwise`: Allocating unary and binary elementwise kernel dispatch.
+- `elementwise_into`: In-place unary and binary elementwise kernel dispatch.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -36,6 +38,7 @@ from max.gpu.host import DeviceContext
 from numojo.core.accelerator.array_like import NDArrayLike
 from numojo.core.accelerator.device import Device
 import numojo.core.accelerator.kernels as kernels
+from numojo.core.accelerator.kernels.elementwise import elementwise_into
 from numojo.core.accelerator.ndarray_view import AcceleratorNDArrayView
 from numojo.core.dtype.default_dtype import _concise_dtype_str
 from numojo.core.error import NumojoError
@@ -1384,10 +1387,9 @@ struct AcceleratorNDArray[
             for i in range(self.size()):
                 dst_ptr[unsafe_offset=i] = src_ptr[unsafe_offset=i]
         else:
-            self._buf.device_storage.unsafe_value().get_buffer().enqueue_copy_to(
-                out.unsafe_mut_ptr()
-            )
-            self._buf.device_storage.unsafe_value().handle.device_context().synchronize()
+            ref storage = self._buf.device_storage.unsafe_value()
+            storage.get_buffer().enqueue_copy_to(out.unsafe_mut_ptr())
+            storage.synchronize()
 
         return out^
 
@@ -1438,10 +1440,9 @@ struct AcceleratorNDArray[
             var out = AcceleratorNDArray[Self.dtype, target](shape=host.shape())
             out._layout = host._layout.copy()
             out.flags = host.flags
-            out._buf.device_storage.unsafe_value().get_buffer().enqueue_copy_from(
-                host.unsafe_ptr()
-            )
-            out._buf.device_storage.unsafe_value().handle.device_context().synchronize()
+            ref out_storage = out._buf.device_storage.unsafe_value()
+            out_storage.get_buffer().enqueue_copy_from(host.unsafe_ptr())
+            out_storage.synchronize()
             return out^
 
     def to[
@@ -1481,108 +1482,119 @@ struct AcceleratorNDArray[
     # Elementwise operations
     # ===----------------------------------------------------------------------=== #
 
-    def _binary_op[
-        op_code: Int, op_name: StaticString
-    ](self, other: Self) raises -> Self:
-        """Shared dispatch for elementwise binary operators.
-
-        Both operands must be on the same device and densely contiguous
-        (no broadcasting or strided views yet).
+    def elementwise[
+        step: def[w: Int](SIMD[Self.dtype, w]) thin -> SIMD[Self.dtype, w],
+        threaded: Bool = True,
+    ](self) raises -> Self:
+        """Apply unary `step` elementwise, returning a new array on the same device.
 
         Parameters:
-            op_code: One of `kernels.ADD`, `kernels.SUB`, `kernels.MUL`,
-                `kernels.DIV`.
-            op_name: Human-readable operator name, used in error messages.
+            step: Pure SIMD kernel `def[w: Int](SIMD[dtype, w]) -> SIMD[dtype, w]`.
+            threaded: Whether to parallelize large contiguous CPU inputs.
+
+        Returns:
+            A new `AcceleratorNDArray` containing `step(x)` for each element.
 
         Raises:
-            NumojoError: If shapes differ, or either operand is not contiguous.
+            NumojoError: If GPU operands are not C-contiguous.
         """
-        if not self._layout.has_same_shape(other._layout):
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message=String(
-                        "Shapes {} and {} do not match for {}."
-                    ).format(
-                        self.shape().__str__(),
-                        other.shape().__str__(),
-                        op_name,
-                    ),
-                    location="AcceleratorNDArray._binary_op",
-                )
-            )
-        # TODO: Relax this constraint later.
-        if not self.flags.C_CONTIGUOUS or not other.flags.C_CONTIGUOUS:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=String(
-                        "AcceleratorNDArray {} currently requires both"
-                        " operands to be C-contiguous."
-                    ).format(op_name),
-                    location="AcceleratorNDArray._binary_op",
-                )
-            )
+        return elementwise[step=step, threaded=threaded](self)
 
-        var out = Self(shape=self.shape())
+    def elementwise[
+        out_dtype: DType,
+        step: def[w: Int](SIMD[Self.dtype, w]) thin -> SIMD[out_dtype, w],
+        threaded: Bool = True,
+    ](self) raises -> AcceleratorNDArray[out_dtype, Self.device]:
+        """Apply unary `step` elementwise with a custom output dtype.
 
-        comptime if Self.device.type == "cpu":
-            comptime assert Self.device.type == "cpu"
-            var dst = out.unsafe_mut_ptr()
-            var src1 = self.unsafe_ptr()
-            var src2 = other.unsafe_ptr()
-            comptime if op_code == kernels.ADD:
-                for i in range(self.size()):
-                    dst[unsafe_offset=i] = (
-                        src1[unsafe_offset=i] + src2[unsafe_offset=i]
-                    )
-            elif op_code == kernels.SUB:
-                for i in range(self.size()):
-                    dst[unsafe_offset=i] = (
-                        src1[unsafe_offset=i] - src2[unsafe_offset=i]
-                    )
-            elif op_code == kernels.MUL:
-                for i in range(self.size()):
-                    dst[unsafe_offset=i] = (
-                        src1[unsafe_offset=i] * src2[unsafe_offset=i]
-                    )
-            else:
-                for i in range(self.size()):
-                    dst[unsafe_offset=i] = (
-                        src1[unsafe_offset=i] / src2[unsafe_offset=i]
-                    )
-        else:
-            comptime assert Self.device.type == "gpu"
-            var context = self.device_context()
-            kernels.launch_binary_op[Self.dtype, op_code](
-                context,
-                out.unsafe_mut_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                self.unsafe_ptr()
-                .unsafe_mut_cast[True]()
-                .unsafe_origin_cast[MutAnyOrigin](),
-                other.unsafe_ptr()
-                .unsafe_mut_cast[True]()
-                .unsafe_origin_cast[MutAnyOrigin](),
-                self.size(),
-            )
+        Parameters:
+            out_dtype: Output element dtype.
+            step: Pure SIMD kernel `def[w: Int](SIMD[dtype, w]) -> SIMD[out_dtype, w]`.
+            threaded: Whether to parallelize large contiguous CPU inputs.
 
-        return out^
+        Returns:
+            A new `AcceleratorNDArray[out_dtype, Self.device]`.
+
+        Raises:
+            NumojoError: If GPU operands are not C-contiguous.
+        """
+        return elementwise[
+            out_dtype=out_dtype, step=step, threaded=threaded
+        ](self)
+
+    def elementwise[
+        RhsType: NDArrayLike,
+        //,
+        step: def[w: Int](
+            SIMD[Self.dtype, w], SIMD[RhsType.ElementType, w]
+        ) thin -> SIMD[Self.dtype, w],
+        threaded: Bool = True,
+    ](self, other: RhsType) raises -> Self:
+        """Apply binary `step` elementwise across `self` and `other`.
+
+        Parameters:
+            RhsType: Right-hand `NDArrayLike` owner or view type on the same device.
+            step: Pure SIMD binary kernel.
+            threaded: Whether to parallelize large contiguous CPU inputs.
+
+        Args:
+            other: Right-hand operand with the same shape and device as `self`.
+
+        Returns:
+            A new `AcceleratorNDArray` containing `step(self, other)`.
+
+        Raises:
+            NumojoError: If shapes differ or GPU operands are not C-contiguous.
+        """
+        return elementwise[step=step, threaded=threaded](self, other)
+
+    def elementwise[
+        RhsType: NDArrayLike,
+        //,
+        out_dtype: DType,
+        step: def[w: Int](
+            SIMD[Self.dtype, w], SIMD[RhsType.ElementType, w]
+        ) thin -> SIMD[out_dtype, w],
+        threaded: Bool = True,
+    ](self, other: RhsType) raises -> AcceleratorNDArray[
+        out_dtype, Self.device
+    ]:
+        """Apply binary `step` elementwise with a custom output dtype.
+
+        Parameters:
+            RhsType: Right-hand `NDArrayLike` owner or view type on the same device.
+            out_dtype: Output element dtype.
+            step: Pure SIMD binary kernel returning `SIMD[out_dtype, w]`.
+            threaded: Whether to parallelize large contiguous CPU inputs.
+
+        Args:
+            other: Right-hand operand with the same shape and device as `self`.
+
+        Returns:
+            A new `AcceleratorNDArray[out_dtype, Self.device]`.
+
+        Raises:
+            NumojoError: If shapes differ or GPU operands are not C-contiguous.
+        """
+        return elementwise[
+            out_dtype=out_dtype, step=step, threaded=threaded
+        ](self, other)
 
     def __add__(self, other: Self) raises -> Self:
-        """Elementwise addition. See `_binary_op` for constraints."""
-        return self._binary_op[kernels.ADD, "addition"](other)
+        """Elementwise addition (asynchronous on GPU)."""
+        return elementwise[_add_step[Self.dtype, _]](self, other)
 
     def __sub__(self, other: Self) raises -> Self:
-        """Elementwise subtraction. See `_binary_op` for constraints."""
-        return self._binary_op[kernels.SUB, "subtraction"](other)
+        """Elementwise subtraction (asynchronous on GPU)."""
+        return elementwise[_sub_step[Self.dtype, _]](self, other)
 
     def __mul__(self, other: Self) raises -> Self:
-        """Elementwise multiplication. See `_binary_op` for constraints."""
-        return self._binary_op[kernels.MUL, "multiplication"](other)
+        """Elementwise multiplication (asynchronous on GPU)."""
+        return elementwise[_mul_step[Self.dtype, _]](self, other)
 
     def __truediv__(self, other: Self) raises -> Self:
-        """Elementwise division. See `_binary_op` for constraints."""
-        return self._binary_op[kernels.DIV, "division"](other)
+        """Elementwise division (asynchronous on GPU)."""
+        return elementwise[_div_step[Self.dtype, _]](self, other)
 
     def sum(self) raises -> Scalar[Self.dtype]:
         """Sum all elements of the array.
@@ -1641,45 +1653,251 @@ struct AcceleratorNDArray[
             )
 
     def __neg__(self) raises -> Self:
-        """Elementwise negation. Requires a densely contiguous array (no
-        broadcasting or strided views yet).
+        """Elementwise negation (asynchronous on GPU)."""
+        return elementwise[_neg_step[Self.dtype, _]](self)
 
-        Raises:
-            NumojoError: If the array is not contiguous.
-        """
-        if not self.flags.C_CONTIGUOUS:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=(
-                        "AcceleratorNDArray.__neg__ currently requires a"
-                        " C-contiguous array."
-                    ),
-                    location="AcceleratorNDArray.__neg__",
-                )
-            )
 
-        var out = Self(shape=self.shape())
+# ===----------------------------------------------------------------------=== #
+# Elementwise free functions and operator steps
+# ===----------------------------------------------------------------------=== #
 
-        comptime if Self.device.type == "cpu":
-            comptime assert Self.device.type == "cpu"
-            var dst = out.unsafe_mut_ptr()
-            var src = self.unsafe_ptr()
-            for i in range(self.size()):
-                dst[unsafe_offset=i] = -src[unsafe_offset=i]
-        else:
-            comptime assert Self.device.type == "gpu"
-            var context = self.device_context()
-            kernels.launch_neg[Self.dtype](
-                context,
-                out.unsafe_mut_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                self.unsafe_ptr()
-                .unsafe_mut_cast[True]()
-                .unsafe_origin_cast[MutAnyOrigin](),
-                self.size(),
-            )
 
-        return out^
+@always_inline
+def _neg_step[dtype: DType, w: Int](x: SIMD[dtype, w]) -> SIMD[dtype, w]:
+    return -x
+
+
+@always_inline
+def _add_step[
+    dtype: DType, w: Int
+](a: SIMD[dtype, w], b: SIMD[dtype, w]) -> SIMD[dtype, w]:
+    return a + b
+
+
+@always_inline
+def _sub_step[
+    dtype: DType, w: Int
+](a: SIMD[dtype, w], b: SIMD[dtype, w]) -> SIMD[dtype, w]:
+    return a - b
+
+
+@always_inline
+def _mul_step[
+    dtype: DType, w: Int
+](a: SIMD[dtype, w], b: SIMD[dtype, w]) -> SIMD[dtype, w]:
+    return a * b
+
+
+@always_inline
+def _div_step[
+    dtype: DType, w: Int
+](a: SIMD[dtype, w], b: SIMD[dtype, w]) -> SIMD[dtype, w]:
+    return a / b
+
+
+def elementwise[
+    SrcType: NDArrayLike,
+    //,
+    step: def[w: Int](SIMD[SrcType.ElementType, w]) thin -> SIMD[
+        SrcType.ElementType, w
+    ],
+    threaded: Bool = True,
+](x: SrcType) raises -> AcceleratorNDArray[
+    SrcType.ElementType, SrcType.DeviceType
+]:
+    """Apply unary `step` elementwise to `x`, allocating a new array.
+
+    Works on both `AcceleratorNDArray` owners and `AcceleratorNDArrayView`
+    views on CPU or GPU. GPU launches are asynchronous and stream-ordered.
+
+    Parameters:
+        SrcType: Input `NDArrayLike` owner or view type.
+        step: Pure SIMD kernel `def[w: Int](SIMD[dtype, w]) -> SIMD[dtype, w]`.
+        threaded: Whether to parallelize large contiguous CPU inputs.
+
+    Args:
+        x: Input array or view.
+
+    Returns:
+        A newly allocated C-contiguous `AcceleratorNDArray` on `x`'s device.
+
+    Raises:
+        NumojoError: If GPU input is not C-contiguous.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import elementwise, full
+        from numojo.core.layout.ndlayout import Shape
+
+        def square[w: Int](v: SIMD[DType.float32, w]) -> SIMD[DType.float32, w]:
+            return v * v
+
+        def main() raises:
+            var x = full[DType.float32, Device.CPU](Shape([4]), 3.0)
+            var y = elementwise[square](x)
+            print(y.item(0))
+        ```
+    """
+    return elementwise[
+        out_dtype=SrcType.ElementType, step=step, threaded=threaded
+    ](x)
+
+
+def elementwise[
+    SrcType: NDArrayLike,
+    //,
+    out_dtype: DType,
+    step: def[w: Int](SIMD[SrcType.ElementType, w]) thin -> SIMD[out_dtype, w],
+    threaded: Bool = True,
+](x: SrcType) raises -> AcceleratorNDArray[out_dtype, SrcType.DeviceType]:
+    """Apply unary `step` elementwise to `x`, allocating an `out_dtype` array.
+
+    Parameters:
+        SrcType: Input `NDArrayLike` owner or view type.
+        out_dtype: Output element dtype.
+        step: Pure SIMD kernel `def[w: Int](SIMD[in_dtype, w]) -> SIMD[out_dtype, w]`.
+        threaded: Whether to parallelize large contiguous CPU inputs.
+
+    Args:
+        x: Input array or view.
+
+    Returns:
+        A newly allocated `AcceleratorNDArray[out_dtype, SrcType.DeviceType]`.
+
+    Raises:
+        NumojoError: If GPU input is not C-contiguous.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import elementwise, full
+        from numojo.core.layout.ndlayout import Shape
+
+        def is_pos[w: Int](v: SIMD[DType.float32, w]) -> SIMD[DType.bool, w]:
+            return v.gt(0.0)
+
+        def main() raises:
+            var x = full[DType.float32, Device.CPU](Shape([4]), 1.0)
+            var mask = elementwise[DType.bool, is_pos](x)
+            print(mask.item(0))
+        ```
+    """
+    var out = AcceleratorNDArray[out_dtype, SrcType.DeviceType](shape=x.shape())
+    elementwise_into[step=step, threaded=threaded](x, out)
+    return out^
+
+
+def elementwise[
+    LhsType: NDArrayLike,
+    RhsType: NDArrayLike,
+    //,
+    step: def[w: Int](
+        SIMD[LhsType.ElementType, w], SIMD[RhsType.ElementType, w]
+    ) thin -> SIMD[LhsType.ElementType, w],
+    threaded: Bool = True,
+](lhs: LhsType, rhs: RhsType) raises -> AcceleratorNDArray[
+    LhsType.ElementType, LhsType.DeviceType
+]:
+    """Apply binary `step` elementwise to `lhs` and `rhs`, allocating a new array.
+
+    Parameters:
+        LhsType: Left-hand `NDArrayLike` owner or view type.
+        RhsType: Right-hand `NDArrayLike` owner or view type on the same device.
+        step: Pure SIMD binary kernel returning `SIMD[LhsType.ElementType, w]`.
+        threaded: Whether to parallelize large contiguous CPU inputs.
+
+    Args:
+        lhs: First input array or view.
+        rhs: Second input array or view with the same shape and device.
+
+    Returns:
+        A newly allocated `AcceleratorNDArray` on `lhs`'s device.
+
+    Raises:
+        NumojoError: If shapes differ or GPU operands are not C-contiguous.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import elementwise, full
+        from numojo.core.layout.ndlayout import Shape
+
+        def fma_add[
+            w: Int
+        ](a: SIMD[DType.float32, w], b: SIMD[DType.float32, w]) -> SIMD[
+            DType.float32, w
+        ]:
+            return a * b + 1.0
+
+        def main() raises:
+            var a = full[DType.float32, Device.CPU](Shape([4]), 2.0)
+            var b = full[DType.float32, Device.CPU](Shape([4]), 3.0)
+            var y = elementwise[fma_add](a, b)
+            print(y.item(0))
+        ```
+    """
+    return elementwise[
+        out_dtype=LhsType.ElementType, step=step, threaded=threaded
+    ](lhs, rhs)
+
+
+def elementwise[
+    LhsType: NDArrayLike,
+    RhsType: NDArrayLike,
+    //,
+    out_dtype: DType,
+    step: def[w: Int](
+        SIMD[LhsType.ElementType, w], SIMD[RhsType.ElementType, w]
+    ) thin -> SIMD[out_dtype, w],
+    threaded: Bool = True,
+](lhs: LhsType, rhs: RhsType) raises -> AcceleratorNDArray[
+    out_dtype, LhsType.DeviceType
+]:
+    """Apply binary `step` elementwise to `lhs` and `rhs` with a custom output dtype.
+
+    Parameters:
+        LhsType: Left-hand `NDArrayLike` owner or view type.
+        RhsType: Right-hand `NDArrayLike` owner or view type on the same device.
+        out_dtype: Output element dtype.
+        step: Pure SIMD binary kernel returning `SIMD[out_dtype, w]`.
+        threaded: Whether to parallelize large contiguous CPU inputs.
+
+    Args:
+        lhs: First input array or view.
+        rhs: Second input array or view with the same shape and device.
+
+    Returns:
+        A newly allocated `AcceleratorNDArray[out_dtype, LhsType.DeviceType]`.
+
+    Raises:
+        NumojoError: If shapes differ or GPU operands are not C-contiguous.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import elementwise, full
+        from numojo.core.layout.ndlayout import Shape
+
+        def gt[
+            w: Int
+        ](a: SIMD[DType.float32, w], b: SIMD[DType.float32, w]) -> SIMD[
+            DType.bool, w
+        ]:
+            return a.gt(b)
+
+        def main() raises:
+            var a = full[DType.float32, Device.CPU](Shape([4]), 5.0)
+            var b = full[DType.float32, Device.CPU](Shape([4]), 2.0)
+            var mask = elementwise[DType.bool, gt](a, b)
+            print(mask.item(0))
+        ```
+    """
+    var out = AcceleratorNDArray[out_dtype, LhsType.DeviceType](
+        shape=lhs.shape()
+    )
+    elementwise_into[step=step, threaded=threaded](lhs, rhs, out)
+    return out^
 
 
 # ===----------------------------------------------------------------------=== #

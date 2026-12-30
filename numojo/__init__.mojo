@@ -56,7 +56,11 @@ comptime __version__: String = "V0.13.0"
 
 from numojo.core.ndarray import NDArray
 from numojo.core.accelerator.ndarray_view import AcceleratorNDArrayView
-from numojo.core.accelerator_ndarray import AcceleratorNDArray
+from numojo.core.accelerator_ndarray import (
+    AcceleratorNDArray,
+    elementwise,
+    elementwise_into,
+)
 from numojo.core.layout.ndshape import NDArrayShape
 from numojo.core.layout.ndstrides import NDArrayStrides
 from numojo.core.layout import newaxis

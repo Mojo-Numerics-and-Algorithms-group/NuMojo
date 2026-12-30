@@ -29,7 +29,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 from std.ffi import _Global
 from std.os import abort
-from std.sys.info import CompilationTarget
+from std.sys.info import has_accelerator
 
 # ===----------------------------------------------------------------------=== #
 # External
@@ -40,6 +40,24 @@ from max.gpu.host import DeviceContext
 # NuMojo
 # ===----------------------------------------------------------------------=== #
 from numojo.core.error import NumojoError
+
+
+def _has_nvidia_gpu() -> Bool:
+    comptime if has_accelerator():
+        return DeviceContext[].target.is_nvidia_gpu()
+    return False
+
+
+def _has_amd_gpu() -> Bool:
+    comptime if has_accelerator():
+        return DeviceContext[].target.is_amd_gpu()
+    return False
+
+
+def _has_apple_gpu() -> Bool:
+    comptime if has_accelerator():
+        return DeviceContext[].target.is_apple_gpu()
+    return False
 
 
 comptime cpu = Device.CPU
@@ -860,7 +878,7 @@ struct Device(
                 )
             )
 
-        if name == "cuda" and not CompilationTarget().is_nvidia_gpu():
+        if name == "cuda" and not _has_nvidia_gpu():
             raise Error(
                 NumojoError(
                     category="value",
@@ -871,7 +889,7 @@ struct Device(
                     location="Device.__init__",
                 )
             )
-        if name == "rocm" and not CompilationTarget().is_amd_gpu():
+        if name == "rocm" and not _has_amd_gpu():
             raise Error(
                 NumojoError(
                     category="value",
@@ -882,7 +900,7 @@ struct Device(
                     location="Device.__init__",
                 )
             )
-        if name == "mps" and not CompilationTarget().is_apple_gpu():
+        if name == "mps" and not _has_apple_gpu():
             raise Error(
                 NumojoError(
                     category="value",
@@ -1209,11 +1227,11 @@ struct Device(
             return True
         if self.type == "gpu":
             if self.name == "cuda":
-                return CompilationTarget().is_nvidia_gpu()
+                return _has_nvidia_gpu()
             elif self.name == "rocm":
-                return CompilationTarget().is_amd_gpu()
+                return _has_amd_gpu()
             elif self.name == "mps":
-                return CompilationTarget().is_apple_gpu()
+                return _has_apple_gpu()
         return False
 
     # ===----------------------------------------------------------------------=== #
@@ -1276,13 +1294,13 @@ struct Device(
             ```
         """
 
-        comptime if CompilationTarget().is_nvidia_gpu():
+        comptime if _has_nvidia_gpu():
             return "cuda"
 
-        comptime if CompilationTarget().is_amd_gpu():
+        comptime if _has_amd_gpu():
             return "rocm"
 
-        comptime if CompilationTarget().is_apple_gpu():
+        comptime if _has_apple_gpu():
             return "mps"
         else:
             raise NumojoError(
@@ -1315,20 +1333,18 @@ struct Device(
         var result: String = "\n"
         result += "  • " + String(Device.CPU) + " (Default CPU device)\n"
 
-        comptime if CompilationTarget().is_nvidia_gpu():
+        comptime if _has_nvidia_gpu():
             result += "  • " + String(Device.CUDA) + " (NVIDIA CUDA GPU)\n"
 
-        comptime if CompilationTarget().is_amd_gpu():
+        comptime if _has_amd_gpu():
             result += "  • " + String(Device.ROCM) + " (AMD ROCm GPU)\n"
 
-        comptime if CompilationTarget().is_apple_gpu():
+        comptime if _has_apple_gpu():
             result += "  • " + String(Device.MPS) + " (Apple Metal GPU)\n"
 
         # TODO: Check for single funcs to detect GPU.
         comptime if not (
-            CompilationTarget().is_nvidia_gpu()
-            or CompilationTarget().is_amd_gpu()
-            or CompilationTarget().is_apple_gpu()
+            _has_nvidia_gpu() or _has_amd_gpu() or _has_apple_gpu()
         ):
             result += "  (No GPU accelerators detected)"
 
@@ -1500,10 +1516,10 @@ def is_accelerator_available[device: Device]() -> Bool:
         return False
 
     comptime if device.name == "cuda":
-        return CompilationTarget().is_nvidia_gpu()
+        return _has_nvidia_gpu()
     elif device.name == "rocm":
-        return CompilationTarget().is_amd_gpu()
+        return _has_amd_gpu()
     elif device.name == "mps":
-        return CompilationTarget().is_apple_gpu()
+        return _has_apple_gpu()
     else:
         return False

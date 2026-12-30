@@ -708,9 +708,8 @@ struct DeviceStorage[dtype: DType, device: Device](Copyable, Movable):
     """Device (GPU) backing storage for `AcceleratorDataContainer`.
 
     Wraps a `DeviceBuffer[dtype]` obtained from a `DeviceContext`.
-    Copying a `DeviceStorage` copies the `DeviceBuffer` handle (the
-    runtime may share or duplicate the underlying allocation depending on
-    the GPU backend).
+    Copying a `DeviceStorage` deep-copies into a newly allocated buffer on the
+    same device context. Use `share()` for a shallow shared handle.
 
     Parameters:
         dtype: The element type stored in the buffer.
@@ -1013,8 +1012,8 @@ struct AcceleratorDataContainer[dtype: DType, device: Device = Device.CPU](
     Only the field corresponding to the active backend is populated;
     the other remains `None`.
 
-    Shallow copies (via `__copyinit__`) share the underlying allocation
-    and increment the reference count.  Use `.share()` for an explicit shared handle.
+    Copying via `__copyinit__` deep-copies the active backend storage.
+    Use `.share()` for a shallow shared handle.
 
     Parameters:
         dtype: The element type stored in the container.

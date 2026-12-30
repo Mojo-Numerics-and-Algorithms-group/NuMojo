@@ -2,7 +2,7 @@
 # Stdlib
 # ===----------------------------------------------------------------------=== #
 from std.memory.alloc import unsafe_alloc
-from std.sys.info import CompilationTarget
+from std.sys.info import has_accelerator
 from std.testing import TestSuite
 from std.testing.testing import assert_equal, assert_true
 
@@ -13,6 +13,7 @@ from numojo.core.accelerator.device import (
     Device,
     DeviceHandle,
     DeviceSpec,
+    is_accelerator_available,
 )
 
 
@@ -313,8 +314,23 @@ def test_device_spec_gpu_identity() raises:
     assert_equal(spec.backend_id(), 1, "cuda spec backend id")
 
 
+def test_accelerator_detection_matches_sys_info() raises:
+    """When `has_accelerator()` is True, at least one GPU backend is detected.
+    """
+    var detected = (
+        is_accelerator_available[Device.CUDA]()
+        or is_accelerator_available[Device.ROCM]()
+        or is_accelerator_available[Device.MPS]()
+    )
+    assert_equal(
+        detected,
+        has_accelerator(),
+        "is_accelerator_available matches std.sys.info.has_accelerator",
+    )
+
+
 def test_gpu_device_handle_when_available() raises:
-    comptime if CompilationTarget().is_nvidia_gpu():
+    comptime if is_accelerator_available[Device.CUDA]():
         var handle = DeviceHandle[Device.CUDA]()
         assert_true(handle.is_gpu(), "cuda handle is_gpu")
         assert_equal(
@@ -322,10 +338,10 @@ def test_gpu_device_handle_when_available() raises:
             "DeviceHandle(cuda:0, context=True)",
             "cuda handle string",
         )
-    elif CompilationTarget().is_amd_gpu():
+    elif is_accelerator_available[Device.ROCM]():
         var handle = DeviceHandle[Device.ROCM]()
         assert_true(handle.is_gpu(), "rocm handle is_gpu")
-    elif CompilationTarget().is_apple_gpu():
+    elif is_accelerator_available[Device.MPS]():
         var handle = DeviceHandle[Device.MPS]()
         assert_true(handle.is_gpu(), "mps handle is_gpu")
     else:
@@ -351,11 +367,11 @@ def _assert_shared_context_ordering[device: Device]() raises:
 
 def test_shared_gpu_context_when_available() raises:
     """Test that context copies submit to and synchronize the same queue."""
-    comptime if CompilationTarget().is_nvidia_gpu():
+    comptime if is_accelerator_available[Device.CUDA]():
         _assert_shared_context_ordering[Device.CUDA]()
-    elif CompilationTarget().is_amd_gpu():
+    elif is_accelerator_available[Device.ROCM]():
         _assert_shared_context_ordering[Device.ROCM]()
-    elif CompilationTarget().is_apple_gpu():
+    elif is_accelerator_available[Device.MPS]():
         _assert_shared_context_ordering[Device.MPS]()
     else:
         assert_true(True, "no gpu available; shared context test skipped")

@@ -25,14 +25,13 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # Stdlib
 # ===----------------------------------------------------------------------=== #
-from std.sys.info import CompilationTarget
 from std.testing import TestSuite
 from std.testing.testing import assert_equal, assert_true
 
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.accelerator.device import Device
+from numojo.core.accelerator.device import Device, is_accelerator_available
 from numojo.core.accelerator_ndarray import AcceleratorNDArray, full, zeros
 from numojo.core.layout.ndlayout import Shape
 
@@ -155,11 +154,11 @@ def _run_gpu_elementwise_op_test[device: Device]() raises:
 
 
 def test_elementwise_ops_gpu_match_cpu_when_available() raises:
-    comptime if CompilationTarget().is_nvidia_gpu():
+    comptime if is_accelerator_available[Device.CUDA]():
         _run_gpu_elementwise_op_test[Device.CUDA]()
-    elif CompilationTarget().is_amd_gpu():
+    elif is_accelerator_available[Device.ROCM]():
         _run_gpu_elementwise_op_test[Device.ROCM]()
-    elif CompilationTarget().is_apple_gpu():
+    elif is_accelerator_available[Device.MPS]():
         _run_gpu_elementwise_op_test[Device.MPS]()
     else:
         assert_true(True, "no gpu available; gpu binary op tests skipped")
@@ -184,11 +183,11 @@ def _run_gpu_sum_test[device: Device]() raises:
 
 
 def test_sum_gpu_matches_cpu_when_available() raises:
-    comptime if CompilationTarget().is_nvidia_gpu():
+    comptime if is_accelerator_available[Device.CUDA]():
         _run_gpu_sum_test[Device.CUDA]()
-    elif CompilationTarget().is_amd_gpu():
+    elif is_accelerator_available[Device.ROCM]():
         _run_gpu_sum_test[Device.ROCM]()
-    elif CompilationTarget().is_apple_gpu():
+    elif is_accelerator_available[Device.MPS]():
         _run_gpu_sum_test[Device.MPS]()
     else:
         assert_true(True, "no gpu available; gpu sum test skipped")
@@ -204,21 +203,49 @@ def _run_gpu_synchronize_test[device: Device]() raises:
 
 def test_synchronize_gpu_when_available() raises:
     """Test explicit array synchronization on the available GPU."""
-    comptime if CompilationTarget().is_nvidia_gpu():
+    comptime if is_accelerator_available[Device.CUDA]():
         _run_gpu_synchronize_test[Device.CUDA]()
-    elif CompilationTarget().is_amd_gpu():
+    elif is_accelerator_available[Device.ROCM]():
         _run_gpu_synchronize_test[Device.ROCM]()
-    elif CompilationTarget().is_apple_gpu():
+    elif is_accelerator_available[Device.MPS]():
         _run_gpu_synchronize_test[Device.MPS]()
     else:
         assert_true(True, "no gpu available; synchronize test skipped")
 
 
+def _run_gpu_copy_independence_test[device: Device]() raises:
+    """Test that copying a GPU array allocates independent device storage."""
+    var host = full[DType.float32, Device.CPU](Shape([4]), 2.0)
+    var original = host.to[device]()
+    var copied = original.copy()
+    original._buf.device_storage.unsafe_value().buffer.enqueue_fill(9.0)
+    original.synchronize()
+    var original_host = original.to_host()
+    var copied_host = copied.to_host()
+    for i in range(4):
+        assert_equal(
+            original_host.item(i), 9.0, "gpu original mutated in place"
+        )
+        assert_equal(copied_host.item(i), 2.0, "gpu copy remains independent")
+
+
+def test_copy_gpu_independence_when_available() raises:
+    """Test that GPU array copy does not alias the original buffer."""
+    comptime if is_accelerator_available[Device.CUDA]():
+        _run_gpu_copy_independence_test[Device.CUDA]()
+    elif is_accelerator_available[Device.ROCM]():
+        _run_gpu_copy_independence_test[Device.ROCM]()
+    elif is_accelerator_available[Device.MPS]():
+        _run_gpu_copy_independence_test[Device.MPS]()
+    else:
+        assert_true(True, "no gpu available; gpu copy test skipped")
+
+
 def main() raises:
     if (
-        CompilationTarget().is_nvidia_gpu()
-        or CompilationTarget().is_amd_gpu()
-        or CompilationTarget().is_apple_gpu()
+        is_accelerator_available[Device.CUDA]()
+        or is_accelerator_available[Device.ROCM]()
+        or is_accelerator_available[Device.MPS]()
     ):
         TestSuite.discover_tests[__functions_in_module()]().run()
     else:

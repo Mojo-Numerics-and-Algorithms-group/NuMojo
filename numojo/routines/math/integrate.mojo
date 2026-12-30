@@ -19,7 +19,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.indexing.item import Item
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
@@ -102,12 +102,8 @@ def trapezoid[
     var flat_y = ravel(y)
     var flat_x = ravel(x)
     if flat_x.size != flat_y.size:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`x` must be the same length as `y`.",
-                location="trapezoid",
-            )
+        raise NumojoError.shape(
+            "`x` must be the same length as `y`.", location="trapezoid"
         )
 
     var total = Scalar[returned_dtype](0)
@@ -228,12 +224,8 @@ def cumtrapz[
     var flat_y = ravel(y)
     var flat_x = ravel(x)
     if flat_x.size != flat_y.size:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`x` must be the same length as `y`.",
-                location="cumtrapz",
-            )
+        raise NumojoError.shape(
+            "`x` must be the same length as `y`.", location="cumtrapz"
         )
 
     var n_steps = max(flat_y.size - 1, 0)

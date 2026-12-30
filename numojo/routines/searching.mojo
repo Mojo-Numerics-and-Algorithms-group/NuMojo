@@ -23,7 +23,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import NDArrayShape
 from numojo.core.ndarray import NDArray
 from numojo.routines.creation import zeros
@@ -61,12 +61,8 @@ def argmax_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
     """
 
     if a.size == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Cannot apply `argmax` to an empty array.",
-                location="argmax",
-            )
+        raise NumojoError.value(
+            "Cannot apply `argmax` to an empty array.", location="argmax"
         )
 
     if not a.is_c_contiguous():
@@ -115,12 +111,8 @@ def argmin_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
     """
 
     if a.size == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Cannot apply `argmin` to an empty array.",
-                location="argmin",
-            )
+        raise NumojoError.value(
+            "Cannot apply `argmin` to an empty array.", location="argmin"
         )
 
     if not a.is_c_contiguous():
@@ -207,14 +199,12 @@ def argmax[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `argmax`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="argmax",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `argmax`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="argmax",
         )
 
     return apply_along_axis_reduce_to_int[dtype, func1d=argmax_1d](
@@ -290,14 +280,12 @@ def argmin[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `argmin`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="argmin",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `argmin`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="argmin",
         )
 
     return apply_along_axis_reduce_to_int[dtype, func1d=argmin_1d](
@@ -369,25 +357,20 @@ def count_nonzero[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `count_nonzero`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="count_nonzero",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `count_nonzero`: Axis {axis} not in bound"
+                t" [-{a.ndim}, {a.ndim})"
+            ),
+            location="count_nonzero",
         )
     if a.ndim == 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "Cannot use axis with 1D array. Call `count_nonzero(a)`"
-                    " without axis, or reshape a to 2D or higher."
-                ),
-                location="count_nonzero",
-            )
+        raise NumojoError.shape(
+            String(
+                "Cannot use axis with 1D array. Call `count_nonzero(a)`"
+                " without axis, or reshape a to 2D or higher."
+            ),
+            location="count_nonzero",
         )
 
     var result_shape: List[Int] = List[Int]()

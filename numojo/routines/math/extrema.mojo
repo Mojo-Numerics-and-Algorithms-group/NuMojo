@@ -32,7 +32,7 @@ from std.math import max as builtin_max
 from std.math import min as builtin_min
 from std.sys import simd_width_of
 
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.routines import HostExecutor
 from numojo.routines.creation import full
@@ -80,14 +80,9 @@ def extrema_1d[
 
     if a.size == 0:
         comptime operation = "max" if is_max else "min"
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Cannot apply `", operation, "` to an empty array."
-                ),
-                location=operation,
-            )
+        raise NumojoError.value(
+            String("Cannot apply `", operation, "` to an empty array."),
+            location=operation,
         )
 
     if not a.is_c_contiguous():
@@ -207,14 +202,9 @@ def max[dtype: DType](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `max`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="max",
-            )
+        raise NumojoError.index(
+            t"Error in `max`: Axis {axis} not in bound [-{a.ndim}, {a.ndim})",
+            location="max",
         )
 
     return apply_along_axis_reduce[dtype, func1d=extrema_1d_max](
@@ -282,14 +272,9 @@ def min[dtype: DType](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `min`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="min",
-            )
+        raise NumojoError.index(
+            t"Error in `min`: Axis {axis} not in bound [-{a.ndim}, {a.ndim})",
+            location="min",
         )
 
     return apply_along_axis_reduce[func1d=extrema_1d[is_max=False]](

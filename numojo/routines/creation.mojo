@@ -69,7 +69,7 @@ from std.sys import simd_width_of
 from numojo.core.complex.complex_ndarray import ComplexNDArray
 from numojo.core.complex.complex_simd import ComplexSIMD
 from numojo.core.dtype.complex_dtype import ComplexDType
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import Flags, NDArrayShape, NDLayout
 from numojo.core.layout.ndstrides import NDArrayStrides
 from numojo.core.memory import DataContainer
@@ -193,14 +193,12 @@ def arange[
     var num_re: Int = ((stop.re - start.re) / step.re).__int__()
     var num_im: Int = ((stop.im - start.im) / step.im).__int__()
     if num_re != num_im:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Number of real and imaginary parts are not equal {} != {}"
-                ).format(num_re, num_im),
-                location="arange",
-            )
+        raise NumojoError.value(
+            (
+                t"Number of real and imaginary parts are not equal {num_re} !="
+                t" {num_im}"
+            ),
+            location="arange",
         )
     var result: ComplexNDArray[cdtype] = ComplexNDArray[cdtype](Shape(num_re))
     for idx in range(num_re):
@@ -253,14 +251,12 @@ def arange[
     var size_re = Int(stop.re)
     var size_im = Int(stop.im)
     if size_re != size_im:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Number of real and imaginary parts are not equal {} != {}"
-                ).format(size_re, size_im),
-                location="arange",
-            )
+        raise NumojoError.value(
+            (
+                t"Number of real and imaginary parts are not equal {size_re} !="
+                t" {size_im}"
+            ),
+            location="arange",
         )
 
     var result: ComplexNDArray[cdtype] = ComplexNDArray[cdtype](Shape(size_re))
@@ -2369,12 +2365,8 @@ def diag[
                 )
         return result^
     else:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="Arrays bigger than 2D are not supported.",
-                location="diag",
-            )
+        raise NumojoError.shape(
+            "Arrays bigger than 2D are not supported.", location="diag"
         )
 
 
@@ -2640,15 +2632,9 @@ def tril[
                         Scalar[dtype](0),
                     )
     else:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Arrays smaller than 2D are not supported for this"
-                    " operation."
-                ),
-                location="triu",
-            )
+        raise NumojoError.shape(
+            "Arrays smaller than 2D are not supported for this operation.",
+            location="triu",
         )
     return result^
 
@@ -2747,15 +2733,9 @@ def triu[
                         Scalar[dtype](0),
                     )
     else:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Arrays smaller than 2D are not supported for this"
-                    " operation."
-                ),
-                location="tril",
-            )
+        raise NumojoError.shape(
+            "Arrays smaller than 2D are not supported for this operation.",
+            location="tril",
         )
     return result^
 
@@ -2838,13 +2818,7 @@ def vander[
         ```
     """
     if x.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="x must be a 1-D array.",
-                location="vander",
-            )
-        )
+        raise NumojoError.shape("x must be a 1-D array.", location="vander")
 
     var n_rows = x.size
     var n_cols = N.value() if N else n_rows
@@ -2897,13 +2871,7 @@ def vander[
         ```
     """
     if x.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="x must be a 1-D array.",
-                location="vander",
-            )
-        )
+        raise NumojoError.shape("x must be a 1-D array.", location="vander")
 
     var n_rows = x.size
     var n_cols = N.value() if N else n_rows
@@ -3318,15 +3286,12 @@ def array[
     for i in range(len(shape)):
         size = size * shape[i]
     if len(data) != size:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Error in array: Real and imaginary data must have the same"
-                    " length!"
-                ),
-                location="array",
-            )
+        raise NumojoError.shape(
+            (
+                "Error in array: Real and imaginary data must have the same"
+                " length!"
+            ),
+            location="array",
         )
     var A = ComplexNDArray[cdtype](shape=shape, order=order)
     for i in range(A.size):
@@ -3460,15 +3425,9 @@ def array[
     var len = Int(len(real.shape))
     var shape: List[Int] = List[Int]()
     if real.shape != imag.shape:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Error in array: Real and imaginary data must have the same"
-                    " shape!"
-                ),
-                location="array",
-            )
+        raise NumojoError.shape(
+            "Error in array: Real and imaginary data must have the same shape!",
+            location="array",
         )
     for i in range(len):
         if Int(py=real.shape[i]) == 1:
@@ -3560,21 +3519,13 @@ def meshgrid[
     """
     var n: Int = len(arrays)
     if n < 2:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="meshgrid requires at least two input arrays.",
-                location="meshgrid",
-            )
+        raise NumojoError.value(
+            "meshgrid requires at least two input arrays.", location="meshgrid"
         )
     for i in range(len(arrays)):
         if arrays[i].ndim != 1:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="meshgrid only supports 1-D input arrays.",
-                    location="meshgrid",
-                )
+            raise NumojoError.value(
+                "meshgrid only supports 1-D input arrays.", location="meshgrid"
             )
 
     var grids: List[NDArray[dtype]] = List[NDArray[dtype]](capacity=n)

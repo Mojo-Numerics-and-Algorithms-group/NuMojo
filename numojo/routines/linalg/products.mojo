@@ -47,7 +47,7 @@ from max.algorithm import parallelize
 # ===----------------------------------------------------------------------=== #
 # numojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.layout import NDArrayShape
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
@@ -197,26 +197,15 @@ def _normalize_vector_axis(
         NumojoError: If the input is 0-D or the axis is out of bounds.
     """
     if ndim == 0:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "Vector products require arrays with at least one"
-                    " dimension."
-                ),
-                location=location,
-            )
+        raise NumojoError.shape(
+            "Vector products require arrays with at least one dimension.",
+            location=location,
         )
     var normalized = axis + ndim if axis < 0 else axis
     if normalized < 0 or normalized >= ndim:
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String("Axis {} is out of bounds for rank {}.").format(
-                    axis, ndim
-                ),
-                location=location,
-            )
+        raise NumojoError.index(
+            t"Axis {axis} is out of bounds for rank {ndim}.",
+            location=location,
         )
     return normalized
 
@@ -300,17 +289,12 @@ def cross[
         )
         return array3^
     else:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "resultross product is not supported for arrays of shape "
-                )
-                + array1.shape.__str__()
-                + " and "
-                + array2.shape.__str__(),
-                location="cross",
-            )
+        raise NumojoError.shape(
+            "resultross product is not supported for arrays of shape "
+            + array1.shape.__str__()
+            + " and "
+            + array2.shape.__str__(),
+            location="cross",
         )
 
 
@@ -359,12 +343,8 @@ def dot[
 
     if array1.ndim == array2.ndim == 1:
         if array1.size != array2.size:
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message="dot requires vectors with the same length.",
-                    location="dot",
-                )
+            raise NumojoError.shape(
+                "dot requires vectors with the same length.", location="dot"
             )
         comptime width = simd_width_of[dtype]()
         var accumulator = SIMD[dtype, width](0)
@@ -384,14 +364,9 @@ def dot[
         return _0darray(val=result)
     if array1.ndim <= 2 and array2.ndim <= 2:
         return matmul(array1, array2)
-    raise Error(
-        NumojoError(
-            category="shape",
-            message=(
-                "dot currently supports arrays with at most two dimensions."
-            ),
-            location="dot",
-        )
+    raise NumojoError.shape(
+        "dot currently supports arrays with at most two dimensions.",
+        location="dot",
     )
 
 
@@ -454,15 +429,12 @@ def inner[
 
     var contract_size = array1.shape[array1.ndim - 1]
     if contract_size != array2.shape[array2.ndim - 1]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "inner requires equal final dimensions, but received {}"
-                    " and {}."
-                ).format(contract_size, array2.shape[array2.ndim - 1]),
-                location="inner",
-            )
+        raise NumojoError.shape(
+            (
+                t"inner requires equal final dimensions, but received"
+                t" {contract_size} and {array2.shape[array2.ndim - 1]}."
+            ),
+            location="inner",
         )
 
     for i in range(array1.ndim - 1):
@@ -524,15 +496,12 @@ def vdot[
         ```
     """
     if array1.size != array2.size:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "vdot requires equal element counts, but received {}"
-                    " and {}."
-                ).format(array1.size, array2.size),
-                location="vdot",
-            )
+        raise NumojoError.shape(
+            (
+                t"vdot requires equal element counts, but received"
+                t" {array1.size} and {array2.size}."
+            ),
+            location="vdot",
         )
     if array1.size == 0:
         return _0darray[dtype](0)
@@ -587,15 +556,12 @@ def vecdot[
     var axis2 = _normalize_vector_axis(axis, array2.ndim, "vecdot")
     var contract_size = array1.shape[axis1]
     if contract_size != array2.shape[axis2]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "vecdot requires equal vector lengths, but received {}"
-                    " and {}."
-                ).format(contract_size, array2.shape[axis2]),
-                location="vecdot",
-            )
+        raise NumojoError.shape(
+            (
+                t"vecdot requires equal vector lengths, but received"
+                t" {contract_size} and {array2.shape[axis2]}."
+            ),
+            location="vecdot",
         )
 
     var batch1 = _shape_without_axis(array1.shape, axis1)
@@ -657,25 +623,18 @@ def matvec[
         ```
     """
     if matrix.ndim < 2 or vector.ndim < 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="matvec requires a matrix and a vector.",
-                location="matvec",
-            )
+        raise NumojoError.shape(
+            "matvec requires a matrix and a vector.", location="matvec"
         )
     var rows = matrix.shape[matrix.ndim - 2]
     var contract_size = matrix.shape[matrix.ndim - 1]
     if contract_size != vector.shape[vector.ndim - 1]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "matvec requires equal contraction dimensions, but received"
-                    " {} and {}."
-                ).format(contract_size, vector.shape[vector.ndim - 1]),
-                location="matvec",
-            )
+        raise NumojoError.shape(
+            (
+                t"matvec requires equal contraction dimensions, but received"
+                t" {contract_size} and {vector.shape[vector.ndim - 1]}."
+            ),
+            location="matvec",
         )
 
     var matrix_batch = _leading_shape(matrix.shape, 2)
@@ -758,24 +717,17 @@ def vecmat[
         ```
     """
     if vector.ndim < 1 or matrix.ndim < 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="vecmat requires a vector and a matrix.",
-                location="vecmat",
-            )
+        raise NumojoError.shape(
+            "vecmat requires a vector and a matrix.", location="vecmat"
         )
     var contract_size = vector.shape[vector.ndim - 1]
     if contract_size != matrix.shape[matrix.ndim - 2]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "vecmat requires equal contraction dimensions, but received"
-                    " {} and {}."
-                ).format(contract_size, matrix.shape[matrix.ndim - 2]),
-                location="vecmat",
-            )
+        raise NumojoError.shape(
+            (
+                t"vecmat requires equal contraction dimensions, but received"
+                t" {contract_size} and {matrix.shape[matrix.ndim - 2]}."
+            ),
+            location="vecmat",
         )
     var columns = matrix.shape[matrix.ndim - 1]
 
@@ -958,23 +910,17 @@ def matmul_1darray[
     var result = NDArray[dtype](Shape(1, 1))
 
     if A.ndim * B.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="The dimensions of the arrays should be 1.",
-                location="matmul_1darray",
-            )
+        raise NumojoError.shape(
+            "The dimensions of the arrays should be 1.",
+            location="matmul_1darray",
         )
     elif A.size != B.size:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "matmul: a mismatch in core dimension 0: "
-                    "size {} is different from {}"
-                ).format(A.size, B.size),
-                location="matmul_1darray",
-            )
+        raise NumojoError.shape(
+            (
+                t"matmul: a mismatch in core dimension 0: size {A.size} is"
+                t" different from {B.size}"
+            ),
+            location="matmul_1darray",
         )
     else:
         result.unsafe_set(0, sum(A * B))
@@ -1056,25 +1002,21 @@ def matmul_2darray[
         return res.reshape(Shape(A.shape[0]))
 
     if (A.ndim == 1) or (B.ndim == 1):
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "matmul: a mismatch in shapes: {} is different from {}"
-                ).format(A.shape[-1], B.shape[0]),
-                location="matmul_2darray",
-            )
+        raise NumojoError.shape(
+            (
+                t"matmul: a mismatch in shapes: {A.shape[-1]} is different from"
+                t" {B.shape[0]}"
+            ),
+            location="matmul_2darray",
         )
 
     if A.shape[1] != B.shape[0]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "matmul: a mismatch in shapes: {} is different from {}"
-                ).format(A.shape[1], B.shape[0]),
-                location="matmul_2darray",
-            )
+        raise NumojoError.shape(
+            (
+                t"matmul: a mismatch in shapes: {A.shape[1]} is different from"
+                t" {B.shape[0]}"
+            ),
+            location="matmul_2darray",
         )
 
     var result: NDArray[dtype] = zeros[dtype](Shape(A.shape[0], B.shape[1]))
@@ -1163,37 +1105,27 @@ def matmul[
         return matmul_2darray(A, B)
 
     if A.ndim != B.ndim:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "matmul: dimension {} is different from {}"
-                ).format(A.ndim, B.ndim),
-                location="matmul",
-            )
+        raise NumojoError.shape(
+            t"matmul: dimension {A.ndim} is different from {B.ndim}",
+            location="matmul",
         )
 
     for i in range(A.ndim - 2):
         if A.shape[i] != B.shape[i]:
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message=String(
-                        "matmul: {}-th dimensions mismatch: {} vs {}"
-                    ).format(A.shape[i], B.shape[i]),
-                    location="matmul",
-                )
+            raise NumojoError.shape(
+                String("matmul: {}-th dimensions mismatch: {} vs {}").format(
+                    A.shape[i], B.shape[i]
+                ),
+                location="matmul",
             )
 
     if A.shape[-1] != B.shape[-2]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "matmul: a mismatch in shapes: {} is different from {}"
-                ).format(A.shape[-1], B.shape[-2]),
-                location="matmul",
-            )
+        raise NumojoError.shape(
+            (
+                t"matmul: a mismatch in shapes: {A.shape[-1]} is different from"
+                t" {B.shape[-2]}"
+            ),
+            location="matmul",
         )
 
     var shape_as_list = List[Int]()
@@ -1284,13 +1216,7 @@ def matmul_naive[
                         val=result.load(m, n) + A.load(m, k) * B.load(k, n),
                     )
     else:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="Invalid shape for B",
-                location="matmul_naive",
-            )
-        )
+        raise NumojoError.shape("Invalid shape for B", location="matmul_naive")
 
     return result^
 
@@ -1473,15 +1399,12 @@ def tensordot[
     """
 
     if len(axes_a) != len(axes_b):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "tensordot: `axes_a` (len {}) and `axes_b` (len {}) must"
-                    " have the same length"
-                ).format(len(axes_a), len(axes_b)),
-                location="tensordot",
-            )
+        raise NumojoError.value(
+            (
+                t"tensordot: `axes_a` (len {len(axes_a)}) and `axes_b` (len"
+                t" {len(axes_b)}) must have the same length"
+            ),
+            location="tensordot",
         )
 
     var norm_axes_a = List[Int]()
@@ -1493,20 +1416,13 @@ def tensordot[
 
     for i in range(len(norm_axes_a)):
         if A.shape[norm_axes_a[i]] != B.shape[norm_axes_b[i]]:
-            raise Error(
-                NumojoError(
-                    category="shape",
-                    message=String(
-                        "tensordot: shape mismatch on paired axes {} (size"
-                        " {}) and {} (size {})"
-                    ).format(
-                        norm_axes_a[i],
-                        A.shape[norm_axes_a[i]],
-                        norm_axes_b[i],
-                        B.shape[norm_axes_b[i]],
-                    ),
-                    location="tensordot",
-                )
+            raise NumojoError.shape(
+                (
+                    t"tensordot: shape mismatch on paired axes"
+                    t" {norm_axes_a[i]} (size {A.shape[norm_axes_a[i]]}) and"
+                    t" {norm_axes_b[i]} (size {B.shape[norm_axes_b[i]]})"
+                ),
+                location="tensordot",
             )
 
     var notin_a = List[Int]()

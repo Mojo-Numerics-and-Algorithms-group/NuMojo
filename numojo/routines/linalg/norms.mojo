@@ -27,7 +27,7 @@ from std.utils.numerics import inf, neg_inf
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
 from numojo.routines.creation import _0darray
@@ -68,21 +68,9 @@ def det[dtype: DType](A: NDArray[dtype]) raises -> Scalar[dtype]:
     """
 
     if A.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String("Array must be 2d."),
-                location="det",
-            )
-        )
+        raise NumojoError.shape(String("Array must be 2d."), location="det")
     if A.shape[0] != A.shape[1]:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String("Array is not square."),
-                location="det",
-            )
-        )
+        raise NumojoError.shape(String("Array is not square."), location="det")
 
     var det_L: Scalar[dtype] = 1
     var det_U: Scalar[dtype] = 1
@@ -142,20 +130,13 @@ def trace[
         return trace(array.contiguous(), offset, axis1, axis2)
 
     if array.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="Trace is currently only supported for 2D arrays",
-                location="trace",
-            )
+        raise NumojoError.shape(
+            "Trace is currently only supported for 2D arrays", location="trace"
         )
     if axis1 > array.ndim - 1 or axis2 > array.ndim - 1:
-        raise Error(
-            NumojoError(
-                category="index",
-                message="axis cannot be greater than the rank of the array",
-                location="trace",
-            )
+        raise NumojoError.index(
+            "axis cannot be greater than the rank of the array",
+            location="trace",
         )
     var result: Scalar[dtype] = 0
     var rows = array.shape[0]
@@ -285,15 +266,12 @@ def _matrix_norm[
         var s = svd(x)[1].copy()
         return s.item(0)
 
-    raise Error(
-        NumojoError(
-            category="value",
-            message=String(
-                "Unsupported matrix `ord`. Supported values are 1, -1,"
-                " 2, inf, -inf, or no `ord` (Frobenius norm)."
-            ),
-            location="norm",
-        )
+    raise NumojoError.value(
+        String(
+            "Unsupported matrix `ord`. Supported values are 1, -1,"
+            " 2, inf, -inf, or no `ord` (Frobenius norm)."
+        ),
+        location="norm",
     )
 
 
@@ -344,12 +322,7 @@ def norm[
     elif x.ndim == 2:
         return _matrix_norm(x, ord)
     else:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=String(
-                    "`norm` is only supported for 1-D and 2-D arrays."
-                ),
-                location="norm",
-            )
+        raise NumojoError.shape(
+            String("`norm` is only supported for 1-D and 2-D arrays."),
+            location="norm",
         )

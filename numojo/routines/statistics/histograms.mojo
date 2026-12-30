@@ -23,7 +23,7 @@ Exports
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.indexing.item import Item
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
@@ -67,24 +67,18 @@ def bincount[
     """
 
     if x.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`bincount` only supports 1-dimensional arrays.",
-                location="bincount",
-            )
+        raise NumojoError.shape(
+            "`bincount` only supports 1-dimensional arrays.",
+            location="bincount",
         )
 
     var n = minlength
     if x.size > 0:
         var x_max = Int(array_max(x))
         if x_max < 0:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="`bincount` does not support negative values.",
-                    location="bincount",
-                )
+            raise NumojoError.value(
+                "`bincount` does not support negative values.",
+                location="bincount",
             )
         n = max(n, x_max + 1)
 
@@ -92,12 +86,9 @@ def bincount[
     for i in range(x.size):
         var val = Int(x.item(i))
         if val < 0:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="`bincount` does not support negative values.",
-                    location="bincount",
-                )
+            raise NumojoError.value(
+                "`bincount` does not support negative values.",
+                location="bincount",
             )
         counts[Item(val)] = counts.item(val) + 1
 
@@ -145,32 +136,22 @@ def bincount[
     """
 
     if x.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`bincount` only supports 1-dimensional arrays.",
-                location="bincount",
-            )
+        raise NumojoError.shape(
+            "`bincount` only supports 1-dimensional arrays.",
+            location="bincount",
         )
     if weights.size != x.size:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`weights` must be the same length as `x`.",
-                location="bincount",
-            )
+        raise NumojoError.shape(
+            "`weights` must be the same length as `x`.", location="bincount"
         )
 
     var n = minlength
     if x.size > 0:
         var x_max = Int(array_max(x))
         if x_max < 0:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="`bincount` does not support negative values.",
-                    location="bincount",
-                )
+            raise NumojoError.value(
+                "`bincount` does not support negative values.",
+                location="bincount",
             )
         n = max(n, x_max + 1)
 
@@ -178,12 +159,9 @@ def bincount[
     for i in range(x.size):
         var val = Int(x.item(i))
         if val < 0:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="`bincount` does not support negative values.",
-                    location="bincount",
-                )
+            raise NumojoError.value(
+                "`bincount` does not support negative values.",
+                location="bincount",
             )
         out[Item(val)] = out.item(val) + weights.item(i)
 
@@ -230,12 +208,8 @@ def histogram[
     """
 
     if bins <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`bins` must be a positive integer.",
-                location="histogram",
-            )
+        raise NumojoError.value(
+            "`bins` must be a positive integer.", location="histogram"
         )
 
     var lo: Scalar[returned_dtype]
@@ -302,20 +276,12 @@ def histogram[
     """
 
     if bins <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`bins` must be a positive integer.",
-                location="histogram",
-            )
+        raise NumojoError.value(
+            "`bins` must be a positive integer.", location="histogram"
         )
     if range_lo >= range_hi:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`range_lo` must be smaller than `range_hi`.",
-                location="histogram",
-            )
+        raise NumojoError.value(
+            "`range_lo` must be smaller than `range_hi`.", location="histogram"
         )
 
     var width = (range_hi - range_lo) / Scalar[returned_dtype](bins)
@@ -375,12 +341,8 @@ def histogram_bin_edges[
     """
 
     if bins <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`bins` must be a positive integer.",
-                location="histogram_bin_edges",
-            )
+        raise NumojoError.value(
+            "`bins` must be a positive integer.", location="histogram_bin_edges"
         )
 
     var lo: Scalar[returned_dtype]
@@ -441,20 +403,13 @@ def histogram_bin_edges[
     """
 
     if bins <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`bins` must be a positive integer.",
-                location="histogram_bin_edges",
-            )
+        raise NumojoError.value(
+            "`bins` must be a positive integer.", location="histogram_bin_edges"
         )
     if range_lo >= range_hi:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`range_lo` must be smaller than `range_hi`.",
-                location="histogram_bin_edges",
-            )
+        raise NumojoError.value(
+            "`range_lo` must be smaller than `range_hi`.",
+            location="histogram_bin_edges",
         )
 
     var width = (range_hi - range_lo) / Scalar[returned_dtype](bins)
@@ -508,20 +463,12 @@ def histogram2d[
     """
 
     if x.size != y.size:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`x` and `y` must be the same size.",
-                location="histogram2d",
-            )
+        raise NumojoError.shape(
+            "`x` and `y` must be the same size.", location="histogram2d"
         )
     if bins <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`bins` must be a positive integer.",
-                location="histogram2d",
-            )
+        raise NumojoError.value(
+            "`bins` must be a positive integer.", location="histogram2d"
         )
 
     var xlo: Scalar[returned_dtype]
@@ -614,23 +561,16 @@ def histogramdd[
     """
 
     if sample.ndim != 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message=(
-                    "`sample` must be a 2-dimensional array of shape"
-                    " (n_points, n_dims)."
-                ),
-                location="histogramdd",
-            )
+        raise NumojoError.shape(
+            (
+                "`sample` must be a 2-dimensional array of shape"
+                " (n_points, n_dims)."
+            ),
+            location="histogramdd",
         )
     if bins <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`bins` must be a positive integer.",
-                location="histogramdd",
-            )
+        raise NumojoError.value(
+            "`bins` must be a positive integer.", location="histogramdd"
         )
 
     var n = sample.shape[0]
@@ -733,12 +673,9 @@ def digitize[
     """
 
     if bins.ndim != 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="`digitize` requires `bins` to be 1-dimensional.",
-                location="digitize",
-            )
+        raise NumojoError.shape(
+            "`digitize` requires `bins` to be 1-dimensional.",
+            location="digitize",
         )
 
     var bins_c = bins.contiguous()

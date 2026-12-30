@@ -43,7 +43,7 @@ from std.sys import simd_width_of
 # ===----------------------------------------------------------------------=== #
 from numojo.core.complex import ComplexNDArray
 from numojo.core.dtype.complex_dtype import ComplexDType
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.indexing import TraverseMethods
 from numojo.core.indexing.utility import _list_of_flipped_range
 from numojo.core.layout import NDArrayShape, NDArrayStrides
@@ -73,11 +73,8 @@ def copyto[dtype: DType](mut dst: NDArray[dtype], src: NDArray[dtype]) raises:
         `copyto(destination, source)` copies every value into `destination`.
     """
     if dst.size != src.size:
-        raise NumojoError(
-            category="value",
-            message=(
-                t"`copyto`: size mismatch (dst: {dst.size}, src: {src.size})."
-            ),
+        raise NumojoError.value(
+            t"`copyto`: size mismatch (dst: {dst.size}, src: {src.size}).",
             location="copyto()",
         )
 
@@ -331,12 +328,9 @@ def reshape[
         ```
     """
     if A.size != shape.size():
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="Cannot reshape: Number of elements do not match.",
-                location="reshape",
-            )
+        raise NumojoError.shape(
+            "Cannot reshape: Number of elements do not match.",
+            location="reshape",
         )
 
     # View safety guard: ensure input is C-contiguous before memcpy.
@@ -405,14 +399,9 @@ def ravel[
     elif order == "F":
         axis = 0
     else:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "\nError in `ravel()`: Invalid order: {}"
-                ).format(order),
-                location="ravel",
-            )
+        raise NumojoError.value(
+            t"\nError in `ravel()`: Invalid order: {order}",
+            location="ravel",
         )
     if a.size == 0:
         return NDArray[dtype](Shape(0))
@@ -468,14 +457,12 @@ def expand_dims[
     if normalized_axis < 0:
         normalized_axis += result_ndim
     if (normalized_axis < 0) or (normalized_axis >= result_ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis, -result_ndim, result_ndim),
-                location="expand_dims",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis}, expected {-result_ndim} <="
+                t" axis < {result_ndim}."
+            ),
+            location="expand_dims",
         )
 
     var new_shape = List[Int]()
@@ -666,27 +653,22 @@ def transpose[
         ```
     """
     if len(axes) != A.ndim:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Length of `axes` ({}) does not match `ndim` of array ({})"
-                ).format(len(axes), A.ndim),
-                location="transpose",
-            )
+        raise NumojoError.value(
+            (
+                t"Length of `axes` ({len(axes)}) does not match `ndim` of array"
+                t" ({A.ndim})"
+            ),
+            location="transpose",
         )
 
     for i in range(A.ndim):
         if i not in axes:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=String(
-                        "`axes` is not a valid permutation of axes of the"
-                        " array. It does not contain index {}"
-                    ).format(i),
-                    location="transpose",
-                )
+            raise NumojoError.value(
+                (
+                    t"`axes` is not a valid permutation of axes of the array."
+                    t" It does not contain index {i}"
+                ),
+                location="transpose",
             )
 
     # View safety guard: ensure input is C-contiguous.
@@ -805,24 +787,20 @@ def swapaxes[
     if ax2 < 0:
         ax2 += A.ndim
     if (ax1 < 0) or (ax1 >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis1 out of range: got {}, expected {} <= axis1 < {}."
-                ).format(axis1, -A.ndim, A.ndim),
-                location="swapaxes",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis1 out of range: got {axis1}, expected {-A.ndim} <= axis1"
+                t" < {A.ndim}."
+            ),
+            location="swapaxes",
         )
     if (ax2 < 0) or (ax2 >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis2 out of range: got {}, expected {} <= axis2 < {}."
-                ).format(axis2, -A.ndim, A.ndim),
-                location="swapaxes",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis2 out of range: got {axis2}, expected {-A.ndim} <= axis2"
+                t" < {A.ndim}."
+            ),
+            location="swapaxes",
         )
 
     var axes = List[Int]()
@@ -846,23 +824,17 @@ def _normalize_axis_list(
         if ax < 0:
             ax += ndim
         if (ax < 0) or (ax >= ndim):
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message=String(
-                        "{}: axis out of range: got {}, expected {} <= axis"
-                        " < {}."
-                    ).format(name, axis[i], -ndim, ndim),
-                    location=location,
-                )
+            raise NumojoError.index(
+                (
+                    t"{name}: axis out of range: got {axis[i]}, expected"
+                    t" {-ndim} <= axis < {ndim}."
+                ),
+                location=location,
             )
         if ax in normalized:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=String("{}: repeated axis {}.").format(name, ax),
-                    location=location,
-                )
+            raise NumojoError.value(
+                t"{name}: repeated axis {ax}.",
+                location=location,
             )
         normalized.append(ax)
     return normalized^
@@ -904,15 +876,13 @@ def moveaxis[
         ```
     """
     if len(source) != len(destination):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`source` ({} elements) and `destination` ({} elements)"
-                    " must have the same number of elements."
-                ).format(len(source), len(destination)),
-                location="moveaxis",
-            )
+        raise NumojoError.value(
+            (
+                t"`source` ({len(source)} elements) and `destination`"
+                t" ({len(destination)} elements) must have the same number of"
+                t" elements."
+            ),
+            location="moveaxis",
         )
 
     var norm_source = _normalize_axis_list(source, A.ndim, "source", "moveaxis")
@@ -1039,14 +1009,9 @@ def matrix_transpose[dtype: DType](a: NDArray[dtype]) raises -> NDArray[dtype]:
         ```
     """
     if a.ndim < 2:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "matrix_transpose requires an array of at least rank 2."
-                ),
-                location="matrix_transpose",
-            )
+        raise NumojoError.value(
+            "matrix_transpose requires an array of at least rank 2.",
+            location="matrix_transpose",
         )
 
     var axes = List[Int]()
@@ -1084,15 +1049,12 @@ def _squeeze_axes[
         for i in range(len(normalized_axes)):
             var axis = normalized_axes[i]
             if a.shape[axis] != 1:
-                raise Error(
-                    NumojoError(
-                        category="shape",
-                        message=String(
-                            "Cannot squeeze axis {} with size {}; expected"
-                            " size 1."
-                        ).format(axis, a.shape[axis]),
-                        location="squeeze",
-                    )
+                raise NumojoError.shape(
+                    (
+                        t"Cannot squeeze axis {axis} with size {a.shape[axis]};"
+                        t" expected size 1."
+                    ),
+                    location="squeeze",
                 )
 
     var output_ndim = a.ndim
@@ -1270,14 +1232,9 @@ def broadcast_to[
         ```
     """
     if a.shape.ndim > shape.ndim:
-        raise Error(
-            NumojoError(
-                category="broadcast",
-                message=String("Cannot broadcast shape {} to shape {}!").format(
-                    a.shape, shape
-                ),
-                location="broadcast_to",
-            )
+        raise NumojoError.broadcast(
+            t"Cannot broadcast shape {a.shape} to shape {shape}!",
+            location="broadcast_to",
         )
 
     # Nested views are not yet lifetime-safe. Materialize a stable owner before
@@ -1293,14 +1250,9 @@ def broadcast_to[
         elif a.shape[a.shape.ndim - 1 - i] == 1:
             b_strides[shape.ndim - 1 - i] = 0
         else:
-            raise Error(
-                NumojoError(
-                    category="broadcast",
-                    message=String(
-                        "Cannot broadcast shape {} to shape {}!"
-                    ).format(a.shape, shape),
-                    location="broadcast_to",
-                )
+            raise NumojoError.broadcast(
+                t"Cannot broadcast shape {a.shape} to shape {shape}!",
+                location="broadcast_to",
             )
     for i in range(shape.ndim - a.shape.ndim):
         b_strides[i] = 0
@@ -1457,14 +1409,9 @@ def flip[
     if axis < 0:
         axis += A.ndim
     if (axis < 0) or (axis >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Invalid index: index out of bound [0, {})."
-                ).format(A.ndim),
-                location="flip",
-            )
+        raise NumojoError.index(
+            t"Invalid index: index out of bound [0, {A.ndim}).",
+            location="flip",
         )
 
     var I = NDArray[DType.int](Shape(A.size))
@@ -1510,12 +1457,8 @@ def flipud[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
         ```
     """
     if array.ndim < 1:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="Input array must have at least 1 dimension.",
-                location="flipud",
-            )
+        raise NumojoError.shape(
+            "Input array must have at least 1 dimension.", location="flipud"
         )
     return flip(array, axis=0)
 
@@ -1545,12 +1488,8 @@ def fliplr[dtype: DType](array: NDArray[dtype]) raises -> NDArray[dtype]:
         ```
     """
     if array.ndim < 2:
-        raise Error(
-            NumojoError(
-                category="shape",
-                message="Input array must have at least 2 dimensions.",
-                location="fliplr",
-            )
+        raise NumojoError.shape(
+            "Input array must have at least 2 dimensions.", location="fliplr"
         )
     return flip(array, axis=1)
 
@@ -1593,14 +1532,12 @@ def roll[
     if ax < 0:
         ax += A.ndim
     if (ax < 0) or (ax >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis, -A.ndim, A.ndim),
-                location="roll",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis}, expected {-A.ndim} <= axis <"
+                t" {A.ndim}."
+            ),
+            location="roll",
         )
 
     var a_contiguous = A.contiguous()
@@ -1698,15 +1635,13 @@ def roll[
         ```
     """
     if len(shift) != len(axis):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`shift` ({} elements) and `axis` ({} elements) must"
-                    " have the same number of elements."
-                ).format(len(shift), len(axis)),
-                location="roll",
-            )
+        raise NumojoError.value(
+            (
+                t"`shift` ({len(shift)} elements) and `axis`"
+                t" ({len(axis)} elements) must have the same number of"
+                t" elements."
+            ),
+            location="roll",
         )
 
     var accumulated = List[Int]()
@@ -1718,14 +1653,12 @@ def roll[
         if ax < 0:
             ax += A.ndim
         if (ax < 0) or (ax >= A.ndim):
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message=String(
-                        "Axis out of range: got {}, expected {} <= axis < {}."
-                    ).format(axis[i], -A.ndim, A.ndim),
-                    location="roll",
-                )
+            raise NumojoError.index(
+                (
+                    t"Axis out of range: got {axis[i]}, expected {-A.ndim} <="
+                    t" axis < {A.ndim}."
+                ),
+                location="roll",
             )
         accumulated[ax] += shift[i]
 
@@ -1750,12 +1683,8 @@ def _repeat_along_axis[
     var total: Int = 0
     for i in range(len(repeats)):
         if repeats[i] < 0:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="`repeats` must be non-negative.",
-                    location="repeat",
-                )
+            raise NumojoError.value(
+                "`repeats` must be non-negative.", location="repeat"
             )
         total += repeats[i]
 
@@ -1821,14 +1750,12 @@ def repeat[
     if ax < 0:
         ax += A.ndim
     if (ax < 0) or (ax >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis, -A.ndim, A.ndim),
-                location="repeat",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis}, expected {-A.ndim} <= axis <"
+                t" {A.ndim}."
+            ),
+            location="repeat",
         )
 
     var A_c = A.contiguous()
@@ -1878,27 +1805,22 @@ def repeat[
     if ax < 0:
         ax += A.ndim
     if (ax < 0) or (ax >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis, -A.ndim, A.ndim),
-                location="repeat",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis}, expected {-A.ndim} <= axis <"
+                t" {A.ndim}."
+            ),
+            location="repeat",
         )
 
     var A_c = A.contiguous()
     if len(repeats) != A_c.shape[ax]:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`repeats` ({} elements) must match the length of axis"
-                    " {} ({})."
-                ).format(len(repeats), axis, A_c.shape[ax]),
-                location="repeat",
-            )
+        raise NumojoError.value(
+            (
+                t"`repeats` ({len(repeats)} elements) must match the length of"
+                t" axis {axis} ({A_c.shape[ax]})."
+            ),
+            location="repeat",
         )
 
     return _repeat_along_axis(A_c, repeats, ax)
@@ -1973,14 +1895,12 @@ def repeat[
     """
     var flat = ravel(A, order="C")
     if len(repeats) != flat.size:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`repeats` ({} elements) must match the size of `A` ({})."
-                ).format(len(repeats), flat.size),
-                location="repeat",
-            )
+        raise NumojoError.value(
+            (
+                t"`repeats` ({len(repeats)} elements) must match the size of"
+                t" `A` ({flat.size})."
+            ),
+            location="repeat",
         )
     return repeat(flat, repeats, axis=0)
 
@@ -2059,12 +1979,8 @@ def tile[
     """
     for r in reps:
         if r < 0:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="`reps` must be non-negative.",
-                    location="tile",
-                )
+            raise NumojoError.value(
+                "`reps` must be non-negative.", location="tile"
             )
 
     var d = max(A.ndim, len(reps))
@@ -2141,12 +2057,8 @@ def rot90[
         ax_list = [0, 1]
 
     if len(ax_list) != 2:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`axes` must contain exactly two elements.",
-                location="rot90",
-            )
+        raise NumojoError.value(
+            "`axes` must contain exactly two elements.", location="rot90"
         )
 
     var ax0 = ax_list[0]
@@ -2162,12 +2074,8 @@ def rot90[
         or (ax1 >= a.ndim)
         or (ax0 == ax1)
     ):
-        raise Error(
-            NumojoError(
-                category="value",
-                message="`axes` must be two distinct, in-bound axes.",
-                location="rot90",
-            )
+        raise NumojoError.value(
+            "`axes` must be two distinct, in-bound axes.", location="rot90"
         )
 
     var kk = k % 4
@@ -2227,12 +2135,9 @@ def _pad_map_coord(coord: Int, size: Int, mode: String) raises -> Int:
             m = period - 1 - m
         return m
     else:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String("Unsupported `mode` for `pad`: {}").format(mode),
-                location="pad",
-            )
+        raise NumojoError.value(
+            t"Unsupported `mode` for `pad`: {mode}",
+            location="pad",
         )
 
 
@@ -2288,36 +2193,24 @@ def pad[
     elif len(pad_width) == A.ndim:
         widths = pad_width.copy()
     else:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`pad_width` must have 1 or `A.ndim` ({}) entries, got {}."
-                ).format(A.ndim, len(pad_width)),
-                location="pad",
-            )
+        raise NumojoError.value(
+            (
+                t"`pad_width` must have 1 or `A.ndim` ({A.ndim}) entries, got"
+                t" {len(pad_width)}."
+            ),
+            location="pad",
         )
 
     var new_shape_list = List[Int]()
     for d in range(A.ndim):
         if len(widths[d]) != 2:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=(
-                        "Each entry of `pad_width` must be a `[before,"
-                        " after]` pair."
-                    ),
-                    location="pad",
-                )
+            raise NumojoError.value(
+                "Each entry of `pad_width` must be a `[before, after]` pair.",
+                location="pad",
             )
         if (widths[d][0] < 0) or (widths[d][1] < 0):
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message="`pad_width` values must be non-negative.",
-                    location="pad",
-                )
+            raise NumojoError.value(
+                "`pad_width` values must be non-negative.", location="pad"
             )
         new_shape_list.append(widths[d][0] + A.shape[d] + widths[d][1])
 
@@ -2328,12 +2221,9 @@ def pad[
         and (mode != "reflect")
         and (mode != "symmetric")
     ):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String("Unsupported `mode` for `pad`: {}").format(mode),
-                location="pad",
-            )
+        raise NumojoError.value(
+            t"Unsupported `mode` for `pad`: {mode}",
+            location="pad",
         )
 
     var A_c = A.contiguous()
@@ -2526,32 +2416,22 @@ def split[
     if ax < 0:
         ax += A.ndim
     if (ax < 0) or (ax >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis, -A.ndim, A.ndim),
-                location="split",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis}, expected {-A.ndim} <= axis <"
+                t" {A.ndim}."
+            ),
+            location="split",
         )
     if sections <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Number of sections must be larger than 0.",
-                location="split",
-            )
+        raise NumojoError.value(
+            "Number of sections must be larger than 0.", location="split"
         )
 
     var n = A.shape[ax]
     if n % sections != 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="array split does not result in an equal division",
-                location="split",
-            )
+        raise NumojoError.value(
+            "array split does not result in an equal division", location="split"
         )
 
     var step = n // sections
@@ -2603,14 +2483,12 @@ def split[
     if ax < 0:
         ax += A.ndim
     if (ax < 0) or (ax >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis, -A.ndim, A.ndim),
-                location="split",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis}, expected {-A.ndim} <= axis <"
+                t" {A.ndim}."
+            ),
+            location="split",
         )
 
     return _split_at_indices(A, indices, ax)
@@ -2659,22 +2537,16 @@ def array_split[
     if ax < 0:
         ax += A.ndim
     if (ax < 0) or (ax >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Axis out of range: got {}, expected {} <= axis < {}."
-                ).format(axis, -A.ndim, A.ndim),
-                location="array_split",
-            )
+        raise NumojoError.index(
+            (
+                t"Axis out of range: got {axis}, expected {-A.ndim} <= axis <"
+                t" {A.ndim}."
+            ),
+            location="array_split",
         )
     if sections <= 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Number of sections must be larger than 0.",
-                location="array_split",
-            )
+        raise NumojoError.value(
+            "Number of sections must be larger than 0.", location="array_split"
         )
 
     var n = A.shape[ax]
@@ -2766,12 +2638,9 @@ def dsplit[
         ```
     """
     if A.ndim < 3:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="dsplit only works on arrays of 3 or more dimensions",
-                location="dsplit",
-            )
+        raise NumojoError.value(
+            "dsplit only works on arrays of 3 or more dimensions",
+            location="dsplit",
         )
     return split(A, sections, axis=2)
 
@@ -2805,12 +2674,9 @@ def dsplit[
         ```
     """
     if A.ndim < 3:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="dsplit only works on arrays of 3 or more dimensions",
-                location="dsplit",
-            )
+        raise NumojoError.value(
+            "dsplit only works on arrays of 3 or more dimensions",
+            location="dsplit",
         )
     return split(A, indices, axis=2)
 
@@ -2846,12 +2712,9 @@ def hsplit[
         ```
     """
     if A.ndim == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="hsplit only works on arrays of 1 or more dimensions",
-                location="hsplit",
-            )
+        raise NumojoError.value(
+            "hsplit only works on arrays of 1 or more dimensions",
+            location="hsplit",
         )
     return split(A, sections, axis=0 if A.ndim == 1 else 1)
 
@@ -2885,12 +2748,9 @@ def hsplit[
         ```
     """
     if A.ndim == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="hsplit only works on arrays of 1 or more dimensions",
-                location="hsplit",
-            )
+        raise NumojoError.value(
+            "hsplit only works on arrays of 1 or more dimensions",
+            location="hsplit",
         )
     return split(A, indices, axis=0 if A.ndim == 1 else 1)
 
@@ -2924,12 +2784,9 @@ def vsplit[
         ```
     """
     if A.ndim < 2:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="vsplit only works on arrays of 2 or more dimensions",
-                location="vsplit",
-            )
+        raise NumojoError.value(
+            "vsplit only works on arrays of 2 or more dimensions",
+            location="vsplit",
         )
     return split(A, sections, axis=0)
 
@@ -2963,12 +2820,9 @@ def vsplit[
         ```
     """
     if A.ndim < 2:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="vsplit only works on arrays of 2 or more dimensions",
-                location="vsplit",
-            )
+        raise NumojoError.value(
+            "vsplit only works on arrays of 2 or more dimensions",
+            location="vsplit",
         )
     return split(A, indices, axis=0)
 
@@ -2983,12 +2837,8 @@ def _concatenate_list[
 ](arrays: List[NDArray[dtype]], axis: Int = 0) raises -> NDArray[dtype]:
     """Internal: Join a list of arrays along an existing axis."""
     if len(arrays) == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Need at least one array to concatenate.",
-                location="concatenate()",
-            )
+        raise NumojoError.value(
+            "Need at least one array to concatenate.", location="concatenate()"
         )
 
     if len(arrays) == 1:
@@ -3001,14 +2851,9 @@ def _concatenate_list[
     if ax < 0:
         ax += ndims
     if ax < 0 or ax >= ndims:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "axis {} is out of bounds for array of dimension {}."
-                ).format(axis, ndims),
-                location="concatenate()",
-            )
+        raise NumojoError.value(
+            t"axis {axis} is out of bounds for array of dimension {ndims}.",
+            location="concatenate()",
         )
 
     # Validate shapes and compute the total size along the concat axis.
@@ -3016,28 +2861,22 @@ def _concatenate_list[
     for i in range(1, len(arrays)):
         ref arr = arrays[i]
         if arr.ndim != ndims:
-            raise Error(
-                NumojoError(
-                    category="value",
-                    message=String(
-                        "All arrays must have the same number of dimensions."
-                        " Array 0 has {} dims, array {} has {} dims."
-                    ).format(ndims, i, arr.ndim),
-                    location="concatenate()",
-                )
+            raise NumojoError.value(
+                (
+                    t"All arrays must have the same number of dimensions. Array"
+                    t" 0 has {ndims} dims, array {i} has {arr.ndim} dims."
+                ),
+                location="concatenate()",
             )
         for d in range(ndims):
             if d != ax and arr.shape[d] != first.shape[d]:
-                raise Error(
-                    NumojoError(
-                        category="shape",
-                        message=String(
-                            "All array dimensions except for the"
-                            " concatenation axis must match. Dimension {}"
-                            " of array {} has size {} but expected {}."
-                        ).format(d, i, arr.shape[d], first.shape[d]),
-                        location="concatenate()",
-                    )
+                raise NumojoError.shape(
+                    (
+                        t"All array dimensions except for the concatenation"
+                        t" axis must match. Dimension {d} of array {i} has size"
+                        t" {arr.shape[d]} but expected {first.shape[d]}."
+                    ),
+                    location="concatenate()",
                 )
         total_along_axis += arr.shape[ax]
 
@@ -3161,12 +3000,8 @@ def stack[
         ```
     """
     if len(arrays) == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Need at least one array to stack.",
-                location="stack",
-            )
+        raise NumojoError.value(
+            "Need at least one array to stack.", location="stack"
         )
 
     var expanded = List[NDArray[dtype]]()
@@ -3205,12 +3040,8 @@ def dstack[dtype: DType](*arrays: NDArray[dtype]) raises -> NDArray[dtype]:
         ```
     """
     if len(arrays) == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Need at least one array to dstack.",
-                location="dstack",
-            )
+        raise NumojoError.value(
+            "Need at least one array to dstack.", location="dstack"
         )
 
     var transformed = List[NDArray[dtype]]()
@@ -3248,12 +3079,9 @@ def column_stack[
         ```
     """
     if len(arrays) == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Need at least one array to column_stack.",
-                location="column_stack()",
-            )
+        raise NumojoError.value(
+            "Need at least one array to column_stack.",
+            location="column_stack()",
         )
 
     # Transform 1-D arrays into 2-D column vectors.
@@ -3299,12 +3127,8 @@ def row_stack[dtype: DType](*arrays: NDArray[dtype]) raises -> NDArray[dtype]:
         ```
     """
     if len(arrays) == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Need at least one array to row_stack.",
-                location="row_stack()",
-            )
+        raise NumojoError.value(
+            "Need at least one array to row_stack.", location="row_stack()"
         )
 
     var transformed = List[NDArray[dtype]]()
@@ -3351,12 +3175,8 @@ def hstack[dtype: DType](*arrays: NDArray[dtype]) raises -> NDArray[dtype]:
         ```
     """
     if len(arrays) == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Need at least one array to hstack.",
-                location="hstack()",
-            )
+        raise NumojoError.value(
+            "Need at least one array to hstack.", location="hstack()"
         )
 
     var arr_list = List[NDArray[dtype]]()
@@ -3398,12 +3218,8 @@ def vstack[dtype: DType](*arrays: NDArray[dtype]) raises -> NDArray[dtype]:
         ```
     """
     if len(arrays) == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Need at least one array to vstack.",
-                location="vstack()",
-            )
+        raise NumojoError.value(
+            "Need at least one array to vstack.", location="vstack()"
         )
 
     var transformed = List[NDArray[dtype]]()
@@ -3469,14 +3285,12 @@ def delete[
         if ax < 0:
             ax += source.ndim
         if (ax < 0) or (ax >= source.ndim):
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message=String(
-                        "Axis out of range: got {}, expected {} <= axis < {}."
-                    ).format(axis.value(), -source.ndim, source.ndim),
-                    location="delete",
-                )
+            raise NumojoError.index(
+                (
+                    t"Axis out of range: got {axis.value()}, expected"
+                    t" {-source.ndim} <= axis < {source.ndim}."
+                ),
+                location="delete",
             )
     else:
         source = ravel(A, order="C")
@@ -3492,14 +3306,9 @@ def delete[
         if idx < 0:
             idx += n
         if (idx < 0) or (idx >= n):
-            raise Error(
-                NumojoError(
-                    category="index",
-                    message=String(
-                        "Index {} out of bound for axis of size {}."
-                    ).format(obj[i], n),
-                    location="delete",
-                )
+            raise NumojoError.index(
+                t"Index {obj[i]} out of bound for axis of size {n}.",
+                location="delete",
             )
         keep[idx] = False
 

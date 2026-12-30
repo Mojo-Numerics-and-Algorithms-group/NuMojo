@@ -57,7 +57,7 @@ from numojo.core.dtype.utility import (
     is_floattype,
     is_inttype,
 )
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 
 
 comptime DEFAULT_PRECISION = 4
@@ -405,12 +405,9 @@ def format_floating_scientific[
     """
 
     if precision < 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Precision must be a non-negative integer.",
-                location="format_floating_scientific",
-            )
+        raise NumojoError.value(
+            "Precision must be a non-negative integer.",
+            location="format_floating_scientific",
         )
 
     # FIXME: `constrained[dtype.is_floating_point(),...]` does not work here.
@@ -479,20 +476,14 @@ def format_floating_scientific[
                 .ascii_rjust(formatted_width)
             )
         except:
-            raise Error(
-                NumojoError(
-                    category="arithmetic",
-                    message="Failed to format float in scientific notation.",
-                    location="format_floating_scientific",
-                )
-            )
-    else:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="dtype must be a floating-point type.",
+            raise NumojoError.arithmetic(
+                "Failed to format float in scientific notation.",
                 location="format_floating_scientific",
             )
+    else:
+        raise NumojoError.value(
+            "dtype must be a floating-point type.",
+            location="format_floating_scientific",
         )
 
 
@@ -539,24 +530,15 @@ def format_floating_precision[
     """
 
     comptime if is_inttype[dtype]():
-        raise Error(
-            NumojoError(
-                category="value",
-                message=(
-                    "Invalid type provided. dtype must be a floating-point"
-                    " type."
-                ),
-                location="format_floating_precision",
-            )
+        raise NumojoError.value(
+            "Invalid type provided. dtype must be a floating-point type.",
+            location="format_floating_precision",
         )
 
     if precision < 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Precision must be a non-negative integer.",
-                location="format_floating_precision",
-            )
+        raise NumojoError.value(
+            "Precision must be a non-negative integer.",
+            location="format_floating_precision",
         )
 
     if suppress_small and abs(value) < 1e-10:
@@ -643,12 +625,9 @@ def format_floating_precision[
             + " j)"
         )
     except:
-        raise Error(
-            NumojoError(
-                category="arithmetic",
-                message="Failed to format complex floating-point value.",
-                location="format_floating_precision",
-            )
+        raise NumojoError.arithmetic(
+            "Failed to format complex floating-point value.",
+            location="format_floating_precision",
         )
 
 

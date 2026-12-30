@@ -19,6 +19,7 @@ Exports
 - `_NDArrayIter`: Iterator for NDArray traversal.
 - `_NDAxisIter`: Iterator along specific axis.
 - `_NDIter`: Generic NDArray iterator.
+- `IndexTypes`: Variant of the index kinds accepted by `NDArray.__getitem__`.
 """
 
 # TODO: Special checks for 0d array (numojo scalar).
@@ -179,17 +180,26 @@ struct NDArray[dtype: DType = DType.float64](
             shape: The shape of the array.
             order: Memory order "C" or "F".
 
-        Example:
-            ```mojo
-            import numojo as nm
-            var a = nm.NDArray[nm.f32](
-                nm.Shape(2, 3), order="C"
-            )
-            ```
-
-        Note:
+        Notes:
             This constructor should not be used by users directly. Use factory
             functions in `numojo.routines.creation` module instead.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.NDArray[nm.f32](nm.Shape(2, 3), order="F")
+                print(a.shape.__str__())
+                print(a.strides.__str__())
+                print(a.size)
+            ```
+            Output:
+            ```
+            (2, 3)
+            (1, 2)
+            6
+            ```
         """
         self.ndim = shape.ndim
         self.shape = shape
@@ -219,18 +229,25 @@ struct NDArray[dtype: DType = DType.float64](
         Notes:
             - This constructor is intended for advanced use cases requiring
               precise control over memory layout.
-            - The resulting array is uninitialized and should be filled before
-              use.
+            - The resulting array is zero-filled.
 
-        Example:
+        Examples:
             ```mojo
             from numojo.prelude import *
-            var shape = [2, 3]
-            var offset = 0
-            var strides = [3, 1]
-            var arr = NDArray[f32](
-                shape, strides, offset
-            )
+
+            def main() raises:
+                var shape: List[Int] = [2, 3]
+                var strides: List[Int] = [3, 1]
+                var arr = NDArray[f32](shape, strides, 0)
+                print(arr.shape.__str__())
+                print(arr.strides.__str__())
+                print(arr.sum())
+            ```
+            Output:
+            ```
+            (2, 3)
+            (3, 1)
+            0.0
             ```
         """
         self.shape = NDArrayShape(shape)
@@ -277,6 +294,25 @@ struct NDArray[dtype: DType = DType.float64](
               use.
             - No validation is performed on the consistency of the provided
               arguments.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+            from numojo.core.layout.flags import Flags
+
+            def main() raises:
+                var shape = nm.Shape(2, 3)
+                var strides = nm.NDArrayStrides(shape)
+                var flags = Flags(shape, strides, owndata=True, writeable=True)
+                var a = nm.NDArray[nm.f32](shape, strides, 2, 6, 0, flags)
+                print(a.ndim, a.size, a.offset)
+                print(a.flags.C_CONTIGUOUS)
+            ```
+            Output:
+            ```
+            2 6 0
+            True
+            ```
         """
 
         self.shape = shape
@@ -312,6 +348,28 @@ struct NDArray[dtype: DType = DType.float64](
             Ownership is determined by `is_view` and the DataContainer's reference count:
             - If `is_view` is True and ref count is 1, the created NDArray will be a view and does not own the data.
             - If `is_view` is False and ref count is 1, the NDArray owns the data. This is used to create deep copy of arrays.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](6)
+                var v = nm.NDArray[nm.f32](
+                    data=a._buf.share(),
+                    is_view=True,
+                    shape=a.shape,
+                    strides=a.strides,
+                    offset=a.offset,
+                )
+                print(v.flags.OWNDATA)
+                print(v.size)
+            ```
+            Output:
+            ```
+            False
+            6
+            ```
         """
         self.shape = shape
         self.strides = strides
@@ -344,6 +402,23 @@ struct NDArray[dtype: DType = DType.float64](
 
         Args:
             copy: The NDArray to copy from.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](4)
+                var b = nm.NDArray[nm.f32](copy=a)
+                b.itemset(0, 9.0)
+                print(a.item(0), b.item(0))
+                print(b.flags.OWNDATA)
+            ```
+            Output:
+            ```
+            0.0 9.0
+            True
+            ```
         """
         self.ndim = copy.ndim
         self.shape = copy.shape
@@ -366,11 +441,21 @@ struct NDArray[dtype: DType = DType.float64](
         Returns:
             A new NDArray instance that shares the data buffer with `self` and does not allocate new memory.
 
-        Example:
+        Examples:
             ```mojo
             import numojo as nm
-            var arr = nm.NDArray[nm.f32](nm.Shape(3, 4))
-            var v = arr.view()  # Create a view into arr
+
+            def main() raises:
+                var arr = nm.arange[nm.f32](4)
+                var v = arr.view()
+                v.itemset(0, 7.0)
+                print(arr.item(0))
+                print(v.flags.OWNDATA)
+            ```
+            Output:
+            ```
+            7.0
+            False
             ```
         """
         return NDArray[Self.dtype](
@@ -387,7 +472,30 @@ struct NDArray[dtype: DType = DType.float64](
         strides: NDArrayStrides,
         offset: Int,
     ) raises -> Self:
-        """Create a non-owning view with explicit logical layout metadata."""
+        """Create a non-owning view with explicit logical layout metadata.
+
+        Args:
+            shape: The shape of the view.
+            strides: The strides of the view, in elements.
+            offset: The offset of the first element in the data buffer.
+
+        Returns:
+            A new NDArray that shares the data buffer with `self`.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](6)
+                var v = a.view_with_layout(nm.Shape(3), nm.NDArrayStrides(2), 1)
+                print(v.item(0), v.item(1), v.item(2))
+            ```
+            Output:
+            ```
+            1.0 2.0 3.0
+            ```
+        """
         return NDArray[Self.dtype](
             data=self._buf.share(),
             is_view=True,
@@ -406,6 +514,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Args:
             move: The NDArray to move from.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](4)
+                var b = a^
+                print(b.size)
+            ```
+            Output:
+            ```
+            4
+            ```
         """
         self.ndim = move.ndim
         self.shape = move.shape
@@ -469,6 +591,19 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The normalized index as a non-negative integer.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](5)
+                print(a.normalize(-1, 5), a.normalize(2, 5))
+            ```
+            Output:
+            ```
+            4 2
+            ```
         """
         var idx_norm = idx
         if idx_norm < 0:
@@ -486,6 +621,9 @@ struct NDArray[dtype: DType = DType.float64](
         Returns:
             The element of the array at the indices.
 
+        Notes:
+            This function is unsafe and should be used only for internal use.
+
         Examples:
             ```mojo
             import numojo as nm
@@ -493,9 +631,6 @@ struct NDArray[dtype: DType = DType.float64](
             var A = nm.ones[f32](nm.Shape(2, 3, 4))
             print(A._getitem(1, 2, 3))
             ```
-
-        Notes:
-            This function is unsafe and should be used only for internal use.
         """
         var index_of_buffer: Int = 0
         for i in range(self.ndim):
@@ -514,17 +649,16 @@ struct NDArray[dtype: DType = DType.float64](
         Returns:
             The element of the array at the indices.
 
-        Examples:
-
-        ```mojo
-        import numojo as nm
-        from numojo.prelude import *
-        var A = nm.ones[f32](nm.Shape(2, 3, 4))
-        print(A._getitem([1, 2, 3]))
-        ```
-
         Notes:
             This function is unsafe and should be used only for internal use.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+            from numojo.prelude import *
+            var A = nm.ones[f32](nm.Shape(2, 3, 4))
+            print(A._getitem([1, 2, 3]))
+            ```
         """
         var index_of_buffer: Int = 0
         for i in range(self.ndim):
@@ -646,18 +780,24 @@ struct NDArray[dtype: DType = DType.float64](
             stride-based element loop is used. (Future enhancement: return a
             non-owning view instead of copying.)
 
-        Example:
+        Examples:
             ```mojo
             import numojo as nm
-            from numojo.prelude import *
 
-            var a = nm.arange(0, 12, 1).reshape(Shape(3, 4))
-            print(a.shape)        # (3,4)
-            print(a[1].shape)     # (4,)  -- 1-D slice
-            print(a[-1].shape)    # (4,)  -- negative index
-
-            var b = nm.arange(6).reshape(nm.Shape(6))
-            print(b[2])           # 0-D array (scalar wrapper)
+            def main() raises:
+                var a = nm.arange[nm.f64](12).reshape(nm.Shape(3, 4))
+                print(a[1].shape.__str__())
+                print(a[-1].shape.__str__())
+                var b = nm.arange[nm.f64](6)
+                print(b[2].ndim)
+                print(b[2][])
+            ```
+            Output:
+            ```
+            (4)
+            (4)
+            0
+            2.0
             ```
         """
         if self.ndim == 0:
@@ -755,11 +895,6 @@ struct NDArray[dtype: DType = DType.float64](
             slices: A variadic list of `Slice` objects, one for each dimension
                 to be sliced.
 
-        Constraints:
-            - The number of slices provided must not exceed the number of array
-              dimensions.
-            - Each slice must be valid for its corresponding dimension.
-
         Returns:
             A new array instance representing the sliced view of the original
             array.
@@ -768,6 +903,11 @@ struct NDArray[dtype: DType = DType.float64](
             NumojoError: If any slice is out of bounds for its corresponding
                 dimension.
             NumojoError: If the number of slices is greater than `ndim`.
+
+        Constraints:
+            - The number of slices provided must not exceed the number of array
+              dimensions.
+            - Each slice must be valid for its corresponding dimension.
 
         Notes:
             - Negative indices and step sizes are supported.
@@ -811,10 +951,24 @@ struct NDArray[dtype: DType = DType.float64](
             - This method does not handle broadcasting or advanced memory
               layouts.
 
-        Example:
-            For shape `[2, 3, 4]` and C-contiguous order, strides will be `[12,
-            4, 1]`. For shape `[2, 3, 4]` and F-contiguous order, strides will
-            be `[1, 2, 6]`.
+        Examples:
+            For shape `[2, 3, 4]`, C-contiguous strides are `[12, 4, 1]` and F-contiguous strides are `[1, 2, 6]`.
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](24).reshape(nm.Shape(2, 3, 4))
+                var s = a._calculate_strides([2, 3, 4])
+                print(s[0], s[1], s[2])
+                var f = nm.arange[nm.f32](24).reshape(nm.Shape(2, 3, 4), order="F")
+                var t = f._calculate_strides([2, 3, 4])
+                print(t[0], t[1], t[2])
+            ```
+            Output:
+            ```
+            12 4 1
+            1 2 6
+            ```
         """
         var ndim = len(shape)
         var strides = List[Int](capacity=ndim)
@@ -1930,12 +2084,51 @@ struct NDArray[dtype: DType = DType.float64](
 
     @always_inline
     def unsafe_get(self, index: Int) -> Scalar[Self.dtype]:
-        """Return the scalar at a logical flat index without bounds checks."""
+        """Return the scalar at a logical flat index without bounds checks.
+
+        Args:
+            index: The flat position relative to the array offset.
+
+        Returns:
+            The scalar at the position.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](5)
+                print(a.unsafe_get(3))
+            ```
+            Output:
+            ```
+            3.0
+            ```
+        """
         return self._buf[self.offset + index]
 
     @always_inline
     def unsafe_set(mut self, index: Int, value: Scalar[Self.dtype]):
-        """Store a scalar at a logical flat index without bounds checks."""
+        """Store a scalar at a logical flat index without bounds checks.
+
+        Args:
+            index: The flat position relative to the array offset.
+            value: The scalar to store.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](5)
+                a.unsafe_set(3, 9.0)
+                print(a.item(3))
+            ```
+            Output:
+            ```
+            9.0
+            ```
+        """
         self._buf[self.offset + index] = value
 
     def unsafe_load[
@@ -1947,11 +2140,27 @@ struct NDArray[dtype: DType = DType.float64](
         This method does not perform boundary checks. Use the `load` method for
         safe retrieval.
 
+        Parameters:
+            width: The SIMD width of the loaded element.
+
         Args:
             index: The index of the item.
 
         Returns:
             The SIMD element at the index.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](8)
+                print(a.unsafe_load[width=4](2))
+            ```
+            Output:
+            ```
+            [2.0, 3.0, 4.0, 5.0]
+            ```
         """
         return self._buf.load[width=width](self.offset + index)
 
@@ -1970,18 +2179,20 @@ struct NDArray[dtype: DType = DType.float64](
             NumojoError: If the index is out of bounds.
 
         Examples:
+            `load` reads the data buffer directly and does not account for C-order or F-order, unlike `item`.
+            ```mojo
+            import numojo as nm
 
-        ```console
-        > array.load(15)
-        ```
-        Returns the item of index 15 from the array's data buffer.
-
-        Note that it does not check against C-order or F-order.
-        ```console
-        > # A is a 3x3 matrix, F-order (column-major).
-        > A.load(3)  # Row 0, Col 1.
-        > A.item(3)  # Row 1, Col 0.
-        ```.
+            def main() raises:
+                var a = nm.arange[nm.f32](9).reshape(nm.Shape(3, 3), order="F")
+                print(a.load(3))
+                print(a.item(3))
+            ```
+            Output:
+            ```
+            3.0
+            1.0
+            ```
         """
 
         index = self.normalize(index, self.size)
@@ -2009,6 +2220,9 @@ struct NDArray[dtype: DType = DType.float64](
 
         To bypass boundary checks, use `self._buf.ptr.load` directly.
 
+        Parameters:
+            width: The SIMD width of the loaded element.
+
         Args:
             index: The index of the item.
 
@@ -2017,6 +2231,19 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If the index is out of boundary.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](8)
+                print(a.load[width=4](2))
+            ```
+            Output:
+            ```
+            [2.0, 3.0, 4.0, 5.0]
+            ```
         """
         if index < 0:
             index += self.size
@@ -2046,6 +2273,9 @@ struct NDArray[dtype: DType = DType.float64](
         from the underlying buffer.
 
         To bypass boundary checks, use `self._buf.ptr.load` directly.
+
+        Parameters:
+            width: The SIMD width of the loaded element.
 
         Args:
             indices: The variadic indices.
@@ -2360,6 +2590,11 @@ struct NDArray[dtype: DType = DType.float64](
             mask: Boolean mask array.
             val: The scalar value to write at every True position.
 
+        Raises:
+            NumojoError: If the mask shape does not match the leading
+                dimensions of the array shape, or is not one of the supported
+                mask shapes.
+
         Notes:
             Use `arr.set(mask, val=scalar)` rather than `arr[mask] = scalar`
             — Mojo cannot distinguish the scalar from the NDArray overload at
@@ -2608,6 +2843,11 @@ struct NDArray[dtype: DType = DType.float64](
             slices: Variadic mix of `Slice` and `Int` index entries.
             val: The NDArray value to write into the selected region.
 
+        Raises:
+            NumojoError: If more indices or slices are given than the array has
+                dimensions.
+            NumojoError: If an integer index is out of bounds for its axis.
+
         Notes:
             Use `arr.set(i, s, val=patch)` rather than `arr[i, s] = patch`
             — Mojo cannot construct `Variant[Slice, Int]` from a mixed
@@ -2764,6 +3004,11 @@ struct NDArray[dtype: DType = DType.float64](
         Args:
             slices: Variadic mix of `Slice` and `Int` index entries.
             val: The scalar value to write.
+
+        Raises:
+            NumojoError: If more indices are given than the array has
+                dimensions.
+            NumojoError: If an integer index is out of bounds for its axis.
 
         Notes:
             Use `arr.set(..., val=scalar)` rather than `arr[...] = scalar`
@@ -3022,6 +3267,13 @@ struct NDArray[dtype: DType = DType.float64](
         Args:
             mask: Boolean mask array.
             val: The NDArray value(s) to write.
+
+        Raises:
+            NumojoError: If the mask shape does not match the leading
+                dimensions of the array shape, or is not one of the supported
+                mask shapes.
+            NumojoError: If the shape of `val` is incompatible with the number
+                of selected elements or sub-arrays.
 
         Notes:
             Use `arr.set(mask, val=values)` rather than `arr[mask] = values`
@@ -3359,9 +3611,27 @@ struct NDArray[dtype: DType = DType.float64](
         `A.unsafe_store(i, a)` is equivalent to `A._buf.ptr.store(i, a)`. It
         does not perform boundary check and is faster than `store`.
 
+        Parameters:
+            width: The SIMD width of the stored element.
+
         Args:
             index: The index of the item.
             val: The value to store.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](8)
+                a.unsafe_store[width=4](2, SIMD[nm.f32, 4](10, 11, 12, 13))
+                print(a)
+            ```
+            Output:
+            ```
+            [0.0000 1.0000 10.0000 11.0000 12.0000 13.0000 6.0000 7.0000]
+            1D-array  Shape: (8)  Strides: (1)  DType: f32  order: C  own data: True
+            ```
         """
 
         self._buf.store[width=width](self.offset + index, val)
@@ -3379,12 +3649,19 @@ struct NDArray[dtype: DType = DType.float64](
             NumojoError: If the index is out of boundary.
 
         Examples:
+            Sets the item of index 4 of the array's data buffer to 100. It does not check against C-order or F-order.
+            ```mojo
+            import numojo as nm
 
-        ```console
-        > array.store(15, val = 100)
-        ```
-        Sets the item of index 15 of the array's data buffer to 100. Note that
-        it does not check against C-order or F-order.
+            def main() raises:
+                var a = nm.arange[nm.f32](6)
+                a.store(4, Float32(100.0))
+                print(a.item(4))
+            ```
+            Output:
+            ```
+            100.0
+            ```
         """
 
         if index < 0:
@@ -3413,6 +3690,9 @@ struct NDArray[dtype: DType = DType.float64](
 
         To bypass boundary checks, use `self._buf.ptr.store` directly.
 
+        Parameters:
+            width: The SIMD width of the stored element.
+
         Args:
             index: The index of the item.
             val: The value to store.
@@ -3421,11 +3701,19 @@ struct NDArray[dtype: DType = DType.float64](
             NumojoError: If the index is out of boundary.
 
         Examples:
+            ```mojo
+            import numojo as nm
 
-        ```console
-        > array.store(15, val = 100)
-        ```
-        sets the item of index 15 of the array's data buffer to 100.
+            def main() raises:
+                var a = nm.arange[nm.f32](8)
+                a.store[width=4](2, SIMD[nm.f32, 4](10, 11, 12, 13))
+                print(a)
+            ```
+            Output:
+            ```
+            [0.0000 1.0000 10.0000 11.0000 12.0000 13.0000 6.0000 7.0000]
+            1D-array  Shape: (8)  Strides: (1)  DType: f32  order: C  own data: True
+            ```
         """
 
         if (index < 0) or (index >= self.size):
@@ -3453,6 +3741,9 @@ struct NDArray[dtype: DType = DType.float64](
         indices of the underlying buffer.
 
         To bypass boundary checks, use `self._buf.ptr.store` directly.
+
+        Parameters:
+            width: The SIMD width of the stored element.
 
         Args:
             indices: The variadic indices.
@@ -3589,11 +3880,11 @@ struct NDArray[dtype: DType = DType.float64](
 
         Only 0-D arrays or length-1 arrays can be converted to scalars.
 
-        Raises:
-            NumojoError: If the array is not 0-D or length-1.
-
         Returns:
             Float representation of the array.
+
+        Raises:
+            NumojoError: If the array is not 0-D or length-1.
         """
         if (self.size == 1) or (self.ndim == 0):
             return Float64(self.unsafe_get(0))
@@ -3811,7 +4102,9 @@ struct NDArray[dtype: DType = DType.float64](
         """
         return math.add[Self.dtype](self, other)
 
-    # ===--- In-place helper methods (view-safe) ---===#
+    # ===----------------------------------------------------------------------=== #
+    # In-place helper methods (view-safe)
+    # ===----------------------------------------------------------------------=== #
 
     def _inplace_scalar_op[
         func: def[type: DType, simd_w: Int](
@@ -3915,7 +4208,9 @@ struct NDArray[dtype: DType = DType.float64](
                     other_c._buf[i],
                 )
 
-    # ===--- In-place arithmetic operators ---===#
+    # ===----------------------------------------------------------------------=== #
+    # In-place arithmetic operators
+    # ===----------------------------------------------------------------------=== #
 
     def __iadd__(mut self, other: SIMD[Self.dtype, 1]) raises:
         """Enables `array += scalar`. View-safe: modifies buffer in-place."""
@@ -4246,8 +4541,28 @@ struct NDArray[dtype: DType = DType.float64](
     def write_to[W: Writer](self, mut writer: W):
         """Writes the array to a writer.
 
+        Parameters:
+            W: The writer type.
+
         Args:
             writer: The writer to write the array to.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](4).reshape(nm.Shape(2, 2))
+                var s = String()
+                a.write_to(s)
+                print(s)
+            ```
+            Output:
+            ```
+            [[0.0000 1.0000]
+            [2.0000 3.0000]]
+            2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: f32  order: C  own data: True
+            ```
         """
         if self.ndim == 0:
             # For 0-D array (numojo scalar), we can directly write the value
@@ -4330,6 +4645,24 @@ struct NDArray[dtype: DType = DType.float64](
 
         Parameters:
             W: The writer type.
+
+        Args:
+            writer: The writer that receives the representation.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](4).reshape(nm.Shape(2, 2))
+                var s = String()
+                a.write_repr_to(s)
+                print(s.split("\n")[0])
+            ```
+            Output:
+            ```
+            numojo.array[f32](
+            ```
         """
         # TODO: Deprecate `__repr__` and move its body and docs directly into
         # this method.
@@ -4715,6 +5048,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If the array elements are not Boolean or Integer.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i32]("[1, 2, 3]")
+                var b = nm.array[nm.i32]("[1, 0, 3]")
+                print(a.all(), b.all())
+            ```
+            Output:
+            ```
+            True False
+            ```
         """
         var a = self.contiguous()
         var result: Bool = True
@@ -4741,6 +5088,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If the array elements are not Boolean or Integer.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i32]("[0, 0, 3]")
+                var b = nm.array[nm.i32]("[0, 0, 0]")
+                print(a.any(), b.any())
+            ```
+            Output:
+            ```
+            True False
+            ```
         """
         var a = self.contiguous()
         var result: Bool = False
@@ -4759,12 +5120,51 @@ struct NDArray[dtype: DType = DType.float64](
         """Returns the indices of the maximum values along an axis. When no axis
         is specified, the array is flattened. See `numojo.argmax()` for more
         details.
+
+        Returns:
+            The index of the maximum value in the flattened array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i32]("[[1, 9], [7, 3]]")
+                print(a.argmax())
+            ```
+            Output:
+            ```
+            1
+            ```
         """
         return searching.argmax(self)
 
     def argmax(self, axis: Int) raises -> NDArray[DType.int]:
         """Returns the indices of the maximum values along an axis. See
         `numojo.argmax()` for more details.
+
+        Args:
+            axis: The axis along which to search.
+
+        Returns:
+            An array of indices of the maximum values along the axis.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i32]("[[1, 9], [7, 3]]")
+                print(a.argmax(axis=0))
+                print(a.argmax(axis=1))
+            ```
+            Output:
+            ```
+            [     1      0]
+            1D-array  Shape: (2)  Strides: (1)  DType: int  order: C  own data: True
+            [     1      0]
+            1D-array  Shape: (2)  Strides: (1)  DType: int  order: C  own data: True
+            ```
         """
         return searching.argmax(self, axis=axis)
 
@@ -4772,12 +5172,51 @@ struct NDArray[dtype: DType = DType.float64](
         """Returns the indices of the minimum values along an axis. When no axis
         is specified, the array is flattened. See `numojo.argmin()` for more
         details.
+
+        Returns:
+            The index of the minimum value in the flattened array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i32]("[[1, 9], [7, 3]]")
+                print(a.argmin())
+            ```
+            Output:
+            ```
+            0
+            ```
         """
         return searching.argmin(self)
 
     def argmin(self, axis: Int) raises -> NDArray[DType.int]:
         """Returns the indices of the minimum values along an axis. See
         `numojo.argmin()` for more details.
+
+        Args:
+            axis: The axis along which to search.
+
+        Returns:
+            An array of indices of the minimum values along the axis.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i32]("[[1, 9], [7, 3]]")
+                print(a.argmin(axis=0))
+                print(a.argmin(axis=1))
+            ```
+            Output:
+            ```
+            [     0      1]
+            1D-array  Shape: (2)  Strides: (1)  DType: int  order: C  own data: True
+            [     0      1]
+            1D-array  Shape: (2)  Strides: (1)  DType: int  order: C  own data: True
+            ```
         """
         return searching.argmin(self, axis=axis)
 
@@ -4787,6 +5226,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The indices of the sorted NDArray.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i32]("[30, 10, 20]")
+                print(a.argsort())
+            ```
+            Output:
+            ```
+            [     1      2      0]
+            1D-array  Shape: (3)  Strides: (1)  DType: int  order: C  own data: True
+            ```
         """
 
         return sorting.argsort(self)
@@ -4795,8 +5248,26 @@ struct NDArray[dtype: DType = DType.float64](
         """Sorts the NDArray and returns the sorted indices. See
         `numojo.argsort()` for more details.
 
+        Args:
+            axis: The axis along which to sort.
+
         Returns:
             The indices of the sorted NDArray.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i32]("[[3, 1, 2], [9, 8, 7]]")
+                print(a.argsort(axis=1))
+            ```
+            Output:
+            ```
+            [[     1      2      0]
+            [     2      1      0]]
+            2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: int  order: C  own data: True
+            ```
         """
 
         return sorting.argsort(self, axis=axis)
@@ -4809,6 +5280,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             An NDArray with the target data type.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f32]("[1.5, 2.5, 3.5]")
+                print(a.astype[nm.i64]())
+            ```
+            Output:
+            ```
+            [     1      2      3]
+            1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+            ```
         """
         return creation.astype[target](self)
 
@@ -4826,6 +5311,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             An array with the clipped values.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](6)
+                print(a.clip(1.0, 4.0))
+            ```
+            Output:
+            ```
+            [1.0000 1.0000 2.0000 3.0000 4.0000 4.0000]
+            1D-array  Shape: (6)  Strides: (1)  DType: f32  order: C  own data: True
+            ```
         """
 
         return clip(self, a_min, a_max)
@@ -4833,7 +5332,6 @@ struct NDArray[dtype: DType = DType.float64](
     def compress(
         self, condition: NDArray[DType.bool], axis: Int
     ) raises -> Self:
-        # TODO: @forFudan try using parallelization for this function.
         """Returns selected slices of an array along a given axis.
 
         If no axis is provided, the array is flattened before use.
@@ -4853,7 +5351,24 @@ struct NDArray[dtype: DType = DType.float64](
             NumojoError: If the condition is not a 1-D array.
             NumojoError: If the condition length is out of bound for the given axis.
             NumojoError: If the condition contains no `True` values.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i64]("[[1, 2], [3, 4], [5, 6]]")
+                var cond = nm.array[nm.i64]("[1, 0, 1]") > 0
+                print(a.compress(cond, axis=0))
+            ```
+            Output:
+            ```
+            [[     1      2]
+            [     5      6]]
+            2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: i64  order: C  own data: True
+            ```
         """
+        # TODO: @forFudan try using parallelization for this function.
 
         return compress(condition=condition, a=self, axis=axis)
 
@@ -4876,6 +5391,21 @@ struct NDArray[dtype: DType = DType.float64](
             NumojoError: If the condition is not a 1-D array.
             NumojoError: If the condition length is out of bound for the given axis.
             NumojoError: If the condition contains no `True` values.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i64]("[[1, 2], [3, 4], [5, 6]]")
+                var cond = nm.array[nm.i64]("[1, 0, 0, 1, 0, 1]") > 0
+                print(a.compress(cond))
+            ```
+            Output:
+            ```
+            [     1      4      6]
+            1D-array  Shape: (3)  Strides: (1)  DType: i64  order: C  own data: True
+            ```
         """
 
         return compress(condition=condition, a=self)
@@ -4906,7 +5436,25 @@ struct NDArray[dtype: DType = DType.float64](
         return _nonzero(self)
 
     def flatnonzero(self) raises -> NDArray[DType.int]:
-        """Returns flat indices of non-zero elements."""
+        """Returns flat indices of non-zero elements.
+
+        Returns:
+            A 1-D integer array of the flat indices of non-zero elements.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.i64]("[[3, 0], [0, 4]]")
+                print(a.flatnonzero())
+            ```
+            Output:
+            ```
+            [     0      3]
+            1D-array  Shape: (2)  Strides: (1)  DType: int  order: C  own data: True
+            ```
+        """
         return _flatnonzero(self)
 
     def count_nonzero(self) raises -> Int:
@@ -4964,12 +5512,21 @@ struct NDArray[dtype: DType = DType.float64](
         Returns:
             A new owned, C-contiguous NDArray with the same data.
 
-        Example:
+        Examples:
             ```mojo
             import numojo as nm
-            var a = nm.arange[nm.f32](24).reshape(nm.Shape(2, 3, 4))
-            var v = a[0:2:1, 0:3:2]  # non-contiguous view
-            var c = v.contiguous()    # new C-contiguous owned copy
+
+            def main() raises:
+                var a = nm.arange[nm.f32](24).reshape(nm.Shape(2, 3, 4))
+                var v = a[0:2:1, 0:3:2]
+                var c = v.contiguous()
+                print(c.shape.__str__())
+                print(c.is_c_contiguous(), c.flags.OWNDATA)
+            ```
+            Output:
+            ```
+            (2, 2, 4)
+            True True
             ```
         """
         var result = Self(shape=self.shape, order="C")
@@ -5029,6 +5586,23 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The i-th column of the matrix.
+
+        Raises:
+            NumojoError: If the array has more than 2 dimensions.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](6).reshape(nm.Shape(2, 3))
+                print(a.col(1))
+            ```
+            Output:
+            ```
+            [1.0000 4.0000]
+            1D-array  Shape: (2)  Strides: (1)  DType: f32  order: C  own data: True
+            ```
         """
 
         if self.ndim > 2:
@@ -5060,6 +5634,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The cumulative product of all items.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[1.0, 2.0, 3.0, 4.0]")
+                print(a.cumprod())
+            ```
+            Output:
+            ```
+            [1.0000 2.0000 6.0000 24.0000]
+            1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return numojo_math.cumprod[Self.dtype](self)
 
@@ -5071,6 +5659,21 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The cumulative product along the axis.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 2.0], [3.0, 4.0]]")
+                print(a.cumprod(axis=0))
+            ```
+            Output:
+            ```
+            [[1.0000 2.0000]
+            [3.0000 8.0000]]
+            2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+            ```
         """
         return numojo_math.cumprod[Self.dtype](self.copy(), axis=axis)
 
@@ -5080,6 +5683,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The cumulative sum of all items.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[1.0, 2.0, 3.0, 4.0]")
+                print(a.cumsum())
+            ```
+            Output:
+            ```
+            [1.0000 3.0000 6.0000 10.0000]
+            1D-array  Shape: (4)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return numojo_math.cumsum[Self.dtype](self)
 
@@ -5091,6 +5708,21 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The cumulative sum along the axis.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 2.0], [3.0, 4.0]]")
+                print(a.cumsum(axis=1))
+            ```
+            Output:
+            ```
+            [[1.0000 3.0000]
+            [3.0000 7.0000]]
+            2D-array  Shape: (2, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+            ```
         """
         return numojo_math.cumsum[Self.dtype](self.copy(), axis=axis)
 
@@ -5119,6 +5751,23 @@ struct NDArray[dtype: DType = DType.float64](
             NumojoError: If the array has fewer than 2 dimensions.
             NumojoError: If `axis1` or `axis2` is out of bounds, or equal.
             NumojoError: If the offset is beyond the shape of the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](9).reshape(nm.Shape(3, 3))
+                print(a.diagonal())
+                print(a.diagonal(offset=1))
+            ```
+            Output:
+            ```
+            [0.0000 4.0000 8.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            [1.0000 5.0000]
+            1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return linalg.diagonal(self, offset=offset, axis1=axis1, axis2=axis2)
 
@@ -5247,21 +5896,93 @@ struct NDArray[dtype: DType = DType.float64](
     def where(
         self, x: Self, y: Self
     ) raises -> Self where Self.dtype == DType.bool:
-        """Returns elements chosen from `x` or `y` depending on this mask."""
+        """Returns elements chosen from `x` or `y` depending on this mask.
+
+        Args:
+            x: Array providing values where the mask is `True`.
+            y: Array providing values where the mask is `False`.
+
+        Returns:
+            An array holding the chosen values.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var m = nm.arange[nm.f32](4) > 1
+                var x = nm.ones[nm.boolean](nm.Shape(4))
+                var y = nm.zeros[nm.boolean](nm.Shape(4))
+                print(m.where(x, y))
+            ```
+            Output:
+            ```
+            [ False  False   True   True]
+            1D-array  Shape: (4)  Strides: (1)  DType: boolean  order: C  own data: True
+            ```
+        """
         var condition = self.astype[DType.bool]()
         return _where(condition, x, y)
 
     def where(
         self, x: Self, y: Scalar[Self.dtype]
     ) raises -> Self where Self.dtype == DType.bool:
-        """Returns elements from `x` or scalar `y` depending on this mask."""
+        """Returns elements from `x` or scalar `y` depending on this mask.
+
+        Args:
+            x: Array providing values where the mask is `True`.
+            y: Scalar used where the mask is `False`.
+
+        Returns:
+            An array holding the chosen values.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var m = nm.arange[nm.f32](4) > 1
+                var x = nm.ones[nm.boolean](nm.Shape(4))
+                var y = nm.zeros[nm.boolean](nm.Shape(4))
+                print(m.where(x, Scalar[DType.bool](False)))
+            ```
+            Output:
+            ```
+            [ False  False   True   True]
+            1D-array  Shape: (4)  Strides: (1)  DType: boolean  order: C  own data: True
+            ```
+        """
         var condition = self.astype[DType.bool]()
         return _where(condition, x, y)
 
     def where(
         self, x: Scalar[Self.dtype], y: Self
     ) raises -> Self where Self.dtype == DType.bool:
-        """Returns scalar `x` or elements from `y` depending on this mask."""
+        """Returns scalar `x` or elements from `y` depending on this mask.
+
+        Args:
+            x: Scalar used where the mask is `True`.
+            y: Array providing values where the mask is `False`.
+
+        Returns:
+            An array holding the chosen values.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var m = nm.arange[nm.f32](4) > 1
+                var x = nm.ones[nm.boolean](nm.Shape(4))
+                var y = nm.zeros[nm.boolean](nm.Shape(4))
+                print(m.where(Scalar[DType.bool](False), y))
+            ```
+            Output:
+            ```
+            [ False  False  False  False]
+            1D-array  Shape: (4)  Strides: (1)  DType: boolean  order: C  own data: True
+            ```
+        """
         var condition = self.astype[DType.bool]()
         return _where(condition, x, y)
 
@@ -5390,6 +6111,22 @@ struct NDArray[dtype: DType = DType.float64](
 
         Args:
             val: The value to fill.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](6).reshape(nm.Shape(2, 3))
+                a.fill(2.5)
+                print(a)
+            ```
+            Output:
+            ```
+            [[2.5000 2.5000 2.5000]
+            [2.5000 2.5000 2.5000]]
+            2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f32  order: C  own data: True
+            ```
         """
 
         if self.is_c_contiguous():
@@ -5416,6 +6153,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The 1-dimensional flattened NDArray.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](6).reshape(nm.Shape(2, 3))
+                print(a.flatten())
+            ```
+            Output:
+            ```
+            [0.0000 1.0000 2.0000 3.0000 4.0000 5.0000]
+            1D-array  Shape: (6)  Strides: (1)  DType: f32  order: C  own data: True
+            ```
         """
         return ravel(self, order=order)
 
@@ -5433,13 +6184,20 @@ struct NDArray[dtype: DType = DType.float64](
         Returns:
             True if the array is C-contiguous.
 
-        Example:
+        Examples:
             ```mojo
             import numojo as nm
-            var a = nm.arange[nm.f32](12).reshape(nm.Shape(3, 4))
-            print(a.is_c_contiguous())  # True
-            var v = a[0:3:1, 0:4:2]    # stride = (4, 2) → not C-contiguous
-            print(v.is_c_contiguous())  # False
+
+            def main() raises:
+                var a = nm.arange[nm.f32](12).reshape(nm.Shape(3, 4))
+                print(a.is_c_contiguous())
+                var f = nm.arange[nm.f32](12).reshape(nm.Shape(3, 4), order="F")
+                print(f.is_c_contiguous())
+            ```
+            Output:
+            ```
+            True
+            False
             ```
         """
         if self.size == 0 or self.ndim == 0:
@@ -5469,13 +6227,20 @@ struct NDArray[dtype: DType = DType.float64](
         Returns:
             True if the array is F-contiguous.
 
-        Example:
+        Examples:
             ```mojo
             import numojo as nm
-            var a = nm.arange[nm.f32](12).reshape(
-                nm.Shape(3, 4), order="F"
-            )
-            print(a.is_f_contiguous())  # True
+
+            def main() raises:
+                var a = nm.arange[nm.f32](12).reshape(nm.Shape(3, 4), order="F")
+                print(a.is_f_contiguous())
+                var c = nm.arange[nm.f32](12).reshape(nm.Shape(3, 4))
+                print(c.is_f_contiguous())
+            ```
+            Output:
+            ```
+            True
+            False
             ```
         """
         if self.size == 0 or self.ndim == 0:
@@ -5506,11 +6271,18 @@ struct NDArray[dtype: DType = DType.float64](
         Returns:
             True if `stride[-1] == 1` (or the array is 0-D).
 
-        Example:
+        Examples:
+            A C-contiguous array is also row-contiguous.
             ```mojo
             import numojo as nm
-            var a = nm.arange[nm.f32](20).reshape(nm.Shape(4, 5))
-            print(a.is_row_contiguous())  # True (C-contiguous → row-contiguous)
+
+            def main() raises:
+                var a = nm.arange[nm.f32](20).reshape(nm.Shape(4, 5))
+                print(a.is_row_contiguous())
+            ```
+            Output:
+            ```
+            True
             ```
         """
         if self.ndim == 0:
@@ -5531,13 +6303,18 @@ struct NDArray[dtype: DType = DType.float64](
         Returns:
             True if `stride[0] == 1` (or the array is 0-D).
 
-        Example:
+        Examples:
+            An F-contiguous array is also column-contiguous.
             ```mojo
             import numojo as nm
-            var a = nm.arange[nm.f32](12).reshape(
-                nm.Shape(3, 4), order="F"
-            )
-            print(a.is_col_contiguous())  # True
+
+            def main() raises:
+                var a = nm.arange[nm.f32](12).reshape(nm.Shape(3, 4), order="F")
+                print(a.is_col_contiguous())
+            ```
+            Output:
+            ```
+            True
             ```
         """
         if self.ndim == 0:
@@ -5674,6 +6451,21 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If the axis is out of bound for the given array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f32](6).reshape(nm.Shape(2, 3))
+                var it = a.iter_over_dimension(0)
+                print(it.ith(1))
+            ```
+            Output:
+            ```
+            [3.0000 4.0000 5.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f32  order: C  own data: True
+            ```
         """
 
         var normalized_dim: Int = dimension
@@ -5703,6 +6495,19 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The max value.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.max())
+            ```
+            Output:
+            ```
+            6.0
+            ```
         """
 
         return numojo_math.max(self)
@@ -5718,6 +6523,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             An array with reduced number of dimensions.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.max(axis=0))
+            ```
+            Output:
+            ```
+            [4.0000 5.0000 6.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
 
         return numojo_math.max(self, axis=axis)
@@ -5727,8 +6546,24 @@ struct NDArray[dtype: DType = DType.float64](
     ](self) raises -> Scalar[returned_dtype]:
         """Computes the mean of the array.
 
+        Parameters:
+            returned_dtype: The returned data type, defaulting to `float64`.
+
         Returns:
             The mean of the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.mean())
+            ```
+            Output:
+            ```
+            3.5
+            ```
         """
         return statistics.mean[returned_dtype](self)
 
@@ -5737,11 +6572,28 @@ struct NDArray[dtype: DType = DType.float64](
     ](self, axis: Int) raises -> NDArray[returned_dtype]:
         """Computes the mean of array elements over a given axis.
 
+        Parameters:
+            returned_dtype: The returned data type, defaulting to `float64`.
+
         Args:
             axis: The axis along which the mean is performed.
 
         Returns:
             An NDArray.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.mean(axis=0))
+            ```
+            Output:
+            ```
+            [2.5000 3.5000 4.5000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return statistics.mean[returned_dtype](self, axis)
 
@@ -5750,8 +6602,24 @@ struct NDArray[dtype: DType = DType.float64](
     ](self) raises -> Scalar[returned_dtype]:
         """Computes the median of the array.
 
+        Parameters:
+            returned_dtype: The returned data type, defaulting to `float64`.
+
         Returns:
             The median of the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.median())
+            ```
+            Output:
+            ```
+            3.5
+            ```
         """
         return statistics.median[returned_dtype](self)
 
@@ -5760,11 +6628,28 @@ struct NDArray[dtype: DType = DType.float64](
     ](self, axis: Int) raises -> NDArray[returned_dtype]:
         """Computes the median of array elements over a given axis.
 
+        Parameters:
+            returned_dtype: The returned data type, defaulting to `float64`.
+
         Args:
             axis: The axis along which the median is performed.
 
         Returns:
             An NDArray.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.median(axis=1))
+            ```
+            Output:
+            ```
+            [3.0000 4.0000]
+            1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return statistics.median[returned_dtype](self, axis)
 
@@ -5775,6 +6660,19 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The min value.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.min())
+            ```
+            Output:
+            ```
+            1.0
+            ```
         """
 
         return numojo_math.min(self)
@@ -5790,6 +6688,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             An array with reduced number of dimensions.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.min(axis=1))
+            ```
+            Output:
+            ```
+            [1.0000 2.0000]
+            1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
 
         return numojo_math.min(self, axis=axis)
@@ -5882,18 +6794,22 @@ struct NDArray[dtype: DType = DType.float64](
         Returns:
             An iterator yielding the array elements.
 
-        Examples:
+        Raises:
+            NumojoError: If `order` is not 'C' or 'F'.
 
-        ```console
-        >>>var a = nm.random.rand[i8](2, 3, min=0, max=100)
-        >>>print(a)
-        [[      37      8       25      ]
-        [      25      2       57      ]]
-        2-D array  (2,3)  DType: int8  C-cont: True  F-cont: False  own data: True
-        >>>for i in a.nditer():
-        ...    print(i, end=" ")
-        37 8 25 25 2 57
-        ```.
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(2, 3))
+                var it = a.nditer(order="F")
+                print(it.ith(1))
+            ```
+            Output:
+            ```
+            3.0
+            ```
         """
 
         if order not in [String("C"), "F"]:
@@ -5924,6 +6840,19 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             A scalar.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.prod())
+            ```
+            Output:
+            ```
+            720.0
+            ```
         """
         return numojo_math.prod(self)
 
@@ -5935,6 +6864,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             An NDArray.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.prod(axis=0))
+            ```
+            Output:
+            ```
+            [4.0000 10.0000 18.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
 
         return numojo_math.prod(self, axis=axis)
@@ -5951,6 +6894,21 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             An array of the same data with a new shape.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6)
+                print(a.reshape(nm.Shape(2, 3)))
+            ```
+            Output:
+            ```
+            [[0.0000 1.0000 2.0000]
+            [3.0000 4.0000 5.0000]]
+            2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+            ```
         """
         var result = reshape(self, shape=shape, order=order)
         return result^
@@ -5958,11 +6916,27 @@ struct NDArray[dtype: DType = DType.float64](
     def resize(mut self, shape: NDArrayShape) raises:
         """Changes the shape and size of the array in-place.
 
+        Args:
+            shape: The shape after resize.
+
         Notes:
             To return a new array, use `reshape`.
 
-        Args:
-            shape: The shape after resize.
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6)
+                a.resize(nm.Shape(2, 3))
+                print(a)
+            ```
+            Output:
+            ```
+            [[0.0000 1.0000 2.0000]
+            [3.0000 4.0000 5.0000]]
+            2D-array  Shape: (2, 3)  Strides: (3, 1)  DType: f64  order: C  own data: True
+            ```
         """
 
         var order = "C" if self.is_c_contiguous() else "F"
@@ -5988,6 +6962,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             An NDArray.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[1.4, 2.6, 3.5]")
+                print(a.round())
+            ```
+            Output:
+            ```
+            [1.0000 3.0000 4.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return rounding.tround[Self.dtype](self)
 
@@ -6002,6 +6990,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If the ndim is greater than 2.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.row(1))
+            ```
+            Output:
+            ```
+            [4.0000 2.0000 6.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
 
         if self.ndim > 2:
@@ -6039,6 +7041,21 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If the axis is out of bound for the given array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[3.0, 1.0, 2.0]")
+                a.sort()
+                print(a)
+            ```
+            Output:
+            ```
+            [1.0000 2.0000 3.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         var normalized_axis: Int = axis
         if normalized_axis < 0:
@@ -6067,6 +7084,22 @@ struct NDArray[dtype: DType = DType.float64](
 
         Args:
             ddof: The delta degree of freedom.
+
+        Returns:
+            The standard deviation of the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.std())
+            ```
+            Output:
+            ```
+            1.707825127659933
+            ```
         """
 
         return stddev[returned_dtype](self, ddof=ddof)
@@ -6082,6 +7115,23 @@ struct NDArray[dtype: DType = DType.float64](
         Args:
             axis: The axis along which the mean is performed.
             ddof: The delta degree of freedom.
+
+        Returns:
+            The standard deviation of the array along the axis.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.std(axis=0))
+            ```
+            Output:
+            ```
+            [1.5000 1.5000 1.5000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
 
         return stddev[returned_dtype](self, axis=axis, ddof=ddof)
@@ -6091,6 +7141,19 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             A scalar.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.sum())
+            ```
+            Output:
+            ```
+            21.0
+            ```
         """
         return numojo_math.sum(self)
 
@@ -6102,6 +7165,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             An NDArray.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.sum(axis=1))
+            ```
+            Output:
+            ```
+            [9.0000 12.0000]
+            1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return numojo_math.sum(self, axis=axis)
 
@@ -6118,6 +7195,22 @@ struct NDArray[dtype: DType = DType.float64](
             The transposed array.
 
         Defined in `manipulation.transpose`.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.T([1, 0]))
+            ```
+            Output:
+            ```
+            [[1.0000 4.0000]
+            [5.0000 2.0000]
+            [3.0000 6.0000]]
+            2D-array  Shape: (3, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+            ```
         """
         return manipulation.transpose(self, axes)
 
@@ -6131,6 +7224,22 @@ struct NDArray[dtype: DType = DType.float64](
             The transposed array.
 
         Defined in `manipulation.transpose`.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.T())
+            ```
+            Output:
+            ```
+            [[1.0000 4.0000]
+            [5.0000 2.0000]
+            [3.0000 6.0000]]
+            2D-array  Shape: (3, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+            ```
         """
         return manipulation.transpose(self.copy())
 
@@ -6142,6 +7251,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             A 1-D list of all elements in row-major order.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                var values = a.tolist()
+                print(len(values), values[0], values[5])
+            ```
+            Output:
+            ```
+            6 1.0 6.0
+            ```
         """
         var result = List[Scalar[Self.dtype]](capacity=self.size)
         if self.is_c_contiguous():
@@ -6166,6 +7289,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             A NumPy array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](4).reshape(nm.Shape(2, 2))
+                print(a.to_numpy())
+            ```
+            Output:
+            ```
+            [[0. 1.]
+             [2. 3.]]
+            ```
         """
         return to_numpy(self)
 
@@ -6213,6 +7350,19 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The trace of the ndarray.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 2.0], [3.0, 4.0]]")
+                print(a.trace()[])
+            ```
+            Output:
+            ```
+            5.0
+            ```
         """
         return linalg.trace[Self.dtype](self, offset, axis1, axis2)
 
@@ -6244,8 +7394,25 @@ struct NDArray[dtype: DType = DType.float64](
         the first element of the view, not the start of the underlying
         buffer.
 
+        Parameters:
+            mutable: Whether the returned pointer is mutable.
+            org: The origin of the returned pointer.
+
         Returns:
             A pointer whose origin is tied to this array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](4)
+                print(a.unsafe_ptr()[2])
+            ```
+            Output:
+            ```
+            2.0
+            ```
         """
         return (
             self._buf.ptr.unsafe_offset(self.offset)
@@ -6266,6 +7433,19 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The variance of the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.variance())
+            ```
+            Output:
+            ```
+            2.9166666666666665
+            ```
         """
         return statistics.variance[returned_dtype](self, ddof=ddof)
 
@@ -6284,6 +7464,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             The variance of the array along the axis.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[[1.0, 5.0, 3.0], [4.0, 2.0, 6.0]]")
+                print(a.variance(axis=1))
+            ```
+            Output:
+            ```
+            [2.6667 2.6667]
+            1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return statistics.variance[returned_dtype](self, axis=axis, ddof=ddof)
 
@@ -6300,6 +7494,22 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If either axis is out of bound.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(2, 3))
+                print(a.swapaxes(0, 1))
+            ```
+            Output:
+            ```
+            [[0.0000 3.0000]
+            [1.0000 4.0000]
+            [2.0000 5.0000]]
+            2D-array  Shape: (3, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+            ```
         """
         return manipulation.swapaxes(self, axis1, axis2)
 
@@ -6317,6 +7527,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If `repeats` is negative.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](3)
+                print(a.repeat(2))
+            ```
+            Output:
+            ```
+            [0.0000 0.0000 1.0000 1.0000 2.0000 2.0000]
+            1D-array  Shape: (6)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return manipulation.repeat(self, repeats)
 
@@ -6337,6 +7561,23 @@ struct NDArray[dtype: DType = DType.float64](
         Raises:
             NumojoError: If `repeats` is negative or `axis` is out of
                 bound.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](4).reshape(nm.Shape(2, 2))
+                print(a.repeat(2, axis=0))
+            ```
+            Output:
+            ```
+            [[0.0000 1.0000]
+            [0.0000 1.0000]
+            [2.0000 3.0000]
+            [2.0000 3.0000]]
+            2D-array  Shape: (4, 2)  Strides: (2, 1)  DType: f64  order: C  own data: True
+            ```
         """
         return manipulation.repeat(self, repeats, axis=axis)
 
@@ -6353,6 +7594,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If `kth` is out of bound.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[3.0, 1.0, 2.0, 5.0, 4.0]")
+                print(a.partition(2))
+            ```
+            Output:
+            ```
+            [1.0000 2.0000 3.0000 4.0000 5.0000]
+            1D-array  Shape: (5)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         return sorting.partition(self, kth)
 
@@ -6369,6 +7624,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If `kth` is out of bound.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.f64]("[3.0, 1.0, 2.0, 5.0, 4.0]")
+                print(a.argpartition(2))
+            ```
+            Output:
+            ```
+            [     1      2      0      4      3]
+            1D-array  Shape: (5)  Strides: (1)  DType: int  order: C  own data: True
+            ```
         """
         return sorting.argpartition(self, kth)
 
@@ -6636,6 +7905,19 @@ struct NDArray[dtype: DType = DType.float64](
 
         Returns:
             A Python `bytes` object holding the raw data of the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.array[nm.u8]("[1, 2, 3]")
+                print(a.tobytes())
+            ```
+            Output:
+            ```
+            b'\x01\x02\x03'
+            ```
         """
         return self.to_numpy().tobytes(order=PythonObject(order))
 
@@ -6655,6 +7937,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Raises:
             NumojoError: If the array is not contiguous.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](3)
+                a.tofile("/private/tmp/claude-501/s/940607851250/scratchpad/a.txt", sep=",")
+                print(open("/private/tmp/claude-501/s/940607851250/scratchpad/a.txt", "r").read())
+            ```
+            Output:
+            ```
+            0.0,1.0,2.0
+            ```
         """
         self.to_numpy().tofile(
             file=PythonObject(fid),
@@ -6668,6 +7964,20 @@ struct NDArray[dtype: DType = DType.float64](
 
         Args:
             file: The file (by name) to pickle the array to.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](3)
+                a.dump("/private/tmp/claude-501/s/940607851250/scratchpad/a.pkl")
+                print("done")
+            ```
+            Output:
+            ```
+            done
+            ```
         """
         self.to_numpy().dump(PythonObject(file))
 
@@ -6680,6 +7990,20 @@ struct NDArray[dtype: DType = DType.float64](
         Raises:
             NumojoError: If the axis is out of range.
             NumojoError: If the dimension at the given axis is not of size 1.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(1, 6))
+                a.squeeze(0)
+                print(a.shape.__str__())
+            ```
+            Output:
+            ```
+            (6)
+            ```
         """
         var normalized_axis: Int = axis
         if normalized_axis < 0:
@@ -6759,6 +8083,24 @@ struct _NDArrayIter[
         Args:
             a: The pointer to the NDArray to iterate over.
             dimension: The dimension to iterate over.
+
+        Raises:
+            NumojoError: If `dimension` is out of range for the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(2, 3))
+                var it = a.iter_over_dimension(1)
+                print(it.ith(2))
+            ```
+            Output:
+            ```
+            [2.0000 5.0000]
+            1D-array  Shape: (2)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
 
         if dimension < 0 or dimension >= a[].ndim:
@@ -6847,14 +8189,31 @@ struct _NDArrayIter[
             return self.index
 
     def ith(self, index: Int) raises -> NDArray[Self.dtype]:
-        """
-        Gets the i-th array of the iterator.
+        """Gets the i-th array of the iterator.
 
         Args:
             index: The index of the item. It must be non-negative.
 
         Returns:
             The i-th `ndim-1`-D array of the iterator.
+
+        Raises:
+            NumojoError: If the index is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(2, 3))
+                var it = a.iter_over_dimension(0)
+                print(it.ith(1))
+            ```
+            Output:
+            ```
+            [3.0000 4.0000 5.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
 
         if (index >= self.length) or (index < 0):
@@ -6982,6 +8341,24 @@ struct _NDAxisIter[
             strides: The strides of the array.
             ndim: The number of dimensions of the array.
             size: The size of the array.
+
+        Raises:
+            NumojoError: If `axis` is out of range for the array.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(2, 3))
+                var it = a.iter_along_axis(axis=1)
+                print(it.ith(0))
+            ```
+            Output:
+            ```
+            [0.0000 1.0000 2.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         if axis < 0 or axis >= ndim:
             raise Error(
@@ -7114,14 +8491,31 @@ struct _NDAxisIter[
         return res^
 
     def ith(self, index: Int) raises -> NDArray[Self.dtype]:
-        """
-        Gets the i-th 1-d array of the iterator.
+        """Gets the i-th 1-d array of the iterator.
 
         Args:
             index: The index of the item. It must be non-negative.
 
         Returns:
             The i-th 1-d array of the iterator.
+
+        Raises:
+            NumojoError: If the index is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(2, 3))
+                var it = a.iter_along_axis(axis=1)
+                print(it.ith(1))
+            ```
+            Output:
+            ```
+            [3.0000 4.0000 5.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
 
         if (index >= self.length) or (index < 0):
@@ -7194,8 +8588,7 @@ struct _NDAxisIter[
     def ith_with_offsets(
         self, index: Int
     ) raises -> Tuple[NDArray[DType.int], NDArray[Self.dtype]]:
-        """
-        Gets the i-th 1-d array of the iterator and the offsets (in C-order) of
+        """Gets the i-th 1-d array of the iterator and the offsets (in C-order) of
         its elements.
 
         Args:
@@ -7204,6 +8597,28 @@ struct _NDAxisIter[
         Returns:
             Offsets (in C-order) and elements of the i-th 1-d array of the
             iterator.
+
+        Raises:
+            NumojoError: If the index is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(2, 3))
+                var it = a.iter_along_axis(axis=1)
+                var pair = it.ith_with_offsets(1)
+                print(pair[0])
+                print(pair[1])
+            ```
+            Output:
+            ```
+            [     3      4      5]
+            1D-array  Shape: (3)  Strides: (1)  DType: int  order: C  own data: True
+            [3.0000 4.0000 5.0000]
+            1D-array  Shape: (3)  Strides: (1)  DType: f64  order: C  own data: True
+            ```
         """
         var offsets: NDArray[DType.int] = NDArray[DType.int](
             Shape(self.size_of_item)
@@ -7314,6 +8729,27 @@ struct _NDIter[
     def __init__(
         out self, a: NDArray[Self.dtype], order: String, axis: Int
     ) raises:
+        """Initializes the iterator.
+
+        Args:
+            a: The array to iterate over.
+            order: The order to traverse the array, "C" or "F".
+            axis: The axis along which the iterator travels.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(2, 3))
+                var it = a.nditer()
+                print(it.ith(0))
+            ```
+            Output:
+            ```
+            0.0
+            ```
+        """
         self.length = a.size
         self.order = order
         self.axis = axis
@@ -7401,14 +8837,30 @@ struct _NDIter[
         ]
 
     def ith(self, index: Int) raises -> Scalar[Self.dtype]:
-        """
-        Gets the i-th element of the iterator.
+        """Gets the i-th element of the iterator.
 
         Args:
             index: The index of the item. It must be non-negative.
 
         Returns:
             The i-th element of the iterator.
+
+        Raises:
+            NumojoError: If the index is out of range.
+
+        Examples:
+            ```mojo
+            import numojo as nm
+
+            def main() raises:
+                var a = nm.arange[nm.f64](6).reshape(nm.Shape(2, 3))
+                var it = a.nditer()
+                print(it.ith(4))
+            ```
+            Output:
+            ```
+            4.0
+            ```
         """
 
         if (index >= self.length) or (index < 0):

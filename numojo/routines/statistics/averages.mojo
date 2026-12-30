@@ -33,7 +33,7 @@ from std.utils.numerics import nan
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.routines.creation import _0darray
 from numojo.routines.functional import (
@@ -52,12 +52,8 @@ def _empty_average[dtype: DType](name: StringLiteral) raises -> Scalar[dtype]:
     comptime if dtype.is_floating_point():
         return nan[dtype]()
     else:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Empty average requires a floating-point result",
-                location=name,
-            )
+        raise NumojoError.value(
+            "Empty average requires a floating-point result", location=name
         )
 
 
@@ -199,14 +195,9 @@ def mean[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `mean`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="mean",
-            )
+        raise NumojoError.index(
+            t"Error in `mean`: Axis {axis} not in bound [-{a.ndim}, {a.ndim})",
+            location="mean",
         )
 
     return apply_along_axis_reduce_with_dtype[
@@ -345,14 +336,9 @@ def median[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `mean`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="median",
-            )
+        raise NumojoError.index(
+            t"Error in `mean`: Axis {axis} not in bound [-{a.ndim}, {a.ndim})",
+            location="median",
         )
     return apply_along_axis_reduce_with_dtype[
         dtype, returned_dtype=returned_dtype, func1d=median_1d
@@ -394,12 +380,8 @@ def mode_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[dtype]:
     """
 
     if a.size == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Cannot compute the mode of an empty array",
-                location="mode",
-            )
+        raise NumojoError.value(
+            "Cannot compute the mode of an empty array", location="mode"
         )
     var sorted_array: NDArray[dtype] = sort(a)
     var max_count = 0
@@ -491,14 +473,9 @@ def mode[dtype: DType](a: NDArray[dtype], axis: Int) raises -> NDArray[dtype]:
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `mean`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="mode",
-            )
+        raise NumojoError.index(
+            t"Error in `mean`: Axis {axis} not in bound [-{a.ndim}, {a.ndim})",
+            location="mode",
         )
 
     return apply_along_axis_reduce[dtype, func1d=mode_1d](
@@ -627,14 +604,9 @@ def variance[
     """
 
     if ddof >= A.size:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String("ddof {} should be smaller than size {}").format(
-                    ddof, A.size
-                ),
-                location="variance",
-            )
+        raise NumojoError.value(
+            t"ddof {ddof} should be smaller than size {A.size}",
+            location="variance",
         )
 
     var deviations = A.astype[returned_dtype]() - mean[returned_dtype](A)
@@ -685,12 +657,8 @@ def variance[
     if normalized_axis < 0:
         normalized_axis += A.ndim
     if (normalized_axis >= A.ndim) or (normalized_axis < 0):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String("Axis {} out of bounds!").format(axis),
-                location="variance",
-            )
+        raise NumojoError.index(
+            t"Axis {axis} out of bounds!", location="variance"
         )
 
     if A.ndim == 1:
@@ -703,14 +671,12 @@ def variance[
             return NDArray[returned_dtype](result_shape)
 
     if ddof >= extent:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "ddof ({}) should be smaller than size ({}) of axis ({})"
-                ).format(ddof, extent, normalized_axis),
-                location="variance",
-            )
+        raise NumojoError.value(
+            (
+                t"ddof ({ddof}) should be smaller than size ({extent}) of axis"
+                t" ({normalized_axis})"
+            ),
+            location="variance",
         )
 
     var averages = mean[returned_dtype](A, axis=normalized_axis)

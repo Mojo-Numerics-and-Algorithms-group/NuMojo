@@ -28,7 +28,7 @@ from std.sys import simd_width_of
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.indexing import TraverseMethods
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
@@ -175,14 +175,9 @@ def cumsum[
     if axis < 0:
         axis += A.ndim
     if (axis < 0) or (axis >= A.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Invalid index: index out of bound [0, {})."
-                ).format(A.ndim),
-                location="cumsum",
-            )
+        raise NumojoError.index(
+            t"Invalid index: index out of bound [0, {A.ndim}).",
+            location="cumsum",
         )
 
     var I = NDArray[DType.int](Shape(A.size))

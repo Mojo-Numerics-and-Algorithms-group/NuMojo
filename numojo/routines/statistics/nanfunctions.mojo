@@ -50,7 +50,7 @@ from std.utils.numerics import max_finite, min_finite
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
-from numojo.core.error import NumojoError
+from numojo.core.typed_error import NumojoError
 from numojo.core.ndarray import NDArray
 from numojo.core.type_aliases import Shape
 from numojo.routines.creation import _0darray
@@ -181,14 +181,12 @@ def nansum[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `nansum`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="nansum",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `nansum`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="nansum",
         )
 
     return apply_along_axis_reduce[dtype, func1d=nansum_1d](
@@ -241,12 +239,8 @@ def nanmean_1d[dtype: DType, //](a: NDArray[dtype]) raises -> Scalar[dtype]:
             count += 1
 
     if count == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Error in `nanmean`: All-NaN slice encountered.",
-                location="nanmean",
-            )
+        raise NumojoError.value(
+            "Error in `nanmean`: All-NaN slice encountered.", location="nanmean"
         )
 
     return total / Scalar[dtype](count)
@@ -332,14 +326,12 @@ def nanmean[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `nanmean`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="nanmean",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `nanmean`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="nanmean",
         )
 
     return apply_along_axis_reduce[dtype, func1d=nanmean_1d](
@@ -405,14 +397,11 @@ def nanextrema_1d[
                 value = candidate
 
     if not found:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Error in `{}`: All-NaN slice encountered."
-                ).format("nanmax" if is_max else "nanmin"),
-                location="nanmax" if is_max else "nanmin",
-            )
+        raise NumojoError.value(
+            String("Error in `{}`: All-NaN slice encountered.").format(
+                "nanmax" if is_max else "nanmin"
+            ),
+            location="nanmax" if is_max else "nanmin",
         )
 
     return value
@@ -571,14 +560,12 @@ def nanmax[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `nanmax`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="nanmax",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `nanmax`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="nanmax",
         )
 
     return apply_along_axis_reduce[dtype, func1d=nanextrema_1d_max](
@@ -665,14 +652,12 @@ def nanmin[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `nanmin`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="nanmin",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `nanmin`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="nanmin",
         )
 
     return apply_along_axis_reduce[dtype, func1d=nanextrema_1d_min](
@@ -731,23 +716,16 @@ def nanvar_1d[
             count += 1
 
     if count == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Error in `nanvar`: All-NaN slice encountered.",
-                location="nanvar",
-            )
+        raise NumojoError.value(
+            "Error in `nanvar`: All-NaN slice encountered.", location="nanvar"
         )
     if ddof >= count:
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "Error in `nanvar`: ddof {} should be smaller than the"
-                    " number of non-NaN elements {}"
-                ).format(ddof, count),
-                location="nanvar",
-            )
+        raise NumojoError.value(
+            (
+                t"Error in `nanvar`: ddof {ddof} should be smaller than the"
+                t" number of non-NaN elements {count}"
+            ),
+            location="nanvar",
         )
 
     var mean_value = total / Scalar[dtype](count)
@@ -852,14 +830,12 @@ def nanvar[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `nanvar`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="nanvar",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `nanvar`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="nanvar",
         )
 
     if a.ndim == 1:
@@ -1005,12 +981,9 @@ def nanmedian_1d[
             count += 1
 
     if count == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Error in `nanmedian`: All-NaN slice encountered.",
-                location="nanmedian",
-            )
+        raise NumojoError.value(
+            "Error in `nanmedian`: All-NaN slice encountered.",
+            location="nanmedian",
         )
 
     var filtered = NDArray[dtype](Shape(count))
@@ -1109,14 +1082,12 @@ def nanmedian[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `nanmedian`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="nanmedian",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `nanmedian`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="nanmedian",
         )
 
     if a.ndim == 1:
@@ -1183,12 +1154,9 @@ def nanargmax_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
             result = i
 
     if not found:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Error in `nanargmax`: All-NaN slice encountered.",
-                location="nanargmax",
-            )
+        raise NumojoError.value(
+            "Error in `nanargmax`: All-NaN slice encountered.",
+            location="nanargmax",
         )
 
     return Scalar[DType.int](result)
@@ -1246,12 +1214,9 @@ def nanargmin_1d[dtype: DType](a: NDArray[dtype]) raises -> Scalar[DType.int]:
             result = i
 
     if not found:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Error in `nanargmin`: All-NaN slice encountered.",
-                location="nanargmin",
-            )
+        raise NumojoError.value(
+            "Error in `nanargmin`: All-NaN slice encountered.",
+            location="nanargmin",
         )
 
     return Scalar[DType.int](result)
@@ -1340,14 +1305,12 @@ def nanargmax[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `nanargmax`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="nanargmax",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `nanargmax`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="nanargmax",
         )
 
     return apply_along_axis_reduce_to_int[dtype, func1d=nanargmax_1d](
@@ -1438,14 +1401,12 @@ def nanargmin[
     if axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `nanargmin`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="nanargmin",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `nanargmin`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="nanargmin",
         )
 
     return apply_along_axis_reduce_to_int[dtype, func1d=nanargmin_1d](
@@ -1745,12 +1706,9 @@ def nanquantile_1d[
             count += 1
 
     if count == 0:
-        raise Error(
-            NumojoError(
-                category="value",
-                message="Error in `nanquantile`: All-NaN slice encountered.",
-                location="nanquantile",
-            )
+        raise NumojoError.value(
+            "Error in `nanquantile`: All-NaN slice encountered.",
+            location="nanquantile",
         )
 
     var filtered = NDArray[dtype](Shape(count))
@@ -1854,14 +1812,12 @@ def nanquantile[
     if normalized_axis < 0:
         normalized_axis += a.ndim
     if (normalized_axis < 0) or (normalized_axis >= a.ndim):
-        raise Error(
-            NumojoError(
-                category="index",
-                message=String(
-                    "Error in `nanquantile`: Axis {} not in bound [-{}, {})"
-                ).format(axis, a.ndim, a.ndim),
-                location="nanquantile",
-            )
+        raise NumojoError.index(
+            (
+                t"Error in `nanquantile`: Axis {axis} not in bound [-{a.ndim},"
+                t" {a.ndim})"
+            ),
+            location="nanquantile",
         )
 
     if a.ndim == 1:
@@ -1919,14 +1875,9 @@ def nanpercentile[
     """
 
     if (p < 0) or (p > 100):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`p` must be in the range [0, 100], got {}"
-                ).format(p),
-                location="nanpercentile",
-            )
+        raise NumojoError.value(
+            t"`p` must be in the range [0, 100], got {p}",
+            location="nanpercentile",
         )
 
     return nanquantile_1d[returned_dtype](ravel(a), p / 100)
@@ -1978,14 +1929,9 @@ def nanpercentile[
     """
 
     if (p < 0) or (p > 100):
-        raise Error(
-            NumojoError(
-                category="value",
-                message=String(
-                    "`p` must be in the range [0, 100], got {}"
-                ).format(p),
-                location="nanpercentile",
-            )
+        raise NumojoError.value(
+            t"`p` must be in the range [0, 100], got {p}",
+            location="nanpercentile",
         )
 
     return nanquantile[returned_dtype](a, p / 100, axis)

@@ -1,6 +1,6 @@
 # AcceleratorNDArray view and execution design
 
-> Status: implemented owner/view trait model, with future TileTensor work.
+> Status: implemented owner/view trait model, asynchronous eager execution, and `elementwise` / `elementwise_into` dispatch; future TileTensor boundary adapters.
 
 This note records the intended owner/view boundary, the pointer-access rules,
 and a future MAX `TileTensor` execution path. It is not a description of the
@@ -161,11 +161,16 @@ array allocation no longer constructs a native context or command queue for
 every buffer. `AcceleratorNDArray.synchronize()` provides an explicit public
 synchronization boundary.
 
-Kernel launch helpers still synchronize after eager operations. Retaining that
-behavior is intentional until queued work can retain its input and output
-storage safely. The remaining work in this stage is asynchronous execution,
-staging-buffer ownership, context compatibility validation for future explicit
-contexts, and compiled-kernel caching.
+Kernel launches for unary and binary elementwise operations enqueue work
+without waiting. MAX `DeviceBuffer` destruction schedules allocation release on
+the owning stream after work already submitted to that stream, so temporary
+expression values and discarded outputs remain safe without introducing an
+implicit host wait.
+
+Host-to-device copies from NuMojo's `HostStorage` synchronize before returning
+because ordinary host allocation destruction is immediate rather than
+stream-ordered. Device-to-host copies (`to_host()`) and host-scalar reductions
+(`sum()`) remain host observation boundaries and synchronize before returning.
 
 Use one lazily created default `DeviceContext` per physical device identity
 (backend plus ordinal), rather than constructing a native context and command
@@ -187,10 +192,8 @@ explicit context or stream, but ordinary allocation uses the shared default.
   staging buffer is retained until the copy completes. A temporary raw host
   pointer must either be retained through such a buffer or synchronized before
   it expires.
-- Queued work must retain every input/output allocation it touches. Removing
-  per-operation synchronization before this ownership rule and shared-context
-  propagation are in place would introduce cross-context races and dangling
-  borrows.
+- Device allocations rely on MAX's stream-ordered `DeviceBuffer` release.
+  Transfers involving NuMojo host storage synchronize before returning.
 - Compiled kernel functions should be cached per device/context and kernel
   specialization instead of being recompiled for every operation.
 

@@ -15,6 +15,8 @@ Exports
 - `NDArrayLike`: Common read-only accelerator-array interface.
 - `AcceleratorNDArrayView`: Borrowed accelerator-array view.
 - `elementwise_into`: In-place unary and binary elementwise kernel dispatch.
+- `reduce_all`, `reduce_axis_into`: Full-array and single-axis reductions.
+- `matmul_into`: Matrix multiplication kernel dispatch.
 - `Device`: Abstract device interface.
 - `DeviceHandle`: Handle for device instances.
 - `DeviceSpec`: Device specification and capabilities.
@@ -40,4 +42,6 @@ from .device import (
     shared_device_context,
 )
 from .kernels.elementwise import elementwise_into
+from .kernels.matmul import matmul_into
+from .kernels.reduction_ops import reduce_all, reduce_axis_into
 from .ndarray_view import AcceleratorNDArrayView

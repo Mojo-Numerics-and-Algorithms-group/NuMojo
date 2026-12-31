@@ -1,6 +1,6 @@
 # AcceleratorNDArray view and execution design
 
-> Status: implemented owner/view trait model, asynchronous eager execution, and `elementwise` / `elementwise_into` dispatch; future TileTensor boundary adapters.
+> Status: implemented owner/view trait model, asynchronous eager execution, `elementwise` / `elementwise_into` dispatch, unified CPU/GPU reductions (`sum`, `prod`, `max`, `min`, `mean`), and unified CPU/GPU `matmul`; future TileTensor boundary adapters.
 
 This note records the intended owner/view boundary, the pointer-access rules,
 and a future MAX `TileTensor` execution path. It is not a description of the
@@ -141,10 +141,20 @@ NuMojo tracks origins per owner. The following aliasing scenarios need special c
 These workflows are not supported yet:
 
 - Slice assignment such as `a[1:3] = 5`, and `fill` on views.
-- Arithmetic and reductions on views: `__add__`, `sum` and `__neg__` exist only
-  on owners, with `other: Self`.
+- Arithmetic on views: `__add__`, `__sub__` and `__neg__` exist only on
+  owners, with `other: Self`.
 - Materializing a view into a new owner, so `a = a[::2]` has no equivalent.
 - Copying a view: `AcceleratorNDArrayView` is `Movable` only.
+
+`sum`, `prod`, `max`, `min`, and `mean` are the exception: their free-function
+forms (`numojo.core.accelerator_ndarray.sum(x)`, `sum(x, axis)`, and so on)
+are generic over `NDArrayLike` and work on both owners and views. The
+`AcceleratorNDArray` instance methods (`x.sum()`, `x.sum(axis)`, ...) exist
+only on owners and simply delegate to the free functions. `sum`/`prod`/`max`/
+`min`/`mean`/`matmul` are intentionally not re-exported from
+`numojo.core.accelerator_ndarray` into `numojo/__init__.mojo`: the routines
+module already exports `NDArray` versions of those names, and a second
+export would collide.
 
 ## Planned accelerator execution architecture
 
@@ -243,6 +253,49 @@ broadcasting, multiple outputs, strided views, and rank-specialized
 `TileTensor` adapters. Fusion is always explicit in this phase; ordinary Mojo
 function composition over eager ndarray operators must not be presented as
 automatic kernel fusion.
+
+## Reductions and matmul
+
+`numojo.core.accelerator.kernels.reduction_ops` and `.matmul` implement
+`reduce_all`, `reduce_axis_into`, and `matmul_into` directly on raw
+`NDArrayLike` pointers, built on MAX's `algorithm.rowwise` and
+`linalg.matmul.matmul` (over an inline `TileTensor` constructed at the call
+site). `numojo.core.accelerator_ndarray` wraps these in `sum`/`prod`/`max`/
+`min`/`mean`/`matmul` free functions and `AcceleratorNDArray` methods,
+following the same CPU/GPU dispatch shape as `elementwise_into`.
+
+Key execution paths in `reduction_ops.mojo` (tuned against MAX 26.8.0):
+
+- Large GPU full reductions (`n >= 65536`) use a two-pass chunked reduction
+  (`_GPU_CHUNKS = 2048` over a 2-D `rowwise.launch[axis=1]` plus optional tail
+  and final 1-D fold) to saturate GPU cores rather than under-occupying with a
+  single-row launch.
+- Axis reductions split on `inner == 1` vs `inner > 1`:
+  - `inner == 1` (last axis) uses 2-D `rowwise.launch[axis=1]` over
+    `(outer, axis_len)` on both CPU and GPU so MAX enables full contiguous SIMD
+    vectorization.
+  - `inner > 1` on CPU uses a cache-tiled, SIMD-vectorized, parallelized
+    row-by-row sweep so reads remain unit-stride and accumulators stay
+    L1-resident.
+  - `inner > 1` on GPU uses 3-D `rowwise.launch[axis=1]` over
+    `(outer, axis_len, inner)`.
+
+Two correctness pitfalls to watch for when touching these kernels:
+
+- **GPU closures must capture by value (`{var x}`), never by reference
+  (`{x}`).** A body closure passed to `rowwise.launch` is serialized across
+  the host/device launch boundary; a by-reference capture stores a pointer
+  to the host stack slot, which is meaningless on the device and silently
+  reads back zero.
+- **GPU kernel launches must use `shared_device_context[DeviceType]()`, not
+  a fresh `DeviceContext[target]()`.** The latter opens an independent
+  native command queue. Work enqueued there is not ordered against (and
+  not necessarily complete by the time of) a `synchronize()` or `to_host()`
+  call made through the array's own canonical shared context, which can
+  read back stale or zeroed memory. `reduce_all`'s own internal
+  context/buffer/copy-back/synchronize round trip for the final scalar
+  copy is the one case allowed to manage its own context, since it does not
+  rely on any other call's synchronization to observe its result.
 
 ## NuMax owner/view reference audit
 

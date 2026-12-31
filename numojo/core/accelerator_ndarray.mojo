@@ -2309,9 +2309,7 @@ def _divide_in_place[
     var ptr = arr.unsafe_mut_ptr()
     comptime if DstType.DeviceType.type == "cpu":
         for i in range(n):
-            ptr.unsafe_store[width=1](
-                i, ptr.unsafe_load[width=1](i) / divisor
-            )
+            ptr.unsafe_store[width=1](i, ptr.unsafe_load[width=1](i) / divisor)
     else:
         comptime assert DstType.DeviceType.type == "gpu"
         var context = shared_device_context[DstType.DeviceType]()
@@ -2327,9 +2325,7 @@ def _divide_in_place[
         )
 
 
-def sum[
-    SrcType: NDArrayLike
-](x: SrcType) raises -> Scalar[SrcType.ElementType]:
+def sum[SrcType: NDArrayLike](x: SrcType) raises -> Scalar[SrcType.ElementType]:
     """Sum all elements of `x`. Free-function form of `AcceleratorNDArray.sum`,
     also usable directly on an `AcceleratorNDArrayView`.
 
@@ -2493,9 +2489,7 @@ def prod[
     return out^
 
 
-def max[
-    SrcType: NDArrayLike
-](x: SrcType) raises -> Scalar[SrcType.ElementType]:
+def max[SrcType: NDArrayLike](x: SrcType) raises -> Scalar[SrcType.ElementType]:
     """Return the largest element of `x`. Free-function form of
     `AcceleratorNDArray.max`, also usable directly on an
     `AcceleratorNDArrayView`.
@@ -2577,9 +2571,7 @@ def max[
     return out^
 
 
-def min[
-    SrcType: NDArrayLike
-](x: SrcType) raises -> Scalar[SrcType.ElementType]:
+def min[SrcType: NDArrayLike](x: SrcType) raises -> Scalar[SrcType.ElementType]:
     """Return the smallest element of `x`. Free-function form of
     `AcceleratorNDArray.min`, also usable directly on an
     `AcceleratorNDArrayView`.

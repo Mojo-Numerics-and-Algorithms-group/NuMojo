@@ -54,9 +54,18 @@ from .elementwise import _relative_flat_offset, launch_config
 
 
 comptime _GPU_TWO_PASS_MIN = 65536
+"""Minimum element count for `reduce_all`'s two-pass chunked GPU reduction;
+below this, a single `rowwise.launch` pass is cheaper than the extra
+partials buffer and second pass."""
 comptime _GPU_CHUNKS = 2048
+"""Number of partial-reduction chunks `reduce_all`'s two-pass GPU path
+splits the input into, so all GPU cores stay saturated."""
 comptime _CPU_PARALLEL_MIN = 65536
+"""Minimum total element count for `_cpu_reduce_non_last_axis` to
+parallelize across cores instead of running single-threaded."""
 comptime _CPU_INNER_TILE = 2048
+"""Inner-axis tile width `_cpu_reduce_non_last_axis` sweeps per row, sized
+to stay L1-cache-resident."""
 
 
 @always_inline
@@ -137,9 +146,7 @@ def _gpu_reduce_1d[
         )
 
         @always_inline
-        def id_fn[
-            w: Int
-        ](v: SIMD[dtype, w], idx: Coord[Int]) -> SIMD[dtype, w]:
+        def id_fn[w: Int](v: SIMD[dtype, w], idx: Coord[Int]) -> SIMD[dtype, w]:
             return v
 
         comptime if monoid == "sum":
@@ -148,7 +155,9 @@ def _gpu_reduce_1d[
             )
 
             @always_inline
-            def write_sum(oc: Coord[Int]) {var state, var dst_ptr, var dst_offset}:
+            def write_sum(
+                oc: Coord[Int],
+            ) {var state, var dst_ptr, var dst_offset}:
                 dst_ptr.unsafe_store[width=params.emit_tile_width](
                     dst_offset + Int(oc[0].value()),
                     state.acc.slice[params.emit_tile_width](),
@@ -161,7 +170,9 @@ def _gpu_reduce_1d[
             )
 
             @always_inline
-            def write_prod(oc: Coord[Int]) {var state, var dst_ptr, var dst_offset}:
+            def write_prod(
+                oc: Coord[Int],
+            ) {var state, var dst_ptr, var dst_offset}:
                 dst_ptr.unsafe_store[width=params.emit_tile_width](
                     dst_offset + Int(oc[0].value()),
                     state.acc.slice[params.emit_tile_width](),
@@ -174,7 +185,9 @@ def _gpu_reduce_1d[
             )
 
             @always_inline
-            def write_max(oc: Coord[Int]) {var state, var dst_ptr, var dst_offset}:
+            def write_max(
+                oc: Coord[Int],
+            ) {var state, var dst_ptr, var dst_offset}:
                 dst_ptr.unsafe_store[width=params.emit_tile_width](
                     dst_offset + Int(oc[0].value()),
                     state.acc.slice[params.emit_tile_width](),
@@ -188,7 +201,9 @@ def _gpu_reduce_1d[
             )
 
             @always_inline
-            def write_min(oc: Coord[Int]) {var state, var dst_ptr, var dst_offset}:
+            def write_min(
+                oc: Coord[Int],
+            ) {var state, var dst_ptr, var dst_offset}:
                 dst_ptr.unsafe_store[width=params.emit_tile_width](
                     dst_offset + Int(oc[0].value()),
                     state.acc.slice[params.emit_tile_width](),
@@ -420,13 +435,9 @@ def _cpu_reduce_non_last_axis[
     var total_tiles = outer * num_inner_tiles
     var total_elems = outer * axis_len * inner
 
-    def run_tile(tile_idx: Int) {
-        var src_ptr,
-        var dst_ptr,
-        var num_inner_tiles,
-        var inner,
-        var axis_len,
-    }:
+    def run_tile(
+        tile_idx: Int,
+    ) {var src_ptr, var dst_ptr, var num_inner_tiles, var inner, var axis_len,}:
         var o = tile_idx // num_inner_tiles
         var it = tile_idx % num_inner_tiles
         var i_start = it * _CPU_INNER_TILE
@@ -435,9 +446,9 @@ def _cpu_reduce_non_last_axis[
         var src_o_base = o * axis_len * inner + i_start
 
         @always_inline
-        def init_vec[w: Int](offset: Int) {
-            var src_ptr, var dst_ptr, var src_o_base, var dst_base
-        }:
+        def init_vec[
+            w: Int
+        ](offset: Int) {var src_ptr, var dst_ptr, var src_o_base, var dst_base}:
             var v = src_ptr.unsafe_load[width=w](src_o_base + offset)
             dst_ptr.unsafe_store[width=w](dst_base + offset, v)
 
@@ -447,7 +458,9 @@ def _cpu_reduce_non_last_axis[
             var src_row_base = src_o_base + k * inner
 
             @always_inline
-            def accum_vec[w: Int](offset: Int) {
+            def accum_vec[
+                w: Int
+            ](offset: Int) {
                 var src_ptr, var dst_ptr, var src_row_base, var dst_base
             }:
                 var acc = dst_ptr.unsafe_load[width=w](dst_base + offset)
@@ -689,9 +702,7 @@ def reduce_all[
                 context, partials_ptr, d_dst_ptr, partials_n
             )
         else:
-            _gpu_reduce_1d[dtype, monoid, width](
-                context, src_ptr, d_dst_ptr, n
-            )
+            _gpu_reduce_1d[dtype, monoid, width](context, src_ptr, d_dst_ptr, n)
 
         var host_one = unsafe_alloc[Scalar[dtype]](1)
         d_dst.enqueue_copy_to(host_one)
@@ -984,9 +995,7 @@ def reduce_axis_into[
             @always_inline
             def gpu_id_fn[
                 w: Int
-            ](v: SIMD[dtype, w], idx: Coord[Int, Int, Int]) -> SIMD[
-                dtype, w
-            ]:
+            ](v: SIMD[dtype, w], idx: Coord[Int, Int, Int]) -> SIMD[dtype, w]:
                 return v
 
             comptime if monoid == "sum":
@@ -995,9 +1004,9 @@ def reduce_axis_into[
                 )
 
                 @always_inline
-                def gpu_write_sum(oc: Coord[Int, Int, Int]) {
-                    var state, var dst_ptr, var inner
-                }:
+                def gpu_write_sum(
+                    oc: Coord[Int, Int, Int]
+                ) {var state, var dst_ptr, var inner}:
                     var o = Int(oc[0].value())
                     var i = Int(oc[2].value())
                     dst_ptr.unsafe_store[width=params.emit_tile_width](
@@ -1007,14 +1016,14 @@ def reduce_axis_into[
 
                 row.emit(gpu_write_sum)
             elif monoid == "prod":
-                var state = row.reduce[
-                    ReduceProduct[dtype, params.simd_width]
-                ](gpu_id_fn, gpu_load)
+                var state = row.reduce[ReduceProduct[dtype, params.simd_width]](
+                    gpu_id_fn, gpu_load
+                )
 
                 @always_inline
-                def gpu_write_prod(oc: Coord[Int, Int, Int]) {
-                    var state, var dst_ptr, var inner
-                }:
+                def gpu_write_prod(
+                    oc: Coord[Int, Int, Int]
+                ) {var state, var dst_ptr, var inner}:
                     var o = Int(oc[0].value())
                     var i = Int(oc[2].value())
                     dst_ptr.unsafe_store[width=params.emit_tile_width](
@@ -1029,9 +1038,9 @@ def reduce_axis_into[
                 )
 
                 @always_inline
-                def gpu_write_max(oc: Coord[Int, Int, Int]) {
-                    var state, var dst_ptr, var inner
-                }:
+                def gpu_write_max(
+                    oc: Coord[Int, Int, Int]
+                ) {var state, var dst_ptr, var inner}:
                     var o = Int(oc[0].value())
                     var i = Int(oc[2].value())
                     dst_ptr.unsafe_store[width=params.emit_tile_width](
@@ -1047,9 +1056,9 @@ def reduce_axis_into[
                 )
 
                 @always_inline
-                def gpu_write_min(oc: Coord[Int, Int, Int]) {
-                    var state, var dst_ptr, var inner
-                }:
+                def gpu_write_min(
+                    oc: Coord[Int, Int, Int]
+                ) {var state, var dst_ptr, var inner}:
                     var o = Int(oc[0].value())
                     var i = Int(oc[2].value())
                     dst_ptr.unsafe_store[width=params.emit_tile_width](

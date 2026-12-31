@@ -139,16 +139,16 @@ def matmul_into[
         batch_shape,
     ) = _matmul_shape(lhs, rhs, location="matmul_into(lhs, rhs, out)")
 
-    var expected_dims = _matmul_out_dims(lhs_is_1d, rhs_is_1d, m, n, batch_shape)
+    var expected_dims = _matmul_out_dims(
+        lhs_is_1d, rhs_is_1d, m, n, batch_shape
+    )
     if not _dims_equal(out.shape().tolist(), expected_dims):
         raise Error(
             NumojoError(
                 category="shape",
                 message=String(
                     "matmul_into: out has shape {} but expected {}."
-                ).format(
-                    out.shape().__str__(), Shape(expected_dims).__str__()
-                ),
+                ).format(out.shape().__str__(), Shape(expected_dims).__str__()),
                 location="matmul_into(lhs, rhs, out)",
             )
         )
@@ -160,7 +160,11 @@ def matmul_into[
     if batch_size == 0 or m == 0 or n == 0:
         return
 
-    if not lhs.is_c_contiguous() or not rhs.is_c_contiguous() or not out.is_c_contiguous():
+    if (
+        not lhs.is_c_contiguous()
+        or not rhs.is_c_contiguous()
+        or not out.is_c_contiguous()
+    ):
         raise Error(
             NumojoError(
                 category="value",
@@ -172,12 +176,16 @@ def matmul_into[
             )
         )
 
-    var lhs_ptr = lhs.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[
-        MutAnyOrigin
-    ]()
-    var rhs_ptr = rhs.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[
-        MutAnyOrigin
-    ]()
+    var lhs_ptr = (
+        lhs.unsafe_ptr()
+        .unsafe_mut_cast[True]()
+        .unsafe_origin_cast[MutAnyOrigin]()
+    )
+    var rhs_ptr = (
+        rhs.unsafe_ptr()
+        .unsafe_mut_cast[True]()
+        .unsafe_origin_cast[MutAnyOrigin]()
+    )
     var out_ptr = out.unsafe_mut_ptr().unsafe_origin_cast[MutAnyOrigin]()
 
     var lhs_matrix_size = m * k
@@ -300,8 +308,7 @@ def _matmul_shape[
                 NumojoError(
                     category="shape",
                     message=String(
-                        "matmul: batch dimensions {} and {} do not"
-                        " broadcast."
+                        "matmul: batch dimensions {} and {} do not broadcast."
                     ).format(lhs_dim, rhs_dim),
                     location=location,
                 )

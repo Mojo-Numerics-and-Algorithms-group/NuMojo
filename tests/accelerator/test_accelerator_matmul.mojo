@@ -88,12 +88,8 @@ def test_matmul_1d_cpu() raises:
     var mat_at_v = matmul(mat, v1)
     assert_equal(mat_at_v.ndim(), 1, "2D@1D result rank")
     assert_equal(mat_at_v.shape()[0], 2, "2D@1D result shape")
-    assert_equal(
-        mat_at_v.item(0), Float32(0 * 1 + 1 * 2 + 2 * 3), "2D@1D row0"
-    )
-    assert_equal(
-        mat_at_v.item(1), Float32(3 * 1 + 4 * 2 + 5 * 3), "2D@1D row1"
-    )
+    assert_equal(mat_at_v.item(0), Float32(0 * 1 + 1 * 2 + 2 * 3), "2D@1D row0")
+    assert_equal(mat_at_v.item(1), Float32(3 * 1 + 4 * 2 + 5 * 3), "2D@1D row1")
 
     var mat2_owner = arange[DType.float32, Device.CPU](6.0)
     var mat2 = mat2_owner.reshape(Shape(3, 2))
@@ -205,7 +201,9 @@ def test_matmul_errors_cpu() raises:
 
     var wrong_shape_out = zeros[DType.float32, Device.CPU](Shape(2, 5))
     with assert_raises():
-        matmul_into(a, zeros[DType.float32, Device.CPU](Shape(3, 2)), wrong_shape_out)
+        matmul_into(
+            a, zeros[DType.float32, Device.CPU](Shape(3, 2)), wrong_shape_out
+        )
 
 
 def _run_gpu_matmul_tests[device: Device]() raises:

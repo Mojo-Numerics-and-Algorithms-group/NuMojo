@@ -25,20 +25,28 @@ Exports
 - `arange`: Create accelerator arrays of evenly spaced values.
 - `elementwise`: Allocating unary and binary elementwise kernel dispatch.
 - `elementwise_into`: In-place unary and binary elementwise kernel dispatch.
+- `sum`, `prod`, `max`, `min`, `mean`: Full-array and axis reductions.
+- `matmul`: Matrix multiplication, allocating the output.
 """
 
 # ===----------------------------------------------------------------------=== #
 # External
 # ===----------------------------------------------------------------------=== #
+from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 
 # ===----------------------------------------------------------------------=== #
 # NuMojo
 # ===----------------------------------------------------------------------=== #
 from numojo.core.accelerator.array_like import NDArrayLike
-from numojo.core.accelerator.device import Device
+from numojo.core.accelerator.device import Device, shared_device_context
 import numojo.core.accelerator.kernels as kernels
 from numojo.core.accelerator.kernels.elementwise import elementwise_into
+from numojo.core.accelerator.kernels.matmul import (
+    _matmul_out_dims,
+    _matmul_shape,
+    matmul_into,
+)
 from numojo.core.accelerator.ndarray_view import AcceleratorNDArrayView
 from numojo.core.dtype.default_dtype import _concise_dtype_str
 from numojo.core.error import NumojoError
@@ -1599,14 +1607,11 @@ struct AcceleratorNDArray[
     def sum(self) raises -> Scalar[Self.dtype]:
         """Sum all elements of the array.
 
-        Requires a densely contiguous array (no broadcasting or strided views
-        yet).
-
         Returns:
             The sum of all elements.
 
         Raises:
-            NumojoError: If the array is not C-contiguous.
+            NumojoError: If the array is a non-contiguous GPU array.
 
         Examples:
             ```mojo
@@ -1622,35 +1627,378 @@ struct AcceleratorNDArray[
             10.0
             ```
         """
-        if not self.flags.C_CONTIGUOUS:
+        return kernels.reduce_all["sum"](self)
+
+    def sum(self, axis: Int, keepdims: Bool = False) raises -> Self:
+        """Sum the array along one axis.
+
+        Args:
+            axis: The axis to reduce; negative counts from the end.
+            keepdims: Whether the reduced axis survives with extent `1`.
+
+        Returns:
+            A new array with `axis` folded away (or kept at extent `1`).
+
+        Raises:
+            NumojoError: If `axis` is out of range or the array is a
+                non-contiguous GPU array.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+            from numojo.core.layout.ndlayout import Shape
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](6.0).reshape(
+                    Shape(2, 3)
+                )
+                print(a.sum(1).item(0), a.sum(1).item(1))
+            ```
+            Output:
+            ```
+            3.0 12.0
+            ```
+        """
+        var out = _axis_reduced(self, axis, keepdims)
+        kernels.reduce_axis_into["sum"](self, out, axis)
+        return out^
+
+    def prod(self) raises -> Scalar[Self.dtype]:
+        """Multiply all elements of the array.
+
+        Returns:
+            The product of all elements.
+
+        Raises:
+            NumojoError: If the array is a non-contiguous GPU array.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](1.0, 5.0)
+                print(a.prod())
+            ```
+            Output:
+            ```
+            24.0
+            ```
+        """
+        return kernels.reduce_all["prod"](self)
+
+    def prod(self, axis: Int, keepdims: Bool = False) raises -> Self:
+        """Multiply the array along one axis.
+
+        Args:
+            axis: The axis to reduce; negative counts from the end.
+            keepdims: Whether the reduced axis survives with extent `1`.
+
+        Returns:
+            A new array with `axis` folded away (or kept at extent `1`).
+
+        Raises:
+            NumojoError: If `axis` is out of range or the array is a
+                non-contiguous GPU array.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+            from numojo.core.layout.ndlayout import Shape
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](1.0, 7.0).reshape(
+                    Shape(2, 3)
+                )
+                print(a.prod(1).item(0), a.prod(1).item(1))
+            ```
+            Output:
+            ```
+            6.0 120.0
+            ```
+        """
+        var out = _axis_reduced(self, axis, keepdims)
+        kernels.reduce_axis_into["prod"](self, out, axis)
+        return out^
+
+    def max(self) raises -> Scalar[Self.dtype]:
+        """Return the largest element of the array.
+
+        Returns:
+            The maximum element.
+
+        Raises:
+            NumojoError: If the array is empty or a non-contiguous GPU array.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](5.0)
+                print(a.max())
+            ```
+            Output:
+            ```
+            4.0
+            ```
+        """
+        return kernels.reduce_all["max"](self)
+
+    def max(self, axis: Int, keepdims: Bool = False) raises -> Self:
+        """Return the largest element along one axis.
+
+        Args:
+            axis: The axis to reduce; negative counts from the end.
+            keepdims: Whether the reduced axis survives with extent `1`.
+
+        Returns:
+            A new array with `axis` folded away (or kept at extent `1`).
+
+        Raises:
+            NumojoError: If `axis` is out of range, the reduced axis is
+                empty, or the array is a non-contiguous GPU array.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+            from numojo.core.layout.ndlayout import Shape
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](6.0).reshape(
+                    Shape(2, 3)
+                )
+                print(a.max(1).item(0), a.max(1).item(1))
+            ```
+            Output:
+            ```
+            2.0 5.0
+            ```
+        """
+        var out = _axis_reduced(self, axis, keepdims)
+        kernels.reduce_axis_into["max"](self, out, axis)
+        return out^
+
+    def min(self) raises -> Scalar[Self.dtype]:
+        """Return the smallest element of the array.
+
+        Returns:
+            The minimum element.
+
+        Raises:
+            NumojoError: If the array is empty or a non-contiguous GPU array.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](5.0)
+                print(a.min())
+            ```
+            Output:
+            ```
+            0.0
+            ```
+        """
+        return kernels.reduce_all["min"](self)
+
+    def min(self, axis: Int, keepdims: Bool = False) raises -> Self:
+        """Return the smallest element along one axis.
+
+        Args:
+            axis: The axis to reduce; negative counts from the end.
+            keepdims: Whether the reduced axis survives with extent `1`.
+
+        Returns:
+            A new array with `axis` folded away (or kept at extent `1`).
+
+        Raises:
+            NumojoError: If `axis` is out of range, the reduced axis is
+                empty, or the array is a non-contiguous GPU array.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+            from numojo.core.layout.ndlayout import Shape
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](6.0).reshape(
+                    Shape(2, 3)
+                )
+                print(a.min(1).item(0), a.min(1).item(1))
+            ```
+            Output:
+            ```
+            0.0 3.0
+            ```
+        """
+        var out = _axis_reduced(self, axis, keepdims)
+        kernels.reduce_axis_into["min"](self, out, axis)
+        return out^
+
+    def mean(self) raises -> Scalar[Self.dtype]:
+        """Return the arithmetic mean of all elements.
+
+        Integer dtypes divide with integer division, matching
+        `AcceleratorNDArray`'s dtype-preserving arithmetic elsewhere.
+
+        Returns:
+            The mean of all elements.
+
+        Raises:
+            NumojoError: If the array is empty or a non-contiguous GPU array.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](5.0)
+                print(a.mean())
+            ```
+            Output:
+            ```
+            2.0
+            ```
+        """
+        var n = self.size()
+        if n == 0:
             raise Error(
                 NumojoError(
                     category="value",
-                    message=(
-                        "AcceleratorNDArray.sum currently requires a"
-                        " C-contiguous array."
-                    ),
-                    location="AcceleratorNDArray.sum",
+                    message="mean of an empty array is undefined.",
+                    location="AcceleratorNDArray.mean",
+                )
+            )
+        return kernels.reduce_all["sum"](self) / Scalar[Self.dtype](n)
+
+    def mean(self, axis: Int, keepdims: Bool = False) raises -> Self:
+        """Return the arithmetic mean of the array along one axis.
+
+        Integer dtypes divide with integer division, matching
+        `AcceleratorNDArray`'s dtype-preserving arithmetic elsewhere.
+
+        Args:
+            axis: The axis to reduce; negative counts from the end.
+            keepdims: Whether the reduced axis survives with extent `1`.
+
+        Returns:
+            A new array with `axis` folded away (or kept at extent `1`).
+
+        Raises:
+            NumojoError: If `axis` is out of range, the reduced axis is
+                empty, or the array is a non-contiguous GPU array.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+            from numojo.core.layout.ndlayout import Shape
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](6.0).reshape(
+                    Shape(2, 3)
+                )
+                print(a.mean(1).item(0), a.mean(1).item(1))
+            ```
+            Output:
+            ```
+            1.0 4.0
+            ```
+        """
+        var ndim = self.ndim()
+        var norm_axis = axis + ndim if axis < 0 else axis
+        if norm_axis < 0 or norm_axis >= ndim:
+            raise Error(
+                NumojoError(
+                    category="index",
+                    message=String(
+                        "Axis {} is out of range for a {}-D array."
+                    ).format(axis, ndim),
+                    location="AcceleratorNDArray.mean",
+                )
+            )
+        var axis_len = self.shape()[norm_axis]
+        if axis_len == 0:
+            raise Error(
+                NumojoError(
+                    category="value",
+                    message="mean of an empty axis is undefined.",
+                    location="AcceleratorNDArray.mean",
                 )
             )
 
-        comptime if Self.device.type == "cpu":
-            comptime assert Self.device.type == "cpu"
-            var src = self.unsafe_ptr()
-            var result = Scalar[Self.dtype](0)
-            for i in range(self.size()):
-                result += src[unsafe_offset=i]
-            return result
-        else:
-            comptime assert Self.device.type == "gpu"
-            var context = self.device_context()
-            return kernels.launch_sum_reduce[Self.dtype](
-                context,
-                self.unsafe_ptr()
-                .unsafe_mut_cast[True]()
-                .unsafe_origin_cast[MutAnyOrigin](),
-                self.size(),
-            )
+        var out = _axis_reduced(self, axis, keepdims)
+        kernels.reduce_axis_into["sum"](self, out, axis)
+        _divide_in_place(out, Scalar[Self.dtype](axis_len))
+        return out^
+
+    def __matmul__(self, other: Self) raises -> Self:
+        """Matrix-multiply `self` with `other` (asynchronous on GPU).
+
+        Raises:
+            NumojoError: Anything `matmul_into` raises.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+            from numojo.core.layout.ndlayout import Shape
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](4.0).reshape(
+                    Shape(2, 2)
+                )
+                var b = a @ a
+                print(b.item(0, 0), b.item(0, 1))
+            ```
+            Output:
+            ```
+            2.0 3.0
+            ```
+        """
+        return matmul(self, other)
+
+    def matmul(self, other: Self) raises -> Self:
+        """Matrix-multiply `self` with `other`. Alias of `__matmul__`.
+
+        Args:
+            other: Right-hand operand.
+
+        Returns:
+            `self @ other`, allocated from NumPy's `matmul` shape rules.
+
+        Raises:
+            NumojoError: Anything `matmul_into` raises.
+
+        Examples:
+            ```mojo
+            from numojo.core.accelerator.device import Device
+            from numojo.core.accelerator_ndarray import arange
+            from numojo.core.layout.ndlayout import Shape
+
+            def main() raises:
+                var a = arange[DType.float32, Device.CPU](4.0).reshape(
+                    Shape(2, 2)
+                )
+                var b = a.matmul(a)
+                print(b.item(0, 0), b.item(0, 1))
+            ```
+            Output:
+            ```
+            2.0 3.0
+            ```
+        """
+        return matmul(self, other)
 
     def __neg__(self) raises -> Self:
         """Elementwise negation (asynchronous on GPU)."""
@@ -1897,6 +2245,602 @@ def elementwise[
         shape=lhs.shape()
     )
     elementwise_into[step=step, threaded=threaded](lhs, rhs, out)
+    return out^
+
+
+# ===----------------------------------------------------------------------=== #
+# Reductions
+# ===----------------------------------------------------------------------=== #
+
+
+def _axis_reduced[
+    SrcType: NDArrayLike
+](src: SrcType, axis: Int, keepdims: Bool) raises -> AcceleratorNDArray[
+    SrcType.ElementType, SrcType.DeviceType
+]:
+    """Allocate the output of an axis reduction: `src`'s shape with `axis`
+    removed, or kept at extent `1` under `keepdims`. Out-of-range `axis`
+    (including a 0-D `src`) is passed through unresolved; the subsequent
+    `reduce_axis_into` call raises with a clearer message than this
+    allocation step could."""
+    var ndim = src.ndim()
+    var norm_axis = axis + ndim if axis < 0 else axis
+    var shape = src.shape()
+    var dims = List[Int]()
+    for a in range(ndim):
+        if a == norm_axis:
+            if keepdims:
+                dims.append(1)
+        else:
+            dims.append(shape[a])
+    return AcceleratorNDArray[SrcType.ElementType, SrcType.DeviceType](
+        shape=Shape(dims)
+    )
+
+
+def _divide_scalar_gpu_kernel[
+    dtype: DType
+](
+    ptr: Pointer[Scalar[dtype], MutAnyOrigin],
+    divisor: Scalar[dtype],
+    size: Int64,
+):
+    """GPU kernel body: divide one element of `ptr` by `divisor` in place.
+    Not meant to be called directly; `_divide_in_place` dispatches it."""
+    var i = Int64(thread_idx.x) + Int64(block_idx.x) * Int64(block_dim.x)
+    if i < size:
+        var idx = Int(i)
+        ptr.unsafe_store(idx, ptr.unsafe_load[width=1](idx) / divisor)
+
+
+def _divide_in_place[
+    DstType: NDArrayLike
+](mut arr: DstType, divisor: Scalar[DstType.ElementType]) raises:
+    """Divide every element of `arr` by the runtime scalar `divisor`, in
+    place (asynchronous on GPU). Backs `mean`'s axis division: dividing by
+    a per-call axis length rules out a `thin` (non-capturing) elementwise
+    step, so this takes the divisor as an ordinary kernel argument instead.
+    """
+    comptime dtype = DstType.ElementType
+    var n = arr.size()
+    if n == 0:
+        return
+
+    var ptr = arr.unsafe_mut_ptr()
+    comptime if DstType.DeviceType.type == "cpu":
+        for i in range(n):
+            ptr.unsafe_store[width=1](
+                i, ptr.unsafe_load[width=1](i) / divisor
+            )
+    else:
+        comptime assert DstType.DeviceType.type == "gpu"
+        var context = shared_device_context[DstType.DeviceType]()
+        var grid_dim: Int
+        var block_dim_size: Int
+        grid_dim, block_dim_size = kernels.launch_config(n)
+        context.enqueue_function[_divide_scalar_gpu_kernel[dtype]](
+            ptr.unsafe_origin_cast[MutAnyOrigin](),
+            divisor,
+            Int64(n),
+            grid_dim=grid_dim,
+            block_dim=block_dim_size,
+        )
+
+
+def sum[
+    SrcType: NDArrayLike
+](x: SrcType) raises -> Scalar[SrcType.ElementType]:
+    """Sum all elements of `x`. Free-function form of `AcceleratorNDArray.sum`,
+    also usable directly on an `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+
+    Returns:
+        The sum of all elements of `x`.
+
+    Raises:
+        NumojoError: If `x` is a non-contiguous GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, sum
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](5.0)
+            print(sum(a))
+        ```
+        Output:
+        ```
+        10.0
+        ```
+    """
+    return kernels.reduce_all["sum"](x)
+
+
+def sum[
+    SrcType: NDArrayLike
+](x: SrcType, axis: Int, keepdims: Bool = False) raises -> AcceleratorNDArray[
+    SrcType.ElementType, SrcType.DeviceType
+]:
+    """Sum `x` along one axis. Free-function form of `AcceleratorNDArray.sum`,
+    also usable directly on an `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+        axis: Axis to reduce along; negative values count from the end.
+        keepdims: Whether to keep the reduced axis at extent `1` instead
+            of removing it.
+
+    Returns:
+        A new `AcceleratorNDArray` with `axis` reduced.
+
+    Raises:
+        NumojoError: If `axis` is out of range or `x` is a non-contiguous
+            GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, sum
+        from numojo.core.layout.ndlayout import Shape
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](6.0).reshape(
+                Shape(2, 3)
+            )
+            var out = sum(a, 1)
+            print(out.item(0), out.item(1))
+        ```
+        Output:
+        ```
+        3.0 12.0
+        ```
+    """
+    var out = _axis_reduced(x, axis, keepdims)
+    kernels.reduce_axis_into["sum"](x, out, axis)
+    return out^
+
+
+def prod[
+    SrcType: NDArrayLike
+](x: SrcType) raises -> Scalar[SrcType.ElementType]:
+    """Multiply all elements of `x`. Free-function form of
+    `AcceleratorNDArray.prod`, also usable directly on an
+    `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+
+    Returns:
+        The product of all elements of `x`.
+
+    Raises:
+        NumojoError: If `x` is a non-contiguous GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, prod
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](1.0, 5.0)
+            print(prod(a))
+        ```
+        Output:
+        ```
+        24.0
+        ```
+    """
+    return kernels.reduce_all["prod"](x)
+
+
+def prod[
+    SrcType: NDArrayLike
+](x: SrcType, axis: Int, keepdims: Bool = False) raises -> AcceleratorNDArray[
+    SrcType.ElementType, SrcType.DeviceType
+]:
+    """Multiply `x` along one axis. Free-function form of
+    `AcceleratorNDArray.prod`, also usable directly on an
+    `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+        axis: Axis to reduce along; negative values count from the end.
+        keepdims: Whether to keep the reduced axis at extent `1` instead
+            of removing it.
+
+    Returns:
+        A new `AcceleratorNDArray` with `axis` reduced.
+
+    Raises:
+        NumojoError: If `axis` is out of range or `x` is a non-contiguous
+            GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, prod
+        from numojo.core.layout.ndlayout import Shape
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](1.0, 7.0).reshape(
+                Shape(2, 3)
+            )
+            var out = prod(a, 1)
+            print(out.item(0), out.item(1))
+        ```
+        Output:
+        ```
+        6.0 120.0
+        ```
+    """
+    var out = _axis_reduced(x, axis, keepdims)
+    kernels.reduce_axis_into["prod"](x, out, axis)
+    return out^
+
+
+def max[
+    SrcType: NDArrayLike
+](x: SrcType) raises -> Scalar[SrcType.ElementType]:
+    """Return the largest element of `x`. Free-function form of
+    `AcceleratorNDArray.max`, also usable directly on an
+    `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+
+    Returns:
+        The largest element of `x`.
+
+    Raises:
+        NumojoError: If `x` is empty or a non-contiguous GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, max
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](5.0)
+            print(max(a))
+        ```
+        Output:
+        ```
+        4.0
+        ```
+    """
+    return kernels.reduce_all["max"](x)
+
+
+def max[
+    SrcType: NDArrayLike
+](x: SrcType, axis: Int, keepdims: Bool = False) raises -> AcceleratorNDArray[
+    SrcType.ElementType, SrcType.DeviceType
+]:
+    """Return the largest element of `x` along one axis. Free-function form
+    of `AcceleratorNDArray.max`, also usable directly on an
+    `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+        axis: Axis to reduce along; negative values count from the end.
+        keepdims: Whether to keep the reduced axis at extent `1` instead
+            of removing it.
+
+    Returns:
+        A new `AcceleratorNDArray` with `axis` reduced.
+
+    Raises:
+        NumojoError: If `axis` is out of range, the reduced axis is empty,
+            or `x` is a non-contiguous GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, max
+        from numojo.core.layout.ndlayout import Shape
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](6.0).reshape(
+                Shape(2, 3)
+            )
+            var out = max(a, 1)
+            print(out.item(0), out.item(1))
+        ```
+        Output:
+        ```
+        2.0 5.0
+        ```
+    """
+    var out = _axis_reduced(x, axis, keepdims)
+    kernels.reduce_axis_into["max"](x, out, axis)
+    return out^
+
+
+def min[
+    SrcType: NDArrayLike
+](x: SrcType) raises -> Scalar[SrcType.ElementType]:
+    """Return the smallest element of `x`. Free-function form of
+    `AcceleratorNDArray.min`, also usable directly on an
+    `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+
+    Returns:
+        The smallest element of `x`.
+
+    Raises:
+        NumojoError: If `x` is empty or a non-contiguous GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, min
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](5.0)
+            print(min(a))
+        ```
+        Output:
+        ```
+        0.0
+        ```
+    """
+    return kernels.reduce_all["min"](x)
+
+
+def min[
+    SrcType: NDArrayLike
+](x: SrcType, axis: Int, keepdims: Bool = False) raises -> AcceleratorNDArray[
+    SrcType.ElementType, SrcType.DeviceType
+]:
+    """Return the smallest element of `x` along one axis. Free-function form
+    of `AcceleratorNDArray.min`, also usable directly on an
+    `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+        axis: Axis to reduce along; negative values count from the end.
+        keepdims: Whether to keep the reduced axis at extent `1` instead
+            of removing it.
+
+    Returns:
+        A new `AcceleratorNDArray` with `axis` reduced.
+
+    Raises:
+        NumojoError: If `axis` is out of range, the reduced axis is empty,
+            or `x` is a non-contiguous GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, min
+        from numojo.core.layout.ndlayout import Shape
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](6.0).reshape(
+                Shape(2, 3)
+            )
+            var out = min(a, 1)
+            print(out.item(0), out.item(1))
+        ```
+        Output:
+        ```
+        0.0 3.0
+        ```
+    """
+    var out = _axis_reduced(x, axis, keepdims)
+    kernels.reduce_axis_into["min"](x, out, axis)
+    return out^
+
+
+def mean[
+    SrcType: NDArrayLike
+](x: SrcType) raises -> Scalar[SrcType.ElementType]:
+    """Return the arithmetic mean of all elements of `x`. Free-function form
+    of `AcceleratorNDArray.mean`, also usable directly on an
+    `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+
+    Returns:
+        The arithmetic mean of all elements of `x`.
+
+    Raises:
+        NumojoError: If `x` is empty or a non-contiguous GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, mean
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](5.0)
+            print(mean(a))
+        ```
+        Output:
+        ```
+        2.0
+        ```
+    """
+    var n = x.size()
+    if n == 0:
+        raise Error(
+            NumojoError(
+                category="value",
+                message="mean of an empty array is undefined.",
+                location="mean(x)",
+            )
+        )
+    return kernels.reduce_all["sum"](x) / Scalar[SrcType.ElementType](n)
+
+
+def mean[
+    SrcType: NDArrayLike
+](x: SrcType, axis: Int, keepdims: Bool = False) raises -> AcceleratorNDArray[
+    SrcType.ElementType, SrcType.DeviceType
+]:
+    """Return the arithmetic mean of `x` along one axis. Free-function form
+    of `AcceleratorNDArray.mean`, also usable directly on an
+    `AcceleratorNDArrayView`.
+
+    Parameters:
+        SrcType: `NDArrayLike` owner or view type.
+
+    Args:
+        x: Array or view to reduce.
+        axis: Axis to reduce along; negative values count from the end.
+        keepdims: Whether to keep the reduced axis at extent `1` instead
+            of removing it.
+
+    Returns:
+        A new `AcceleratorNDArray` with `axis` reduced.
+
+    Raises:
+        NumojoError: If `axis` is out of range, the reduced axis is empty,
+            or `x` is a non-contiguous GPU array.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, mean
+        from numojo.core.layout.ndlayout import Shape
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](6.0).reshape(
+                Shape(2, 3)
+            )
+            var out = mean(a, 1)
+            print(out.item(0), out.item(1))
+        ```
+        Output:
+        ```
+        1.0 4.0
+        ```
+    """
+    comptime dtype = SrcType.ElementType
+    var ndim = x.ndim()
+    var norm_axis = axis + ndim if axis < 0 else axis
+    if norm_axis < 0 or norm_axis >= ndim:
+        raise Error(
+            NumojoError(
+                category="index",
+                message=String(
+                    "Axis {} is out of range for a {}-D array."
+                ).format(axis, ndim),
+                location="mean(x, axis)",
+            )
+        )
+    var axis_len = x.shape()[norm_axis]
+    if axis_len == 0:
+        raise Error(
+            NumojoError(
+                category="value",
+                message="mean of an empty axis is undefined.",
+                location="mean(x, axis)",
+            )
+        )
+
+    var out = _axis_reduced(x, axis, keepdims)
+    kernels.reduce_axis_into["sum"](x, out, axis)
+    _divide_in_place(out, Scalar[dtype](axis_len))
+    return out^
+
+
+# ===----------------------------------------------------------------------=== #
+# Matrix multiplication
+# ===----------------------------------------------------------------------=== #
+
+
+def matmul[
+    LhsType: NDArrayLike, RhsType: NDArrayLike
+](lhs: LhsType, rhs: RhsType) raises -> AcceleratorNDArray[
+    LhsType.ElementType, LhsType.DeviceType
+]:
+    """Compute `lhs @ rhs`, allocating the output from NumPy's `matmul`
+    shape rules. Free-function form, also usable directly on an
+    `AcceleratorNDArrayView`.
+
+    Parameters:
+        LhsType: Left-hand `NDArrayLike` owner or view type.
+        RhsType: Right-hand `NDArrayLike` owner or view type.
+
+    Args:
+        lhs: Left-hand operand; rank 1 or more.
+        rhs: Right-hand operand; rank 1 or more, sharing `lhs`'s inner
+            dimension.
+
+    Returns:
+        `lhs @ rhs`, with `lhs`'s batch shape broadcast against `rhs`'s,
+        and the surviving `(M, N)`, `(M,)`, `(N,)`, or scalar trailing
+        shape.
+
+    Raises:
+        NumojoError: Anything `matmul_into` raises.
+
+    Examples:
+        ```mojo
+        from numojo.core.accelerator.device import Device
+        from numojo.core.accelerator_ndarray import arange, matmul
+        from numojo.core.layout.ndlayout import Shape
+
+        def main() raises:
+            var a = arange[DType.float32, Device.CPU](4.0).reshape(
+                Shape(2, 2)
+            )
+            var b = matmul(a, a)
+            print(b.item(0, 0), b.item(0, 1))
+        ```
+        Output:
+        ```
+        2.0 3.0
+        ```
+    """
+    var m: Int
+    var n: Int
+    var lhs_is_1d: Bool
+    var rhs_is_1d: Bool
+    var batch_shape: List[Int]
+    (m, n, _, lhs_is_1d, rhs_is_1d, _, _, batch_shape) = _matmul_shape(
+        lhs, rhs, location="matmul(lhs, rhs)"
+    )
+    var out_dims = _matmul_out_dims(lhs_is_1d, rhs_is_1d, m, n, batch_shape)
+
+    var out = AcceleratorNDArray[LhsType.ElementType, LhsType.DeviceType](
+        shape=Shape(out_dims)
+    )
+    kernels.matmul_into(lhs, rhs, out)
     return out^
 
 

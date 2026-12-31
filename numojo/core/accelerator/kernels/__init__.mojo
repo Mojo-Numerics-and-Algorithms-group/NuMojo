@@ -13,7 +13,8 @@ CPU/GPU kernel functions for `AcceleratorNDArray` operation dispatch.
 Exports
 -------
 - Elementwise operations: `elementwise_into`, `launch_config`.
-- Reduction operations: `sum_reduce_kernel`, `launch_sum_reduce`.
+- Reduction operations: `reduce_all`, `reduce_axis_into`.
+- Matrix multiplication: `matmul_into`.
 """
 
 # ===----------------------------------------------------------------------=== #
@@ -23,7 +24,8 @@ from .elementwise import (
     elementwise_into,
     launch_config,
 )
+from .matmul import matmul_into
 from .reduction_ops import (
-    launch_sum_reduce,
-    sum_reduce_kernel,
+    reduce_all,
+    reduce_axis_into,
 )
